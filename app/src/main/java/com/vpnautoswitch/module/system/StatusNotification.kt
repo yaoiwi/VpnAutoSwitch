@@ -43,7 +43,15 @@ internal object StatusNotification {
      * [detail] 直接用 `currentRule` 的中文说明，不在通知层再翻译一遍，避免两处文案分叉。
      * [sinceMs] 是隧道连上的墙钟时刻，只在已连接时非 0，用于通知里的正计时。
      */
-    fun sync(ctx: Context, cfg: Config, rule: String, detail: String, sinceMs: Long, on: Boolean) {
+    fun sync(
+        ctx: Context,
+        cfg: Config,
+        rule: String,
+        detail: String,
+        sinceMs: Long,
+        on: Boolean,
+        paused: Boolean = false,
+    ) {
         clearLegacy(ctx)
         if (!cfg.statusNotification || !cfg.enabled || cfg.vpnPackage.isEmpty()) {
             cancel(ctx)
@@ -52,7 +60,8 @@ internal object StatusNotification {
         // 由调用方给：接管标记或真实隧道任一成立都算连着（只读标记会把客户端
         // 自己连上的隧道显示成未连接）
         val connected = on
-        val key = "$rule|$detail|$connected"
+        // 暂停状态也要进 key：暂停/恢复时正文可能没变，按钮文案却变了
+        val key = "$rule|$detail|$connected|$paused"
         if (key == lastKey) return
 
         // 广播发出去不等于有人收：App 被强停、或者没有通知权限时，这条会石沉大海。
@@ -75,8 +84,8 @@ internal object StatusNotification {
         }
         val since = if (connected) sinceMs else 0L
         // 先落盘再广播：万一广播这一下失败，App 下次启动还能从这份内容补上
-        writeState(ctx, true, "VPN 自动开关", text, cfg.vpnPackage, since)
-        if (send(ctx, true, "VPN 自动开关", text, cfg.vpnPackage, since)) {
+        writeState(ctx, true, "VPN 自动开关", text, cfg.vpnPackage, since, paused)
+        if (send(ctx, true, "VPN 自动开关", text, cfg.vpnPackage, since, paused)) {
             lastKey = key
             if (!loggedSent) {
                 loggedSent = true
@@ -89,8 +98,8 @@ internal object StatusNotification {
         clearLegacy(ctx)
         if (lastKey == null) return
         lastKey = null
-        writeState(ctx, false, "", "", "", 0L)
-        send(ctx, false, "", "", "", 0L)
+        writeState(ctx, false, "", "", "", 0L, false)
+        send(ctx, false, "", "", "", 0L, false)
     }
 
     /**
@@ -142,6 +151,7 @@ internal object StatusNotification {
         text: String,
         pkg: String,
         since: Long,
+        paused: Boolean,
     ) {
         try {
             val json = JSONObject()
@@ -150,6 +160,7 @@ internal object StatusNotification {
                 .put("text", text)
                 .put("pkg", pkg)
                 .put("since", since)
+                .put("paused", paused)
                 .put("at", System.currentTimeMillis())
             Settings.Secure.putString(
                 ctx.contentResolver,
@@ -174,6 +185,7 @@ internal object StatusNotification {
         text: String,
         pkg: String,
         since: Long,
+        paused: Boolean,
     ): Boolean = try {
         val intent = Intent(ModuleContract.ACTION_STATUS_NOTIFY)
             .setClassName(BuildConfig.APPLICATION_ID, STATUS_RECEIVER)
@@ -184,6 +196,7 @@ internal object StatusNotification {
             .putExtra(ModuleContract.EXTRA_STATUS_TEXT, text)
             .putExtra(ModuleContract.EXTRA_STATUS_PKG, pkg)
             .putExtra(ModuleContract.EXTRA_STATUS_SINCE, since)
+            .putExtra(ModuleContract.EXTRA_STATUS_PAUSED, paused)
         ctx.sendBroadcast(intent)
         true
     } catch (t: Throwable) {

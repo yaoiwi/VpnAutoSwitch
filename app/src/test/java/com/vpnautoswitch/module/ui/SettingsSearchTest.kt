@@ -52,6 +52,22 @@ class SettingsSearchTest {
     }
 
     @Test
+    fun `wifi leave switches are searchable by the words on the dialog`() {
+        // 「离开时断开 / 离开后自动开」在网络条件组里，用户只会按弹窗上的词搜
+        assertTrue(SettingsSearch.matchedTitles("离开")!!.contains("网络条件"))
+        assertTrue(SettingsSearch.matchedTitles("指定")!!.contains("网络条件"))
+    }
+
+    @Test
+    fun `screen off timing is searchable by the words users say`() {
+        // 「锁屏后断开」「划掉后何时断开」：用户说的是锁屏 / 息屏 / 等待，不是「锁定」
+        assertTrue(SettingsSearch.matchedTitles("锁屏")!!.contains("高级"))
+        assertTrue(SettingsSearch.matchedTitles("息屏")!!.contains("高级"))
+        assertTrue(SettingsSearch.matchedTitles("等待")!!.contains("高级"))
+        assertTrue(SettingsSearch.matchedTitles("延迟")!!.contains("高级"))
+    }
+
+    @Test
     fun `matching ignores case and spaces`() {
         assertEquals(
             SettingsSearch.matchedTitles("WIFI"),

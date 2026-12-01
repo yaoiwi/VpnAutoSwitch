@@ -90,6 +90,7 @@ private const val REPO_URL = "https://github.com/yaoiwi/VpnAutoSwitch"
 private const val DEV_URL = "https://github.com/yaoiwi"
 
 private const val CHANGELOG_TIPS =
+    "1.10.7：移除应用后 5 秒内可以点「撤销」放回去；常驻通知多了「暂停联动」按钮，和快捷磁贴共用一套开关；设置搜索能搜到「离开 / 锁屏 / 等待」这些新开关了。\n" +
     "1.10.6：客户端自己断开、或被系统杀掉之后，通知栏和磁贴会一直显示「已连接」——标记还留着，没人清。现在连续 20 秒看不到隧道就把标记收掉，显示跟着回到真实状态。设置页也写明了「目标应用一个都不选，就是只按 Wi-Fi 开关」。\n" +
     "1.10.5：Vector（LSPosed 改名后的延续）用户点「打开 LSPosed」不再提示没安装——以前只认官方那个包名，现在两个都认。Vector 用的是 legacy Xposed API，模块本身不用改。\n" +
     "1.10.4：两个 Wi-Fi 名单各多了一个开关。「指定 Wi-Fi 开 VPN」里打开「离开时断开」，语义变成只在这些 Wi-Fi 下保持连接，拔掉就断。「指定 Wi-Fi 关 VPN」里打开「离开后自动开」，离开这些 Wi-Fi 就把 VPN 开回来。两个都默认关，不动现有配置；你手动关掉的那次不会被自动顶回来。"

@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="docs/icon.png" width="120" alt="VpnAutoSwitch" />
-</p>
-
 <h1 align="center">VpnAutoSwitch</h1>
 
 <p align="center">打开应用自动连接 VPN，划掉应用自动断开</p>
@@ -33,14 +29,6 @@
 | 指定 Wi-Fi 强制开启或关闭 VPN<br>优先级高于目标应用与网络类型开关<br>单个应用也可单独设网络条件 | 检查模块心跳、LSPosed 作用域、客户端状态<br>当前命中规则、always-on 与最近失败<br>报告可一键分享，带上机型与系统版本 |
 | **🧩 多组规则** | **🪶 轻量 · 离线** |
 | 一个组对应一个客户端：科学上网、内网穿透各走各的<br>一组也可以只绑一条 Wi-Fi，连上就走旁路由<br>切组先关再开，不会两个客户端互抢隧道 | R8 后约 1.8 MB、单 dex<br>不联网、不上传，配置只保存在本机 |
-
----
-
-## 📱 界面预览
-
-| 首页 | 应用 | 设置 | 关于 |
-| --- | --- | --- | --- |
-| <img src="docs/screenshots/home.jpg" width="210" alt="首页" /> | <img src="docs/screenshots/apps.jpg" width="210" alt="应用" /> | <img src="docs/screenshots/settings.jpg" width="210" alt="设置" /> | <img src="docs/screenshots/about.jpg" width="210" alt="关于" /> |
 
 ---
 

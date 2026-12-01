@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="docs/icon.png" width="120" alt="VpnAutoSwitch" />
-</p>
-
 <h1 align="center">VpnAutoSwitch</h1>
 
 <p align="center">Connect the VPN when an app opens, disconnect when it is swiped away</p>
@@ -33,14 +29,6 @@
 | Force the VPN on or off for specific SSIDs<br>Takes priority over app rules and network type<br>Per-app network conditions override the global ones | Inspect module heartbeat, LSPosed scope, client status<br>current rule, always-on target and last failure<br>Report shares as text, with device and ROM details |
 | **🧩 Rule groups** | **🪶 Lightweight · offline** |
 | One group per client: proxy apps on Clash, NAS apps on another<br>A group can also bind to a single Wi-Fi and route everything through a side router<br>Switching closes the old client first, so the two never fight over the tunnel | About 1.8 MB after R8, single dex<br>No network access, no telemetry, config stays on device |
-
----
-
-## 📱 Screenshots
-
-| Home | Apps | Settings | About |
-| --- | --- | --- | --- |
-| <img src="docs/screenshots/home.jpg" width="210" alt="Home" /> | <img src="docs/screenshots/apps.jpg" width="210" alt="Apps" /> | <img src="docs/screenshots/settings.jpg" width="210" alt="Settings" /> | <img src="docs/screenshots/about.jpg" width="210" alt="About" /> |
 
 ---
 

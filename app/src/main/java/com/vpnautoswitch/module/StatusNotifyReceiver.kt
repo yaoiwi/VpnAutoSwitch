@@ -44,6 +44,7 @@ class StatusNotifyReceiver : BroadcastReceiver() {
             intent.getStringExtra(ModuleContract.EXTRA_STATUS_TEXT).orEmpty(),
             intent.getStringExtra(ModuleContract.EXTRA_STATUS_PKG).orEmpty(),
             intent.getLongExtra(ModuleContract.EXTRA_STATUS_SINCE, 0L),
+            intent.getBooleanExtra(ModuleContract.EXTRA_STATUS_PAUSED, false),
         )
     }
 
@@ -91,6 +92,7 @@ class StatusNotifyReceiver : BroadcastReceiver() {
                 json.optString("text"),
                 json.optString("pkg"),
                 json.optLong("since", 0L),
+                json.optBoolean("paused", false),
             )
         }
 
@@ -103,7 +105,14 @@ class StatusNotifyReceiver : BroadcastReceiver() {
             }
         }
 
-        private fun render(context: Context, title: String, text: String, pkg: String, since: Long) {
+        private fun render(
+            context: Context,
+            title: String,
+            text: String,
+            pkg: String,
+            since: Long,
+            paused: Boolean,
+        ) {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
 
             // Android 13 起没有运行时授权时 notify 会被静默丢弃，提前返回省得白跑
@@ -125,6 +134,9 @@ class StatusNotifyReceiver : BroadcastReceiver() {
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)
                     .setContentIntent(openTarget(context, pkg))
+                    // 暂停联动的快捷入口：通知栏直接切，不用打开应用或找磁贴。
+                    // 广播发给 android（模块在 system_server 里注册了接收器）
+                    .addAction(togglePauseAction(context, paused))
                 if (since > 0L) {
                     // 交给系统自己走秒：模块不会为了「已连接 3 分钟」再发一次通知
                     builder.setWhen(since).setUsesChronometer(true)
@@ -135,6 +147,24 @@ class StatusNotifyReceiver : BroadcastReceiver() {
             } catch (t: Throwable) {
                 // 通知失败不能影响任何控制逻辑
             }
+        }
+
+        /**
+         * 通知上的「暂停 / 恢复联动」按钮。
+         *
+         * 和快捷磁贴走同一个广播，行为完全一致。pending intent 用不可变标志，
+         * 每次都发新广播，不复用旧的 requestCode，避免系统把上一次的意图缓存下来。
+         */
+        private fun togglePauseAction(context: Context, paused: Boolean): Notification.Action {
+            val intent = Intent(ModuleContract.ACTION_TOGGLE_PAUSE).setPackage("android")
+            val pi = PendingIntent.getBroadcast(
+                context,
+                if (paused) 1 else 0,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            val label = if (paused) "恢复联动" else "暂停联动"
+            return Notification.Action.Builder(null, label, pi).build()
         }
 
         private fun ensureChannel(manager: NotificationManager) {

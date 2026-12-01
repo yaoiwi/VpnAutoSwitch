@@ -34,6 +34,9 @@ object ModuleContract {
     /** 隧道连上的墙钟时刻，通知用正计时显示「已连接多久」；0 表示没连 */
     const val EXTRA_STATUS_SINCE = "status_since"
 
+    /** 自动联动是否暂停，通知上的「暂停 / 恢复」按钮据此切换文案 */
+    const val EXTRA_STATUS_PAUSED = "status_paused"
+
     /**
      * 状态通知的当前内容，system_server 写、App 读。
      *

@@ -175,6 +175,7 @@ internal fun Engine.publishRuntime(ctx: Context?) {
         // 用显示版：标记还在、隧道却早就没了的时候要说「未连接」，不能一直挂着「已连接」
         StatusNotification.sync(
             context, driving, rule, detail, connectedSince(), isVpnOnForDisplay(context),
+            paused = automationPaused,
         )
 
         // 「命中了规则但没连上」时才有必要解释卡在哪。其余时候不去查包和设置，

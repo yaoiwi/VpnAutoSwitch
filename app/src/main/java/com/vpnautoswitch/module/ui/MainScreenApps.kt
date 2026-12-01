@@ -69,8 +69,35 @@ internal fun LazyListScope.appsItems(
     val total = state.config.targets.size + state.config.offTargets.size
     val selecting = targetSelection != null || offSelection != null
 
+    // 撤销条挂在最顶上，几秒内点「撤销」就把刚移除的应用放回去。
+    // 和筛选栏互斥：撤销时先让位，免得两条卡片挤在一起
+    val undo = state.undo
+    if (undo != null && !selecting) {
+        item {
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "已移除 ${undo.label}",
+                        fontSize = 13.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        text = "撤销",
+                        onClick = { state.undoRemoval() },
+                        minWidth = 0.dp,
+                        minHeight = 32.dp,
+                    )
+                }
+            }
+        }
+    }
+
     // 选择模式下先把筛选栏收起来，免得刚点完全选列表又被筛掉一截
-    if (AppListPolicy.shouldShowSearch(total) && !selecting) {
+    if (AppListPolicy.shouldShowSearch(total) && !selecting && undo == null) {
         item {
             AppListFilterBar(
                 query = query,
@@ -147,7 +174,7 @@ internal fun LazyListScope.appsItems(
                     },
                     onCancel = { onTargetSelectionChange(null) },
                     onRemove = {
-                        state.save(state.config.copy(targets = state.config.targets - sel))
+                        state.removeApps(sel, fromTargets = true, label = "${sel.size} 个应用")
                         onTargetSelectionChange(null)
                     },
                     onMove = {
@@ -170,7 +197,7 @@ internal fun LazyListScope.appsItems(
                     selecting = sel != null,
                     checked = sel?.contains(pkg) == true,
                     onRemove = {
-                        state.save(state.config.copy(targets = state.config.targets - pkg))
+                        state.removeApps(setOf(pkg), fromTargets = true, label = state.labelOf(pkg))
                     },
                     onEnterSelection = { onTargetSelectionChange(setOf(pkg)) },
                     onToggleRow = {
@@ -232,7 +259,7 @@ internal fun LazyListScope.appsItems(
                     },
                     onCancel = { onOffSelectionChange(null) },
                     onRemove = {
-                        state.save(state.config.copy(offTargets = state.config.offTargets - sel))
+                        state.removeApps(sel, fromTargets = false, label = "${sel.size} 个应用")
                         onOffSelectionChange(null)
                     },
                     onMove = {
@@ -254,7 +281,7 @@ internal fun LazyListScope.appsItems(
                     selecting = sel != null,
                     checked = sel?.contains(pkg) == true,
                     onRemove = {
-                        state.save(state.config.copy(offTargets = state.config.offTargets - pkg))
+                        state.removeApps(setOf(pkg), fromTargets = false, label = state.labelOf(pkg))
                     },
                     onEnterSelection = { onOffSelectionChange(setOf(pkg)) },
                     onToggleRow = {

@@ -396,6 +396,56 @@ class AppState(private val context: Context) {
     }
 
     /**
+     * 应用页刚移除的一批应用，留着给用户反悔。
+     *
+     * 只记包名和原属列表，不存整份 Config——5 秒里用户可能又改了别的设置，
+     * 撤销时在当前 Config 上加回，不会把那几秒的改动一起回退掉。
+     */
+    data class PendingUndo(
+        val packages: Set<String>,
+        val fromTargets: Boolean,
+        val label: String,
+    )
+
+    var undo by mutableStateOf<PendingUndo?>(null)
+        private set
+
+    private var undoClear = Runnable { undo = null }
+
+    /** 移除应用：真删掉，同时挂一个几秒的撤销条 */
+    fun removeApps(pkgs: Set<String>, fromTargets: Boolean, label: String) {
+        val removed = pkgs.intersect(if (fromTargets) config.targets else config.offTargets)
+        if (removed.isEmpty()) return
+        val next = if (fromTargets) {
+            config.copy(targets = config.targets - removed)
+        } else {
+            config.copy(offTargets = config.offTargets - removed)
+        }
+        save(next)
+        undo = PendingUndo(removed, fromTargets, label)
+        mainHandler.removeCallbacks(undoClear)
+        mainHandler.postDelayed(undoClear, UNDO_WINDOW_MS)
+    }
+
+    /** 撤销上一次移除：走 keepOn / keepOff，保证同名应用不会落进两张表 */
+    fun undoRemoval() {
+        val u = undo ?: return
+        mainHandler.removeCallbacks(undoClear)
+        undo = null
+        val next = if (u.fromTargets) {
+            RuleConflicts.keepOn(config, config.targets + u.packages).first
+        } else {
+            RuleConflicts.keepOff(config, config.offTargets + u.packages).first
+        }
+        save(next)
+    }
+
+    fun dismissUndo() {
+        mainHandler.removeCallbacks(undoClear)
+        undo = null
+    }
+
+    /**
      * 清空全部运行日志。
      *
      * 普通 App 没有 WRITE_SECURE_SETTINGS，直接写 Settings.Secure 会静默失败，
@@ -810,6 +860,9 @@ class AppState(private val context: Context) {
             ?: AppsRepository.labelOf(context, packageName)
 
     companion object {
+
+        /** 移除应用后可撤销的时长 */
+        const val UNDO_WINDOW_MS = 5_000L
 
         const val MODE_MULTI = 0
         const val MODE_SINGLE = 1
