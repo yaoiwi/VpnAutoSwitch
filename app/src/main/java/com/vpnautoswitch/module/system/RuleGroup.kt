@@ -19,6 +19,8 @@ internal data class RuleProbe(
      * 两个组都在 aliveTargets 里，按列表顺序可能选中 B。前台是用户当下真正在用的那个。
      */
     val foreground: String? = null,
+    /** 当前路由器的 BSSID，供 `SSID|BSSID` 规则精确匹配；读不到为 null */
+    val bssid: String? = null,
 )
 
 /**
@@ -56,7 +58,7 @@ internal fun Config.hitGroup(probe: RuleProbe): GroupHit? {
     if (probe.isWifi) {
         val ssid = probe.ssid
         if (!ssid.isNullOrEmpty()) {
-            candidates.firstOrNull { ssid in it.wifiOn }?.let {
+            candidates.firstOrNull { WifiRule.matchesAny(it.wifiOn, ssid, probe.bssid) }?.let {
                 return GroupHit(it, REASON_WIFI)
             }
         }

@@ -13,6 +13,7 @@ import com.vpnautoswitch.module.system.ClientStartGuard
 import com.vpnautoswitch.module.system.ConfigRepo
 import com.vpnautoswitch.module.system.Engine
 import com.vpnautoswitch.module.system.HookCounts
+import com.vpnautoswitch.module.system.LaunchProbeRecorder
 import com.vpnautoswitch.module.system.ModuleLog
 import com.vpnautoswitch.module.system.RuntimeDiagnostics
 import com.vpnautoswitch.module.system.onAppLaunching
@@ -181,7 +182,13 @@ class ModuleEntry : IXposedHookLoadPackage {
                 try {
                     val intent = param.args.firstOrNull { it is Intent } as? Intent ?: return
                     val pkg = intent.component?.packageName ?: intent.`package`
-                    if (!pkg.isNullOrEmpty()) Engine.onAppLaunching(pkg)
+                    if (!pkg.isNullOrEmpty()) {
+                        Engine.onAppLaunching(pkg)
+                        // 探测模式：记下目标客户端这次启动用的入口
+                        if (pkg == Engine.probePackage) {
+                            Engine.context()?.let { LaunchProbeRecorder.note(it, intent) }
+                        }
+                    }
                 } catch (t: Throwable) {
                     XposedBridge.log(t)
                 }
@@ -352,6 +359,9 @@ class ModuleEntry : IXposedHookLoadPackage {
                     val intent = param.args.firstOrNull { it is Intent } as? Intent ?: return
                     val pkg = intent.component?.packageName ?: intent.`package`
                     if (pkg.isNullOrEmpty()) return
+                    if (pkg == Engine.probePackage) {
+                        Engine.context()?.let { LaunchProbeRecorder.note(it, intent) }
+                    }
                     if (!ClientStartGuard.blocked(pkg, SystemClock.elapsedRealtime())) return
 
                     // 注意 bindServiceLocked 返回的是结果码：0 表示成功，负数才是失败。

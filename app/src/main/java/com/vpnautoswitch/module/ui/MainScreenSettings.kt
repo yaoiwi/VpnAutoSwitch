@@ -147,6 +147,9 @@ internal fun LazyListScope.settingsItems(
     onExport: () -> Unit,
     onImport: () -> Unit,
     onEditSsid: (String) -> Unit,
+    onEditSchedule: () -> Unit,
+    onEditExternal: () -> Unit,
+    onProbe: () -> Unit,
     context: Context,
 ) {
     fun visible(title: String): Boolean = visibleSections == null || title in visibleSections
@@ -201,6 +204,24 @@ internal fun LazyListScope.settingsItems(
                 summary = ssidSummary(state.config.wifiOff, "连上这些 Wi-Fi 时关闭 VPN 且不再自动开启") +
                     if (state.config.wifiOffResume && state.config.wifiOff.isNotEmpty()) " · 离开即恢复" else "",
                 onClick = { onEditSsid("off") },
+            )
+            SettingsActionWithArrow(
+                title = "按时段自动开关",
+                icon = MiuixIcons.Notes,
+                summary = if (!state.config.scheduleEnabled) {
+                    "未启用 · 在设定时段内自动连接 VPN"
+                } else {
+                    val days = if (state.config.scheduleDays.isEmpty()) {
+                        "每天"
+                    } else {
+                        val names = mapOf(1 to "日", 2 to "一", 3 to "二", 4 to "三", 5 to "四", 6 to "五", 7 to "六")
+                        state.config.scheduleDays.sorted().joinToString("") { names[it] ?: "?" }
+                    }
+                    "$days ${com.vpnautoswitch.module.system.SchedulePolicy.format(state.config.scheduleStart)}–" +
+                        com.vpnautoswitch.module.system.SchedulePolicy.format(state.config.scheduleEnd) +
+                        if (state.config.scheduleOffOutside) " · 离开即断开" else ""
+                },
+                onClick = onEditSchedule,
             )
             SettingsActionWithArrow(
                 title = "规则组",
@@ -567,6 +588,28 @@ internal fun LazyListScope.settingsItems(
                     onCheckedChange = { state.save(state.config.copy(hideVpnNotification = it)) },
                 )
             }
+        }
+    }
+
+    if (visible("自动化接口")) item {
+        SectionTitle("自动化接口")
+        AppCard(modifier = Modifier.fillMaxWidth()) {
+            SettingsActionWithArrow(
+                title = "Tasker / MacroDroid 控制",
+                icon = MiuixIcons.Notes,
+                summary = if (state.config.externalToken.isEmpty()) {
+                    "未启用 · 设口令后可用外部广播开关 VPN"
+                } else {
+                    "已启用 · 外部广播需带匹配口令"
+                },
+                onClick = onEditExternal,
+            )
+            SettingsActionWithArrow(
+                title = "探测客户端启动方式",
+                icon = MiuixIcons.Share,
+                summary = "手动连一次客户端，让模块记住它用的启动入口",
+                onClick = onProbe,
+            )
         }
     }
 

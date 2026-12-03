@@ -172,7 +172,7 @@ internal fun Engine.anyTargetAllowedOnNetwork(
 
 internal fun Engine.isWifiOnActive(cfg: Config): Boolean {
     val ssid = currentSsid ?: return false
-    return lastTransport == 1 && cfg.wifiOn.contains(ssid)
+    return lastTransport == 1 && WifiRule.matchesAny(cfg.wifiOn, ssid, currentBssid)
 }
 
 /**
@@ -186,6 +186,9 @@ internal fun Engine.isWifiOnActive(cfg: Config): Boolean {
 internal fun Engine.refreshSsid(ctx: Context, isWifi: Boolean): String? {
     val raw = if (!isWifi) null else readSsid(ctx)
     val clean = raw?.takeIf { it.isNotEmpty() && it != UNKNOWN_SSID }
+    // BSSID 跟着 SSID 一起刷新，供 SSID|BSSID 规则匹配。非 Wi-Fi 时清空，
+    // 免得离开网络后还留着上一条路由器的 MAC 误命中
+    currentBssid = if (isWifi && clean != null) readBssid(ctx) else null
     val state = when {
         !isWifi -> "off"
         clean != null -> "ok"
@@ -216,17 +219,30 @@ internal fun Engine.refreshSsid(ctx: Context, isWifi: Boolean): String? {
  */
 internal fun Engine.refreshWifiSuppression(ctx: Context, cfg: Config): String? {
     val ssid = refreshSsid(ctx, lastTransport == 1)
-    val hit = ssid?.takeIf { cfg.wifiOff.contains(it) }
+    val hit = ssid?.takeIf { WifiRule.matchesAny(cfg.wifiOff, it, currentBssid) }
     wifiSuppressed = hit != null
     return hit
 }
 
+private fun Engine.wifiManager(ctx: Context): WifiManager? = try {
+    ctx.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+} catch (t: Throwable) {
+    null
+}
+
+/**
+ * 读当前路由器的 BSSID。system_server 身份一般拿得到；读不到返回 null，
+ * SSID|BSSID 规则在这种设备上会退化成「不命中」，纯 SSID 规则不受影响。
+ */
+private fun Engine.readBssid(ctx: Context): String? = try {
+    wifiManager(ctx)?.connectionInfo?.bssid
+        ?.takeIf { it.isNotEmpty() && it != "00:00:00:00:00:00" && it != UNKNOWN_SSID }
+} catch (t: Throwable) {
+    null
+}
+
 private fun Engine.readSsid(ctx: Context): String? {
-    val wm = try {
-        ctx.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-    } catch (t: Throwable) {
-        null
-    } ?: return null
+    val wm = wifiManager(ctx) ?: return null
     val info = try {
         wm.connectionInfo
     } catch (t: Throwable) {
@@ -294,7 +310,7 @@ internal fun Engine.handleNetworkChanged() {
     wasOnWifiOffRule = false
     // 离开「指定 Wi-Fi 开 VPN」的网络：网络回调比看门狗快，就地关掉，不用等那 5 秒
     val nowOnWifiRule = lastTransport == 1 &&
-        currentSsid?.let { cfg.wifiOn.contains(it) } == true
+        WifiRule.matchesAny(cfg.wifiOn, currentSsid, currentBssid)
     val leavingWifiOn = EnginePolicy.shouldDropAfterLeavingWifiOn(
         onlyOnWifi = cfg.wifiOnOnly && cfg.wifiOn.isNotEmpty(),
         wasOnWifi = wasOnWifiRule,
@@ -317,7 +333,7 @@ internal fun Engine.handleNetworkChanged() {
     val effective = if (group == null) cfg else cfg.forClient(group.rule.vpnPackage, group.rule.id)
     val targets = if (group == null) aliveTargets else group.matched.toSet()
 
-    if (!ssid.isNullOrEmpty() && effective.wifiOn.contains(ssid)) {
+    if (WifiRule.matchesAny(effective.wifiOn, ssid, currentBssid)) {
         log(
             ctx,
             LogCat.NET,

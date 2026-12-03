@@ -134,7 +134,31 @@ data class Config(
      * 非空时，顶层 [targets] / [wifiOn] / [vpnPackage] 依然算第一组，组列表是
      * 在它之外追加的。这样老配置不用迁移，新配置也不必把三十多个字段复制 N 份。
      */
-    val rules: List<VpnRule> = emptyList()
+    val rules: List<VpnRule> = emptyList(),
+    /** 按时段自动开关 VPN（默认关）。配合 [scheduleStart] / [scheduleEnd] / [scheduleDays] */
+    val scheduleEnabled: Boolean = false,
+    /** 窗口起点：当天第几分钟（0..1439） */
+    val scheduleStart: Int = 9 * 60,
+    /** 窗口终点：当天第几分钟（0..1439）；小于起点表示跨午夜 */
+    val scheduleEnd: Int = 18 * 60,
+    /** 允许的星期（Calendar 的 1..7）；空集合表示每天 */
+    val scheduleDays: Set<Int> = emptySet(),
+    /**
+     * 离开窗口时是否断开 VPN。
+     *
+     * 默认关：时段只负责「窗口内把 VPN 拉起来」，离开后照旧由目标应用 / Wi-Fi 规则决定，
+     * 不会到点就断。打开后语义变成「只在这个时段用」——出窗口的那一刻就断开，
+     * 哪怕目标应用还开着。和 Wi-Fi 的 wifiOnOnly 是同一类选择，用户自己定。
+     */
+    val scheduleOffOutside: Boolean = false,
+    /**
+     * Tasker / MacroDroid 外部控制口令。
+     *
+     * 空字符串表示不启用外部控制（默认）：ExternalCommandReceiver 会直接忽略所有广播。
+     * 设置一个非空口令后，第三方广播必须带同样的 extra 才会被转发给模块。
+     * 放在 config 里随其它设置一起备份，导入导出不用单独处理。
+     */
+    val externalToken: String = "",
 ) {
 
     /** 某个应用生效的网络条件：有覆盖用覆盖，否则看全局 */
@@ -250,6 +274,14 @@ data class Config(
             rules.forEach { arr.put(it.toJson()) }
             o.put("rules", arr)
         }
+        o.put("schedOn", scheduleEnabled)
+        o.put("schedStart", scheduleStart)
+        o.put("schedEnd", scheduleEnd)
+        o.put("schedOffOutside", scheduleOffOutside)
+        val days = JSONArray()
+        scheduleDays.sorted().forEach { days.put(it) }
+        o.put("schedDays", days)
+        if (externalToken.isNotEmpty()) o.put("extToken", externalToken)
         return o.toString()
     }
 
@@ -266,8 +298,10 @@ data class Config(
          *   降级成「只认默认组」，不会误把别的组的应用当成自己的目标。
          * 5：多了 [Config.wifiOnOnly]。缺省 false，和 4 的行为一致。
          * 6：多了 [Config.wifiOffResume]。缺省 false，和 5 的行为一致。
+         * 7：多了时段触发（schedOn / schedStart / schedEnd / schedDays / schedOffOutside）。
+         *   缺省关，和 6 的行为一致；旧模块读到只会忽略这些键。
          */
-        const val SCHEMA = 6
+        const val SCHEMA = 7
 
         /** 界面风格：HyperOS / Miuix 那套 */
         const val THEME_HYPER = "hyper"
@@ -354,6 +388,12 @@ data class Config(
                     screenOffMinutes = o.optInt("screenOffMin", 10).coerceIn(1, 120),
                     fullSsid = o.optBoolean("fullSsid", false),
                     rules = readRules(o.optJSONArray("rules")),
+                    scheduleEnabled = o.optBoolean("schedOn", false),
+                    scheduleStart = o.optInt("schedStart", 9 * 60).coerceIn(0, 1439),
+                    scheduleEnd = o.optInt("schedEnd", 18 * 60).coerceIn(0, 1439),
+                    scheduleDays = readDays(o.optJSONArray("schedDays")),
+                    scheduleOffOutside = o.optBoolean("schedOffOutside", false),
+                    externalToken = o.optString("extToken", ""),
                     darkMode = when (o.optString("darkMode", "system")) {
                         "dark" -> "dark"
                         "light" -> "light"
@@ -407,6 +447,17 @@ data class Config(
                 )
             }
             return out
+        }
+
+        /** 星期集合：只收 Calendar 的 1..7，非法值丢掉；空集合表示每天 */
+        private fun readDays(arr: JSONArray?): Set<Int> {
+            if (arr == null) return emptySet()
+            val set = LinkedHashSet<Int>()
+            for (i in 0 until arr.length()) {
+                val d = arr.optInt(i, -1)
+                if (d in 1..7) set.add(d)
+            }
+            return set
         }
 
         /** 非法值直接丢掉：宁可退回「跟随全局」，也不要让一个拼错的模式让应用永远不触发 */

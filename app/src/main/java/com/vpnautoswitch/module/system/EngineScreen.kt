@@ -63,7 +63,7 @@ internal fun Engine.onScreenUnlocked(ctx: Context) {
     val cfg = ConfigRepo.get(ctx)
     if (!cfg.enabled || cfg.vpnPackage.isEmpty()) return
     log(ctx, LogCat.DIAG, "unlocked -> auto connect available again")
-    if (aliveTargets.isNotEmpty() || isWifiOnActive(cfg)) {
+    if (aliveTargets.isNotEmpty() || hasIdleTrigger(cfg)) {
         ensureVpn(ctx, cfg)
         startWatchdog()
     }

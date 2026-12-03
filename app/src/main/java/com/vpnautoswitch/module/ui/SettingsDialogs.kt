@@ -188,8 +188,13 @@ internal fun SsidRuleDialog(mode: String, state: AppState, onDismiss: () -> Unit
             TextField(
                 value = input,
                 onValueChange = { input = it },
-                label = "手动输入 Wi-Fi 名称（区分大小写）",
+                label = "Wi-Fi 名称，或 名称|BSSID（区分大小写）",
                 modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                text = "同名 Wi-Fi 有多个路由器时，写成 名称|BSSID 可只认指定路由器；BSSID 是路由器 MAC 地址。",
+                fontSize = 11.sp,
+                color = colors.onSurfaceVariantSummary,
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),

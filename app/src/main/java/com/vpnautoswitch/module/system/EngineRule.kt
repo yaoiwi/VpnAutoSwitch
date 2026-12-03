@@ -73,6 +73,7 @@ internal fun Engine.ruleProbe(): RuleProbe = RuleProbe(
     isWifi = lastTransport == 1,
     aliveTargets = aliveTargets,
     foreground = lastForeground,
+    bssid = currentBssid,
 )
 
 /**
@@ -107,6 +108,11 @@ internal fun Engine.judge(cfg: Config, ctx: Context?): RuleVerdict {
         )
     }
     excluded += "Wi-Fi关"
+    // 时段窗口外强制断开：和「打开即关闭」同级，压过一切开启规则
+    if (cfg.scheduleEnabled && cfg.scheduleOffOutside && !scheduleInWindow) {
+        return verdict("scheduleOff", "当前不在时段开启窗口内")
+    }
+    excluded += "时段窗口"
     offAppForeground?.let { pkg ->
         return verdict("offTarget", "打开 $pkg 时保持断开")
     }
@@ -132,6 +138,11 @@ internal fun Engine.judge(cfg: Config, ctx: Context?): RuleVerdict {
         )
     }
     excluded += "Wi-Fi开"
+    // 时段窗口内：和 Wi-Fi 开启规则同级，没有目标应用也该开
+    if (hit == null && isScheduleActive(cfg)) {
+        return verdict("scheduleOn", "当前处于时段开启窗口")
+    }
+    excluded += "时段开"
 
     // 下面都只关心「命中组自己的目标」：别的组留在后台的应用不该替这一组做决定
     val driving = if (hit == null) aliveTargets else hit.matched.toSet()
@@ -177,11 +188,15 @@ internal fun Engine.publishRuntime(ctx: Context?) {
             context, driving, rule, detail, connectedSince(), isVpnOnForDisplay(context),
             paused = automationPaused,
         )
+        // 对外的状态广播独立于通知开关：Tasker / MacroDroid 靠它触发自动化
+        StatusNotification.broadcastState(
+            context, isVpnOnForDisplay(context), rule, connectedSince(),
+        )
 
         // 「命中了规则但没连上」时才有必要解释卡在哪。其余时候不去查包和设置，
         // 免得每次心跳都多做几次跨进程调用
         val connected = hasVpnTransport(context)
-        val expectedOn = rule == "target" || rule == "wifiOn"
+        val expectedOn = rule == "target" || rule == "wifiOn" || rule == "scheduleOn"
         // 诊断要针对「这一拍该用哪个客户端」：多组时不能拿顶层那个去查事实，
         // 否则报告里说的客户端和实际要拉的根本不是同一个
         val focus = if (expectedOn) driving else cfg

@@ -52,8 +52,8 @@ class ConfigNetworkOverrideTest {
 
     @Test
     fun `schema is bumped for the new fields`() {
-        // 6 = 离开「指定 Wi-Fi 关 VPN」的网络后恢复。缺这个键时和 5 完全一样，
-        // 旧版模块读到只会忽略，行为不变
-        assertEquals(6, Config.SCHEMA)
+        // 7 = 时段触发（schedOn / schedStart / schedEnd / schedDays / schedOffOutside）。
+        // 缺这些键时和 6 完全一样，旧版模块读到只会忽略，行为不变
+        assertEquals(7, Config.SCHEMA)
     }
 }

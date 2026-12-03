@@ -1,0 +1,46 @@
+package com.vpnautoswitch.module
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+
+/**
+ * Tasker / MacroDroid 外部控制的入口。
+ *
+ * system_server 里那个接收器用 signature 级权限保护，第三方 App 发不进去；这个接收器是
+ * exported 的，专门收第三方广播：校验口令后，用本应用身份（有签名权限）转发给模块。
+ *
+ * 口令来自配置 [Config.externalToken]：为空时整个功能是关的，任何广播都被忽略——
+ * 用户必须先到设置里设一个口令、并且只把口令告诉他信任的自动化 App。这样即使接收器
+ * 对外可见，别人不知道口令也驱动不了 VPN。
+ *
+ * 广播示例（Tasker 的「发送广播」动作，包填本应用包名）：
+ *   action = com.vpnautoswitch.module.action.EXTERNAL_ON
+ *   extra  = external_token : <你设置的口令>
+ */
+class ExternalCommandReceiver : BroadcastReceiver() {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action
+        if (action != ModuleContract.ACTION_EXTERNAL_ON &&
+            action != ModuleContract.ACTION_EXTERNAL_OFF &&
+            action != ModuleContract.ACTION_TOGGLE_PAUSE
+        ) {
+            return
+        }
+
+        val cfg = Config.load(context)
+        // 口令为空 = 未启用外部控制，一律不转发
+        if (cfg.externalToken.isEmpty()) return
+        if (intent.getStringExtra(ModuleContract.EXTRA_TOKEN) != cfg.externalToken) return
+
+        // 用本应用身份转发给 system_server 的签名接收器。显式指定包 android，
+        // 和磁贴 / 通知按钮走的是同一条路
+        val forward = Intent(action).setPackage("android")
+        try {
+            context.sendBroadcast(forward)
+        } catch (t: Throwable) {
+            // 转发失败不影响其它逻辑
+        }
+    }
+}

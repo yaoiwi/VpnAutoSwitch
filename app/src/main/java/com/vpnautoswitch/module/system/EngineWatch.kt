@@ -38,6 +38,10 @@ internal fun Engine.watchdogTick() {
         return
     }
 
+    // 重算时段窗口状态并维持边界定时器。窗口状态是「环境触发条件」，
+    // 看门狗每拍顺带刷新一次，精确到分钟的切换由 EngineSchedule 的边界定时保证
+    refreshSchedule(ctx, raw)
+
     // 这一拍只读一次常驻状态：原来 1~3 个分支各读一遍 Settings.Secure。
     // 用 isVpnOn 而不是只看接管标记：客户端自己连上的隧道也要算「开着」，
     // 否则 hit 关闭规则时模块以为已经关了，什么都不做（#20）
@@ -74,7 +78,7 @@ internal fun Engine.watchdogTick() {
     // 「指定 Wi-Fi 关 VPN」离开后自动开：必须在 wifiSuppressed 那一级之前。
     // 离开之后这个缓存字段还是上一拍的 true，直接 return 就永远轮不到开
     val nowOnWifiOff = lastTransport == 1 &&
-        currentSsid?.let { raw.wifiOff.contains(it) } == true
+        WifiRule.matchesAny(raw.wifiOff, currentSsid, currentBssid)
     val leavingWifiOff = EnginePolicy.shouldStartAfterLeavingWifiOff(
         resumeOnLeave = raw.wifiOffResume && raw.wifiOff.isNotEmpty(),
         wasOnWifi = wasOnWifiOffRule,
@@ -95,6 +99,14 @@ internal fun Engine.watchdogTick() {
 
     if (wifiSuppressed) {
         if (active) turnOff("wifi off")
+        watchdogRunning = false
+        return
+    }
+
+    // 「只在这个时段用」：窗口外一律保持断开，压过目标应用等其它开启条件。
+    // 边界到点时 onScheduleBoundary 会断一次，这里每拍兜底（配置晚到、看门狗重启等）。
+    if (raw.scheduleEnabled && raw.scheduleOffOutside && !scheduleInWindow) {
+        if (active) turnOff("outside schedule window")
         watchdogRunning = false
         return
     }
@@ -140,7 +152,7 @@ internal fun Engine.watchdogTick() {
     // 「只在这些 Wi-Fi 下保持连接」（wifiOnOnly）：离开的那一刻断开。
     // 必须放在 wifiOn 那一级之前——离开之后 isWifiOnActive 已经是假，再往下走
     // 只会落到「没有目标进程」，目标应用还挂在后台的话就永远关不掉
-    val onWifiRule = lastTransport == 1 && currentSsid?.let { raw.wifiOn.contains(it) } == true
+    val onWifiRule = lastTransport == 1 && WifiRule.matchesAny(raw.wifiOn, currentSsid, currentBssid)
     val leavingWifiOn = EnginePolicy.shouldDropAfterLeavingWifiOn(
         onlyOnWifi = raw.wifiOnOnly && raw.wifiOn.isNotEmpty(),
         wasOnWifi = wasOnWifiRule,
@@ -158,10 +170,11 @@ internal fun Engine.watchdogTick() {
         return
     }
 
-    // 「指定 Wi-Fi 开 VPN」比目标应用优先：命中时不管目标进程在不在，都不该因为
-    // 「没有目标进程」被关掉。原来只有网络回调认这一级，看门狗没有——在命中 wifiOn 的
-    // 网络下退出目标应用，reconcile 仍按「没有目标进程」关 VPN，和 judge() 的顺序对不上（#20）
-    if (isWifiOnActive(cfg)) {
+    // 「指定 Wi-Fi 开 VPN」/「时段窗口」比目标应用优先：命中时不管目标进程在不在，
+    // 都不该因为「没有目标进程」被关掉。原来只有网络回调认 Wi-Fi 这一级，看门狗没有——
+    // 在命中 wifiOn 的网络下退出目标应用，reconcile 仍按「没有目标进程」关 VPN（#20）。
+    // 时段窗口同属「无目标也该开」的环境触发，走同一条分支。
+    if (hasIdleTrigger(cfg)) {
         // 「打开即关闭」的应用在前台时它优先：既不拉起，也不在这里关
         if (offAppForeground != null) {
             watchdogRunning = false

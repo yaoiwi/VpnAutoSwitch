@@ -208,6 +208,31 @@ internal object StatusNotification {
         false
     }
 
+    // ---- 对外的状态广播，供 Tasker / MacroDroid 监听 ----
+    private var lastStateKey: String? = null
+
+    /**
+     * 状态变化时发一条公开广播。和常驻通知相互独立：用户关掉通知后，
+     * 仍可以让自动化 App 收到 VPN 连上/断开事件。
+     *
+     * 只在「连上/断开、命中规则、连接时刻」这些关键字段变化时发，跟随心跳节流。
+     * 广播不带 SSID、包名等敏感信息，只有 on / rule / since 三个字段。
+     */
+    fun broadcastState(ctx: Context, on: Boolean, rule: String, sinceMs: Long) {
+        val key = "$on|$rule|$sinceMs"
+        if (key == lastStateKey) return
+        lastStateKey = key
+        try {
+            val intent = Intent(ModuleContract.ACTION_STATE_CHANGED)
+                .putExtra(ModuleContract.EXTRA_STATE_ON, on)
+                .putExtra(ModuleContract.EXTRA_STATE_RULE, rule)
+                .putExtra(ModuleContract.EXTRA_STATE_SINCE, sinceMs)
+            ctx.sendBroadcast(intent)
+        } catch (t: Throwable) {
+            // 状态广播失败绝不影响控制逻辑
+        }
+    }
+
     /** 接收器类名（namespace 下的全限定名，见上） */
     private const val STATUS_RECEIVER = "com.vpnautoswitch.module.StatusNotifyReceiver"
 

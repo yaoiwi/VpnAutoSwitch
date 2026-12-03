@@ -781,6 +781,14 @@ internal object Engine {
     /** 当前连着的 Wi-Fi 名称（不带引号）；非 Wi-Fi 时为 null */
     internal var currentSsid: String? = null
 
+    /**
+     * 当前连着的Wi-Fi BSSID（路由器 MAC）；非 Wi-Fi 或读不到时为 null。
+     *
+     * 供 `SSID|BSSID` 规则做精确匹配。BSSID 只在模块侧读得到（App 没有 Wi-Fi 权限），
+     * 不写进 Settings——它属于定位敏感信息，日志里也跟着 SSID 一起脱敏。
+     */
+    internal var currentBssid: String? = null
+
     /** 上一次写进 Settings 的 SSID 状态（ok/off/masked），用来跳过重复写入 */
     internal var ssidState: String? = null
 
@@ -804,6 +812,19 @@ internal object Engine {
      */
     internal var wasOnWifiOffRule = false
 
+    /**
+     * 当前是否处在时段开启窗口内（由 [scheduleTick] 在边界重算）。
+     *
+     * 和 SSID 一样属于「环境触发条件」：窗口内没有目标应用也能把 VPN 拉起来。
+     */
+    internal var scheduleInWindow = false
+
+    /** 时段边界定时器的 token，配置变更或重新调度时自增，作废旧的定时 */
+    internal var scheduleToken = 0
+
+    /** 正在探测启动方式的客户端包名；空表示没在探测 */
+    internal var probePackage: String = ""
+
     /** 当前默认网络的传输类型：0 未知 / 1 Wi-Fi / 2 移动数据 / 3 其他 */
     internal var lastTransport = 0
     internal var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -818,6 +839,9 @@ internal object Engine {
 
     /** 每 5 秒对账一次；具体逻辑在 EngineWatch.kt 的 [watchdogTick] 里 */
     internal val watchdog = Runnable { watchdogTick() }
+
+    /** 时段边界到点时重评估；具体逻辑在 EngineSchedule.kt */
+    internal val scheduleTick = Runnable { onScheduleBoundary() }
 
     // ---------------------------------------------------------------- 工具
 

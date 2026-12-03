@@ -11,6 +11,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
+import com.vpnautoswitch.module.ModuleContract
 
 /**
  * 通过 VPN 客户端**自己暴露的外部控制入口**来启动 / 停止它。
@@ -773,8 +774,30 @@ internal object ExternalControl {
      * 认得出配方就按配方给的顺序（FlClash 只有 `action.START`，先试 `START_CLASH`
      * 等于每次白查一次）；认不出来仍按 Clash 系的老后缀试，行为和 1.9.20 之前一致。
      */
-    private fun startSuffixes(pkg: String): List<String> =
-        ClientRecipes.of(pkg)?.startSuffixes ?: DEFAULT_START_SUFFIXES
+    /**
+     * 启动入口后缀的优先级：用户探测到的 > 内置配方 > 默认。
+     *
+     * 探测结果带时间戳，超过保鲜期不用（避免客户端升级后入口变了还用旧的）；
+     * 包名对不上也不用。探测失败时退回原来的表，行为完全不变。
+     */
+    private fun startSuffixes(pkg: String): List<String> {
+        val probed = probeSuffix(pkg)
+        if (probed != null) return listOf(probed) + (ClientRecipes.of(pkg)?.startSuffixes ?: DEFAULT_START_SUFFIXES)
+        return ClientRecipes.of(pkg)?.startSuffixes ?: DEFAULT_START_SUFFIXES
+    }
+
+    private fun probeSuffix(pkg: String): String? = try {
+        val ctx = Engine.context() ?: return null
+        val raw = android.provider.Settings.Secure.getString(
+            ctx.contentResolver, ModuleContract.PROBE_RESULT_KEY,
+        )
+        val record = LaunchProbeRecord.parse(raw) ?: return null
+        if (record.packageName != pkg) return null
+        if (System.currentTimeMillis() - record.at > LaunchProbeRecord.MAX_AGE_MS) return null
+        LaunchProbeRecord.startSuffixOf(record)
+    } catch (t: Throwable) {
+        null
+    }
 
     private fun stopSuffixes(pkg: String): List<String> =
         ClientRecipes.of(pkg)?.stopSuffixes ?: DEFAULT_STOP_SUFFIXES

@@ -85,6 +85,14 @@
             android:name=".StatusNotifyReceiver"
             android:exported="true" />
 
+        <!--
+            Tasker / MacroDroid 外部控制入口：收第三方广播，校验配置里的口令后
+            转发给 system_server。口令为空时整个功能关闭，广播一律忽略。
+        -->
+        <receiver
+            android:name=".ExternalCommandReceiver"
+            android:exported="true" />
+
         <!-- 卸载清理：目标应用被删除后自动从配置里移除，重装回来默认关闭 -->
         <receiver
             android:name=".PackageRemovedReceiver"

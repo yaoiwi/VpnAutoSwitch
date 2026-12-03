@@ -27,6 +27,7 @@ import com.vpnautoswitch.module.apps.AppsRepository
 import com.vpnautoswitch.module.system.Engine
 import com.vpnautoswitch.module.system.ExternalControl
 import com.vpnautoswitch.module.system.HookCounts
+import com.vpnautoswitch.module.system.LaunchProbeRecord
 import com.vpnautoswitch.module.system.ModuleLog
 import com.vpnautoswitch.module.system.RuntimeDiagnostics
 import com.vpnautoswitch.module.system.hookCountsFromMap
@@ -607,6 +608,42 @@ class AppState(private val context: Context) {
             // 忽略
         }
         mainHandler.postDelayed({ refreshClientTest() }, 500L)
+    }
+
+    /** 开始探测客户端的启动方式：让模块记下用户手动连接时用哪个入口 */
+    fun startProbe(pkg: String) {
+        if (pkg.isEmpty()) return
+        try {
+            context.sendBroadcast(
+                Intent(ModuleContract.ACTION_START_PROBE)
+                    .setPackage("android")
+                    .putExtra(ModuleContract.EXTRA_PROBE_PACKAGE, pkg)
+            )
+        } catch (t: Throwable) {
+            // 模块未注入时没有响应，界面提示由调用方处理
+        }
+    }
+
+    /** 停止探测 */
+    fun stopProbe() {
+        try {
+            context.sendBroadcast(Intent(ModuleContract.ACTION_STOP_PROBE).setPackage("android"))
+        } catch (t: Throwable) {
+            // 忽略
+        }
+    }
+
+    /** 读探测结果；过期或不匹配当前客户端时返回 null */
+    fun readProbeResult(pkg: String): LaunchProbeRecord? {
+        val raw = try {
+            Settings.Secure.getString(context.contentResolver, ModuleContract.PROBE_RESULT_KEY)
+        } catch (t: Throwable) {
+            null
+        }
+        val record = LaunchProbeRecord.parse(raw) ?: return null
+        if (record.packageName != pkg) return null
+        if (System.currentTimeMillis() - record.at > LaunchProbeRecord.MAX_AGE_MS) return null
+        return record
     }
 
     fun markClientTestTimeout() {

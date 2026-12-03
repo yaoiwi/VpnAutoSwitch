@@ -12,6 +12,34 @@ object ModuleContract {
     /** App 请求清除已记住的客户端启动方式 */
     const val ACTION_FORGET_CLIENT = "com.vpnautoswitch.module.action.FORGET_CLIENT"
 
+    // ---- Tasker / MacroDroid 外部控制。第三方 App 广播给本 App 的 ExternalCommandReceiver，
+    //      后者校验口令后转发给 system_server 的签名接收器。系统侧只认这几个 action。
+    /** 外部请求连接 VPN */
+    const val ACTION_EXTERNAL_ON = "com.vpnautoswitch.module.action.EXTERNAL_ON"
+
+    /** 外部请求断开 VPN */
+    const val ACTION_EXTERNAL_OFF = "com.vpnautoswitch.module.action.EXTERNAL_OFF"
+
+    /** 模块状态变化时对外广播（供 Tasker / MacroDroid 的「收到广播」事件监听） */
+    const val ACTION_STATE_CHANGED = "com.vpnautoswitch.action.VPN_STATE_CHANGED"
+
+    /** 外部控制口令：第三方广播必须带这个 extra，空口令时不校验 */
+    const val EXTRA_TOKEN = "external_token"
+    const val EXTRA_STATE_ON = "state_on"
+    const val EXTRA_STATE_RULE = "state_rule"
+    const val EXTRA_STATE_SINCE = "state_since"
+
+    // ---- 客户端启动方式探测。App 发起，模块 hook 到目标客户端被启动时记录入口 ----
+    const val ACTION_START_PROBE = "com.vpnautoswitch.module.action.START_PROBE"
+    const val ACTION_STOP_PROBE = "com.vpnautoswitch.module.action.STOP_PROBE"
+    const val EXTRA_PROBE_PACKAGE = "probe_package"
+
+    /** 探测中的客户端包名（模块写 App 读，空表示没在探测） */
+    const val PROBE_PACKAGE_KEY = "vpn_autoswitch_probe_pkg"
+
+    /** 探测结果（JSON，见 LaunchProbeRecord） */
+    const val PROBE_RESULT_KEY = "vpn_autoswitch_probe_result"
+
     /**
      * system_server 通知 App 刷新常驻状态通知（由 App 自己发，归属和图标才是本应用）。
      *

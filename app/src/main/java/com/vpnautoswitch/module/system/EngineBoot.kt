@@ -123,7 +123,10 @@ internal fun Engine.warmupConfig(ctx: Context, attempt: Int) {
         // 而「开机时 Wi-Fi 已经连着、用户直接开目标应用」正是最常见的情形。
         // 不在这里补一次评估，就得等下一次网络切换规则才会生效。
         handler.post {
+            // 时段窗口状态先算好并安排边界定时器，再看门狗会在下一拍按窗口决定开/关
+            refreshSchedule(ctx, cfg)
             handleNetworkChanged()
+            startWatchdog()
             publishRuntime(ctx)
         }
         return
@@ -315,6 +318,50 @@ internal fun Engine.registerRebootReceiver(ctx: Context): Boolean {
                     ctx,
                     intent.getStringExtra(ModuleContract.EXTRA_CLIENT_PACKAGE).orEmpty(),
                 )
+                // Tasker / MacroDroid 外部控制（由 App 校验口令后转发过来）
+                ModuleContract.ACTION_EXTERNAL_ON -> {
+                    val cfg = ConfigRepo.get(ctx)
+                    if (cfg.enabled && cfg.hasAnyClient()) {
+                        userOff = false
+                        offAppForeground = null
+                        log(ctx, LogCat.BOOT, "external command: turn on")
+                        ensureVpn(ctx, cfg.forClient(activePkg, activeRuleId))
+                        startWatchdog()
+                        publishRuntime(ctx)
+                    }
+                }
+                ModuleContract.ACTION_EXTERNAL_OFF -> {
+                    log(ctx, LogCat.BOOT, "external command: turn off")
+                    userOff = true
+                    stopWatchdog()
+                    turnOff("external command")
+                    publishRuntime(ctx)
+                }
+                ModuleContract.ACTION_START_PROBE -> {
+                    val pkg = intent.getStringExtra(ModuleContract.EXTRA_PROBE_PACKAGE).orEmpty()
+                    probePackage = pkg
+                    try {
+                        Settings.Secure.putString(
+                            ctx.contentResolver, ModuleContract.PROBE_PACKAGE_KEY, pkg,
+                        )
+                        Settings.Secure.putString(
+                            ctx.contentResolver, ModuleContract.PROBE_RESULT_KEY, "",
+                        )
+                    } catch (t: Throwable) {
+                        log(ctx, LogCat.DIAG, "probe start write failed: $t")
+                    }
+                    log(ctx, LogCat.DIAG, "probe started for $pkg")
+                }
+                ModuleContract.ACTION_STOP_PROBE -> {
+                    probePackage = ""
+                    try {
+                        Settings.Secure.putString(
+                            ctx.contentResolver, ModuleContract.PROBE_PACKAGE_KEY, "",
+                        )
+                    } catch (t: Throwable) {
+                        // 忽略
+                    }
+                }
                 Intent.ACTION_SCREEN_OFF -> onScreenOff(ctx)
                 Intent.ACTION_SCREEN_ON -> cancelScreenOffTimer(ctx)
                 Intent.ACTION_USER_PRESENT -> onScreenUnlocked(ctx)
@@ -331,6 +378,10 @@ internal fun Engine.registerRebootReceiver(ctx: Context): Boolean {
             addAction(ModuleContract.ACTION_TOGGLE_PAUSE)
             addAction(ModuleContract.ACTION_TEST_CLIENT)
             addAction(ModuleContract.ACTION_FORGET_CLIENT)
+            addAction(ModuleContract.ACTION_EXTERNAL_ON)
+            addAction(ModuleContract.ACTION_EXTERNAL_OFF)
+            addAction(ModuleContract.ACTION_START_PROBE)
+            addAction(ModuleContract.ACTION_STOP_PROBE)
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)

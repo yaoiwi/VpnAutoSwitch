@@ -58,7 +58,7 @@ internal fun Engine.togglePause(ctx: Context) {
         if (!cfg.enabled || cfg.vpnPackage.isEmpty()) {
             // 配置本身已停用，不做额外动作
         } else if (aliveTargets.isEmpty() && autoSession &&
-            !(isWifiOnActive(cfg) && isNetworkAllowed(cfg))
+            !(hasIdleTrigger(cfg) && isNetworkAllowed(cfg))
         ) {
             turnOff("automation resumed without target")
         }

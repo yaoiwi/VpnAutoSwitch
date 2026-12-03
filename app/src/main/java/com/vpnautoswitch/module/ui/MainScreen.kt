@@ -94,6 +94,9 @@ fun MainScreen(state: AppState) {
     val settingsMatches = remember(settingsQuery) { SettingsSearch.matchedTitles(settingsQuery) }
     /** null=未打开；"on"=编辑「开 VPN」列表；"off"=编辑「关 VPN」列表 */
     var ssidMode by remember { mutableStateOf<String?>(null) }
+    var showSchedule by remember { mutableStateOf(false) }
+    var showExternal by remember { mutableStateOf(false) }
+    var showProbe by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { state.loadApps() }
     LaunchedEffect(refreshing) {
@@ -280,6 +283,9 @@ fun MainScreen(state: AppState) {
                                     )
                                 },
                                 onEditSsid = { ssidMode = it },
+                                onEditSchedule = { showSchedule = true },
+                                onEditExternal = { showExternal = true },
+                                onProbe = { showProbe = true },
                                 context = context,
                             )
                         }
@@ -298,6 +304,15 @@ fun MainScreen(state: AppState) {
 
     ssidMode?.let { mode ->
         SsidRuleDialog(mode = mode, state = state, onDismiss = { ssidMode = null })
+    }
+    if (showSchedule) {
+        ScheduleDialog(state) { showSchedule = false }
+    }
+    if (showExternal) {
+        ExternalControlDialog(state) { showExternal = false }
+    }
+    if (showProbe) {
+        ProbeDialog(state) { showProbe = false }
     }
     if (showClientAdapter) {
         ClientAdapterDialog(state) { showClientAdapter = false }

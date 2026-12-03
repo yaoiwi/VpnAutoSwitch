@@ -63,6 +63,30 @@ class RuleGroupTest {
     }
 
     @Test
+    fun `bssid rule needs the right router`() {
+        // 同名 SSID 两个路由器，只有配了 BSSID 的那一条命中
+        val target = VpnRule(
+            id = "g4",
+            label = "主路由旁路由",
+            vpnPackage = "com.super.proxy",
+            wifiOn = setOf("HomeWiFi|AA:BB:CC:DD:EE:FF"),
+        )
+        val c = cfg(target)
+        val hit = c.hitGroup(
+            RuleProbe("HomeWiFi", true, emptySet(), bssid = "aa:bb:cc:dd:ee:ff"),
+        )
+        assertEquals("g4", hit?.rule?.id)
+        // 同名但另一个路由器，不该命中
+        assertNull(
+            c.hitGroup(
+                RuleProbe("HomeWiFi", true, emptySet(), bssid = "11:22:33:44:55:66"),
+            ),
+        )
+        // BSSID 读不到时也不猜
+        assertNull(c.hitGroup(RuleProbe("HomeWiFi", true, emptySet())))
+    }
+
+    @Test
     fun `app match picks the group that owns the app`() {
         val c = cfg(science, nas)
         val hit = c.hitGroup(RuleProbe(null, false, setOf("com.synology.dsfile")))
