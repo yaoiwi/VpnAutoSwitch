@@ -70,9 +70,11 @@ internal fun LazyListScope.appsItems(
     val selecting = targetSelection != null || offSelection != null
 
     // 撤销条挂在最顶上，几秒内点「撤销」就把刚移除的应用放回去。
-    // 和筛选栏互斥：撤销时先让位，免得两条卡片挤在一起
+    // 选择模式下也留着：移除后顺手进批量选择是常见操作，藏掉会让撤销条看着像消失了，
+    // 但它后台仍在倒计时，用户以为还有机会，反而错过窗口。
+    // 和筛选栏互斥：筛选栏本来在选择模式下就不显示，这里不受影响。
     val undo = state.undo
-    if (undo != null && !selecting) {
+    if (undo != null) {
         item {
             AppCard(modifier = Modifier.fillMaxWidth()) {
                 Row(

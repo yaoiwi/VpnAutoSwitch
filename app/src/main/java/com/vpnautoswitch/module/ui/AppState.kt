@@ -400,10 +400,13 @@ class AppState(private val context: Context) {
      *
      * 只记包名和原属列表，不存整份 Config——5 秒里用户可能又改了别的设置，
      * 撤销时在当前 Config 上加回，不会把那几秒的改动一起回退掉。
+     *
+     * [packages] 是「包 -> 原属列表（true 为目标应用）」的映射。撤销窗口里连着移除的
+     * 几批都并进来，点一次撤销各自放回原列表——之前只存一条，连着移除时先移除的
+     * 那批就撤不回来了。
      */
     data class PendingUndo(
-        val packages: Set<String>,
-        val fromTargets: Boolean,
+        val packages: Map<String, Boolean>,
         val label: String,
     )
 
@@ -422,20 +425,31 @@ class AppState(private val context: Context) {
             config.copy(offTargets = config.offTargets - removed)
         }
         save(next)
-        undo = PendingUndo(removed, fromTargets, label)
+        // 窗口内连续移除：并入同一条，撤销时一次性全放回
+        val merged = UndoPolicy.merge(undo?.packages, removed, fromTargets)
+        undo = PendingUndo(merged, UndoPolicy.label(merged, label))
         mainHandler.removeCallbacks(undoClear)
         mainHandler.postDelayed(undoClear, UNDO_WINDOW_MS)
     }
 
-    /** 撤销上一次移除：走 keepOn / keepOff，保证同名应用不会落进两张表 */
+    /**
+     * 撤销移除：按每个包原来的归属放回，走 keepOn / keepOff 保证同名应用不会落进两张表。
+     *
+     * 两批分开处理——一批回目标应用、一批回关闭列表时，各走各的冲突清理，
+     * 不能把整包混在一张表里 addAll，否则后加的会把先加的挤掉。
+     */
     fun undoRemoval() {
         val u = undo ?: return
         mainHandler.removeCallbacks(undoClear)
         undo = null
-        val next = if (u.fromTargets) {
-            RuleConflicts.keepOn(config, config.targets + u.packages).first
-        } else {
-            RuleConflicts.keepOff(config, config.offTargets + u.packages).first
+        var next = config
+        val toTargets = u.packages.filter { it.value }.keys
+        val toOff = u.packages.filter { !it.value }.keys
+        if (toTargets.isNotEmpty()) {
+            next = RuleConflicts.keepOn(next, next.targets + toTargets).first
+        }
+        if (toOff.isNotEmpty()) {
+            next = RuleConflicts.keepOff(next, next.offTargets + toOff).first
         }
         save(next)
     }
