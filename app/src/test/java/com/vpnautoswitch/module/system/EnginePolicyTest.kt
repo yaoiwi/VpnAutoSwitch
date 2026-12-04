@@ -1066,4 +1066,37 @@ class EnginePolicyTest {
         // 0 表示这一拍才刚发现，不能拿一个很大的 now 直接判过期
         assertFalse(EnginePolicy.staleActiveExpired(1_000_000L, 0L))
     }
+
+    @Test
+    fun `an adopted tunnel is never credited to this round's start mode`() {
+        // 隧道是客户端自己恢复、模块 adopt 接管的，不能记成 service 方式成功了：
+        // v2rayNG 就是这么被固定到「服务起得来、隧道建不起来」的死路上的
+        assertFalse(EnginePolicy.canAttributeExternalMode(adopted = true, pendingMode = "service"))
+        assertFalse(EnginePolicy.canAttributeExternalMode(adopted = true, pendingMode = "activity"))
+        // 本轮确实靠外部手段拉起来的，才归因
+        assertTrue(EnginePolicy.canAttributeExternalMode(adopted = false, pendingMode = "service"))
+        assertTrue(EnginePolicy.canAttributeExternalMode(adopted = false, pendingMode = "activity"))
+        // 没有挂起的方式，本来就无从归因
+        assertFalse(EnginePolicy.canAttributeExternalMode(adopted = false, pendingMode = null))
+    }
+
+    @Test
+    fun `stay-off suppresses auto-start only while the client is alive`() {
+        // 进程还活着才是 START_STICKY 自启的源头，压住它，否则关了磁贴服务又回来
+        assertTrue(
+            EnginePolicy.shouldSuppressClientAfterStayOff(
+                clientAlive = true,
+                vpnPackage = "com.v2ray.ang.fdroid",
+            ),
+        )
+        // 进程已经退出，没有自启源，压了也是白压
+        assertFalse(
+            EnginePolicy.shouldSuppressClientAfterStayOff(
+                clientAlive = false,
+                vpnPackage = "com.v2ray.ang.fdroid",
+            ),
+        )
+        // 没选客户端时 suppress 会被自己挡掉，这里也不必费事
+        assertFalse(EnginePolicy.shouldSuppressClientAfterStayOff(clientAlive = true, vpnPackage = ""))
+    }
 }

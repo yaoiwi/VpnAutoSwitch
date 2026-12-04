@@ -69,6 +69,17 @@ class ClientRecipeTest {
     }
 
     @Test
+    fun `v2rayNG fdroid build matches the official recipe`() {
+        // F-Droid 版包名多一段 .fdroid，前缀回退应命中官方 v2rayNG 的 service 配方，
+        // 否则会被当成未知客户端，每次冷启动都多查一次根本不存在的 START_CLASH 入口
+        val recipe = ClientRecipes.of("com.v2ray.ang.fdroid")
+        assertNotNull(recipe)
+        assertEquals("com.v2ray.ang.fdroid", recipe!!.packageName)
+        assertEquals(ClientRecipes.MODE_SERVICE, recipe.preferredMode)
+        assertEquals("v2rayNG", ClientRecipes.labelOf("com.v2ray.ang.fdroid"))
+    }
+
+    @Test
     fun `repackaged builds fall back to the same recipe`() {
         // 改包版包名多一段，后缀跟着包名拼，行为一致
         val recipe = ClientRecipes.of("com.follow.clash.foss")

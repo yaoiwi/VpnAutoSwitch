@@ -126,14 +126,25 @@ internal fun Engine.ensureVpn(
         val pendingMode = pendingExternalMode
         val pendingAge = if (pendingMode == null) 0L else nowUp - pendingExternalModeAt
         val pendingFresh = pendingMode != null && pendingAge <= PENDING_MODE_TTL_MS
+        // 隧道若是 adopt 接管的既有连接，就不是本轮启动建的：不能记成「这种方式成功了」。
+        // v2rayNG 就是这样被固定到 service 的——服务起得来、隧道建不起来，每次连上
+        // 其实是客户端自己恢复的隧道，却被记成 service 的功劳，再也换不回来。
+        val attributable = EnginePolicy.canAttributeExternalMode(adopted, pendingMode)
         if (pendingMode != null && !pendingFresh) {
             log(
                 ctx,
                 "external mode '$pendingMode' is ${pendingAge / 1000}s old -> " +
                     "this connection is not attributed to it",
             )
+        } else if (pendingMode != null && !attributable) {
+            log(
+                ctx,
+                LogCat.START,
+                "external mode '$pendingMode' not attributed: tunnel was adopted, " +
+                    "not started this round",
+            )
         }
-        if (pendingMode != null && pendingFresh) {
+        if (pendingMode != null && pendingFresh && attributable) {
             val written = ExternalControl.remember(ctx, cfg.vpnPackage, pendingMode)
             // 这一轮通了，说明当前这条路是好的：把「连续几轮没拉起来」的计数清掉，
             // 否则下次偶尔失败会很快攒到换路阈值，把一条本来能用的路换掉
@@ -296,6 +307,20 @@ internal fun Engine.ensureVpn(
                 VpnSwitcher.clearIfPointsTo(ctx, cfg.vpnPackage)
             }
             log(ctx, LogCat.START, "vpn dropped, always-on cleared=$cleared so it stays off")
+        }
+        // 判定为「用户保持关闭」但客户端进程还活着时，压住它的服务自启一小段时间。
+        // 这条 drop 路径不像强停那样经过 finishVerifyOff（那里已经 suppress 过），
+        // 不补的话 v2rayNG 这类 START_STICKY 服务几秒后就把自己 bind 回来，
+        // 用户点完关闭磁贴看到的就是「服务又开了」。用户重新打开目标应用时
+        // ensureVpn 会 release，不影响正常恢复。
+        if (EnginePolicy.shouldSuppressClientAfterStayOff(clientAlive, cfg.vpnPackage)) {
+            ClientStartGuard.suppress(cfg.vpnPackage, now, CLIENT_START_GUARD_MS)
+            log(
+                ctx,
+                LogCat.STOP,
+                "stay-off: suppress ${cfg.vpnPackage} service auto-start for " +
+                    "${CLIENT_START_GUARD_MS / 1000}s (client still alive)",
+            )
         }
         // 把「活了多久」写出来：下次再判成手动断开时，能直接看出是 2.1 秒还是 30 分钟，
         // 不用再靠时间戳反推。现场三项也要带上——判据到底是「前台不是目标」

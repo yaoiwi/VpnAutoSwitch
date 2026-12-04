@@ -31,6 +31,30 @@ internal object EnginePolicy {
     fun isFreshOff(sinceOffMs: Long, windowMs: Long = 3_000L): Boolean =
         sinceOffMs >= 0 && sinceOffMs < windowMs
 
+    /**
+     * 这一拍的「连上」能不能归功于本轮的外部启动方式。
+     *
+     * 隧道通了有两种来源：模块刚刚 startService / 发广播拉起来的，和客户端自己恢复的
+     * ——后者由 [VpnSwitcher.adopt] 补接管标记。把后者记成「service 方式成功了」，
+     * 客户端就被固定到一条根本建不起隧道的路上（v2rayNG：服务起得来，隧道建不起来）。
+     * 只要这一拍走了 adopt，就不归因，无论 pendingExternalMode 挂的是哪种方式。
+     */
+    fun canAttributeExternalMode(adopted: Boolean, pendingMode: String?): Boolean =
+        !adopted && pendingMode != null
+
+    /**
+     * 判定为「用户保持关闭」后，要不要压住客户端服务的自启。
+     *
+     * 隧道掉下来判为手动关闭时，客户端进程往往还活着（v2rayNG 的 CoreVpnService 是
+     * START_STICKY）。模块已经停了看门狗、设了 userOff，不会再主动拉起；但系统或客户端
+     * 自己会在几秒内把服务 bind 回来，用户看到的就是「关了磁贴，服务又开了」。
+     * 这条路径不像强停那样经过 [EngineClose.finishVerifyOff]，所以要在这里单独补一次抑制。
+     *
+     * 只有进程还活着时才需要压；进程已经退出的场合没有自启源，压了也是白压。
+     */
+    fun shouldSuppressClientAfterStayOff(clientAlive: Boolean, vpnPackage: String): Boolean =
+        clientAlive && vpnPackage.isNotEmpty()
+
     /** 连上后不到这么久就掉，算「客户端这次没连成」，而不是用户手动断开 */
     const val STARTUP_FLAP_MS = 2_000L
 
