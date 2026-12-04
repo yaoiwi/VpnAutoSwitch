@@ -1,6 +1,7 @@
 package com.vpnautoswitch.module
 
 import android.app.Notification
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Handler
@@ -10,6 +11,7 @@ import android.os.SystemClock
 import com.vpnautoswitch.module.system.ActivityRecords
 import com.vpnautoswitch.module.system.attach
 import com.vpnautoswitch.module.system.ClientStartGuard
+import com.vpnautoswitch.module.system.ClientStopDetector
 import com.vpnautoswitch.module.system.ConfigRepo
 import com.vpnautoswitch.module.system.Engine
 import com.vpnautoswitch.module.system.HookCounts
@@ -353,7 +355,7 @@ class ModuleEntry : IXposedHookLoadPackage {
      */
     private fun hookClientStarts(cl: ClassLoader): Int {
         val cls = findClass("com.android.server.am.ActiveServices", cl) ?: return 0
-        val callback = object : XC_MethodHook() {
+        val blockedStartCallback = object : XC_MethodHook() {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 try {
                     val intent = param.args.firstOrNull { it is Intent } as? Intent ?: return
@@ -386,7 +388,27 @@ class ModuleEntry : IXposedHookLoadPackage {
         }
         var total = 0
         for (name in arrayOf("bindServiceLocked", "startServiceLocked", "startServiceInPackage")) {
-            total += XposedBridge.hookAllMethods(cls, name, callback).size
+            total += XposedBridge.hookAllMethods(cls, name, blockedStartCallback).size
+        }
+
+        // 客户端主动停自己的 VpnService（用户从控制中心点客户端磁贴断开）。
+        // 只记时间戳、不拦 stop——隧道掉落时 Engine 靠它区分「用户主动断开」和「客户端断流」。
+        val stopCallback = object : XC_MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                try {
+                    val intent = param.args.firstOrNull { it is Intent } as? Intent
+                    val component = param.args.firstOrNull { it is ComponentName } as? ComponentName
+                    val pkg = intent?.component?.packageName ?: intent?.`package`
+                        ?: component?.packageName
+                    if (pkg.isNullOrEmpty()) return
+                    ClientStopDetector.noteStop(pkg)
+                } catch (t: Throwable) {
+                    XposedBridge.log(t)
+                }
+            }
+        }
+        for (name in arrayOf("stopServiceLocked", "stopServiceTokenLocked")) {
+            total += XposedBridge.hookAllMethods(cls, name, stopCallback).size
         }
         return total
     }

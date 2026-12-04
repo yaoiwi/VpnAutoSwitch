@@ -104,8 +104,22 @@ internal object EnginePolicy {
         retries: Int,
         maxRetries: Int,
         windowMs: Long = TARGET_FLAP_MS,
+        /**
+         * 客户端刚刚主动停掉了自己的 VpnService。
+         *
+         * 用户从通知栏/控制中心点客户端自己的 VPN 磁贴断开时，前台 Activity 不会变——
+         * 他多半正开着目标应用，下拉面板点一下就断。[targetForeground] 因此仍是 true，
+         * 单看它会把这次「主动断开」误判成「客户端断流」，于是模块立刻把它重连回来，
+         * 还弹出「VPN 已开启」——和用户刚点的「关闭」正好相反。
+         *
+         * 这种主动断开一定伴随客户端 stop 自己的服务；而断流、远端超时、ROM 清进程
+         * 都不会走 stopService。所以用这个信号把「用户主动」从「要救」里摘出来。
+         * 见 [ClientStopDetector]。
+         */
+        clientJustStopped: Boolean = false,
     ): Boolean =
-        targetForeground &&
+        !clientJustStopped &&
+            targetForeground &&
             // 抖动窗口内的掉落归 [isStartupFlap] 管，这里只接「用了一会儿才掉」
             connectedForMs >= windowMs &&
             connectedForMs != Long.MAX_VALUE &&

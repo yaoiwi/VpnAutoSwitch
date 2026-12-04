@@ -207,6 +207,11 @@ internal fun Engine.ensureVpn(
         val connectedFor = if (connectedAt == 0L) Long.MAX_VALUE else now - connectedAt
         wasConnected = false
         connectedAt = 0L
+        // 用户是不是从通知栏/控制中心点了客户端自己的 VPN 磁贴断开。
+        // 这种断开前台 Activity 不变（目标应用仍在前台），光看 targetForeground 会误判成
+        // 客户端断流并重连。客户端主动断开必然 stop 掉自己的 VpnService，用这个信号识别。
+        // 这里就消费掉，避免抖动重试 / 掉落重连两个分支重复用它、也避免陈旧信号残留。
+        val clientJustStopped = ClientStopDetector.consumeRecent(cfg.vpnPackage, now)
         // 抖动重试靠看门狗下一拍发起。但看门狗在「连不上」时会累计 connectingTicks，
         // 满 8 拍就把节奏从 900ms 退到 5 秒——掉线时这个计数还留着，
         // 于是补偿重发被拖到 5 秒后（日志 15:14:47 掉、15:14:52 才重发）。
@@ -217,7 +222,7 @@ internal fun Engine.ensureVpn(
         // 否则 userOff 一挂上，用户得退出应用再打开才会重连（日志里干等几十秒就是这个）。
         // 目标应用还停在前台时窗口放到 6 秒：用户明明开着应用，掉落几乎不会是手动断开，
         // 而 2 秒窗口常被采样误差顶到边界（15:02:57 连上、15:02:59 掉就属于这种）。
-        if (autoSession && EnginePolicy.isStartupFlap(
+        if (autoSession && !clientJustStopped && EnginePolicy.isStartupFlap(
                 connectedForMs = connectedFor,
                 retries = flapRetries,
                 maxRetries = MAX_FLAP_RETRIES,
@@ -249,7 +254,7 @@ internal fun Engine.ensureVpn(
         // 用了一会儿才掉，而且目标应用正开着：这更像客户端自己断流、或远端把进程清掉了，
         // 不是用户要关。以前还要求「客户端进程活着」才算，可 MIUI 清后台时进程和隧道一起没，
         // 于是这种最该救的情况反而被当成手动断开（日志 15:34、20:10、22:38 全是）。
-        // 用户要手动关，前台会是客户端或系统界面，不会停在目标应用。
+        // 唯一例外：用户刚从磁贴主动停了服务（clientJustStopped），那不是断流，别重连。
         val clientAlive = isProcessAlive(ctx, cfg.vpnPackage)
         if (
             EnginePolicy.shouldRecoverAfterDrop(
@@ -259,6 +264,7 @@ internal fun Engine.ensureVpn(
                 connectedForMs = connectedFor,
                 retries = clientDropRetries,
                 maxRetries = MAX_CLIENT_DROP_RETRIES,
+                clientJustStopped = clientJustStopped,
             )
         ) {
             clientDropRetries++

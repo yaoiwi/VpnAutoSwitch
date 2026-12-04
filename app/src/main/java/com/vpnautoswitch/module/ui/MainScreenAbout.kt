@@ -90,6 +90,7 @@ private const val REPO_URL = "https://github.com/yaoiwi/VpnAutoSwitch"
 private const val DEV_URL = "https://github.com/yaoiwi"
 
 private const val CHANGELOG_TIPS =
+    "1.11.2：从通知栏点客户端自己的 VPN 磁贴（如 v2rayNG）断开后，不再被误判成断流又自动连回、还弹出「VPN 已开启」；这一份断开会保持关闭。\n" +
     "1.11.1：修两个连不上/关不掉的边界——客户端自己恢复的隧道不再被误记成「启动方式成功」，避免被固定到建不起隧道的死路；判定为保持关闭后压住客户端服务自启，点完关闭不再自己连回来。\n" +
     "1.11.0：新增四项能力——按时段自动开关 VPN（支持工作日与跨午夜）、Wi-Fi 规则可按 BSSID 精确匹配同名网络、Tasker / MacroDroid 广播控制与状态事件、客户端启动方式探测。原来的配置导入导出照旧。\n" +
     "1.10.8：撤销窗口里连着移除几批应用，现在点一次撤销会一起放回；移除后立刻进批量选择，撤销条也不会藏起来了。"

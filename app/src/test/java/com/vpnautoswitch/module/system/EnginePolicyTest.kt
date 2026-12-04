@@ -143,6 +143,31 @@ class EnginePolicyTest {
     }
 
     @Test
+    fun `a tunnel dropped right after the client stopped itself stays off`() {
+        // 用户从控制中心点客户端自己的 VPN 磁贴断开：前台仍是目标应用、连了很久，
+        // 光看这两条会判成断流重连；但客户端主动停了服务，必须保持关闭。
+        assertFalse(
+            EnginePolicy.shouldRecoverAfterDrop(
+                targetForeground = true,
+                connectedForMs = 180_000,
+                retries = 0,
+                maxRetries = 2,
+                clientJustStopped = true,
+            )
+        )
+        // 同样条件下没有停服务信号（纯断流、或 ROM 清进程）仍要救回来
+        assertTrue(
+            EnginePolicy.shouldRecoverAfterDrop(
+                targetForeground = true,
+                connectedForMs = 180_000,
+                retries = 0,
+                maxRetries = 2,
+                clientJustStopped = false,
+            )
+        )
+    }
+
+    @Test
     fun `a client killed by the rom is treated the same as a client that dropped`() {
         // 判据里不再看客户端进程：进程被 ROM 清掉时隧道跟着没，这正是最需要接回的场景。
         // 前台仍是目标应用，说明用户没有去点断开（点断开要先切到客户端或设置）。
