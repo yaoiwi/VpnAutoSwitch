@@ -445,6 +445,7 @@ class DiagnosticsPolicyTest {
                 vpnConnected = false,
                 alwaysOnApp = "com.v2ray.ang",
                 clientMode = "service",
+                failureStreak = 2,
             ).contains("客户端适配")
         )
     }
@@ -467,8 +468,48 @@ class DiagnosticsPolicyTest {
                 vpnConnected = false,
                 alwaysOnApp = null,
                 clientMode = "service",
+                failureStreak = 2,
             ).contains("客户端适配")
         )
+    }
+
+    @Test
+    fun `a stale failure on an idle rule is not a stuck-in-service dead end`() {
+        // 报告 2026-12-07 那份：service 固定 + 当前没隧道 + 空闲规则 + 失败是 24 天前，
+        // 隧道其实反复连上过。不能下「隧道一直没建立 / 去测外部控制」的结论。
+        assertFalse(
+            DiagnosticsPolicy.serviceCannotTunnel(
+                clientMode = "service",
+                vpnPackage = "com.v2ray.ang.fdroid",
+                alwaysOnApp = null,
+                vpnConnected = false,
+                vpnHasService = true,
+                expectsOn = true,
+                recentFailure = false,
+            )
+        )
+        // 规则明确要求断开时同样不报
+        assertFalse(
+            DiagnosticsPolicy.serviceCannotTunnel(
+                clientMode = "service",
+                vpnPackage = "com.v2ray.ang.fdroid",
+                alwaysOnApp = null,
+                vpnConnected = false,
+                vpnHasService = true,
+                expectsOn = false,
+                recentFailure = true,
+            )
+        )
+        // 整句结论也不该出现「隧道一直没建立」这种误导
+        val text = verdict(
+            vpnConnected = false,
+            alwaysOnApp = null,
+            clientMode = "service",
+            failureStreak = 1,
+            failureAgeMs = 24L * 60 * 60 * 1000,
+        )
+        assertFalse(text.contains("隧道一直没建立"))
+        assertFalse(text.contains("客户端适配"))
     }
 
     @Test

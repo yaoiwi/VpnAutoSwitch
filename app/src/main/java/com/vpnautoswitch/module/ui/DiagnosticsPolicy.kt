@@ -126,6 +126,12 @@ object DiagnosticsPolicy {
      * 旧判据要求 always-on 等于客户端，于是永远不成立，提示一次都没出现过。
      *
      * 传进来的 always-on 若是**别的**客户端，说明这轮根本不是我们在管，不报。
+     *
+     * 还必须同时满足两个前提，否则就是误报：
+     * - [expectsOn]：规则明确要求断开时，没隧道本来就是对的（报告生成那一刻常为空闲规则）。
+     * - [recentFailure]：「一直没建立」得有近期的失败记录佐证。隧道反复连上又正常断开的
+     *   机器，恰好在强停之后、规则空闲时生成报告，也会满足「固定 service + 当前没隧道」，
+     *   但它根本不是故障。24 天前的旧失败不能拿来给现在下结论。
      */
     fun serviceCannotTunnel(
         clientMode: String,
@@ -133,9 +139,13 @@ object DiagnosticsPolicy {
         alwaysOnApp: String?,
         vpnConnected: Boolean,
         vpnHasService: Boolean?,
+        expectsOn: Boolean = true,
+        recentFailure: Boolean = true,
     ): Boolean = clientMode == "service" &&
         vpnPackage.isNotEmpty() &&
         vpnHasService != false &&
+        expectsOn &&
+        recentFailure &&
         !vpnConnected &&
         (alwaysOnApp == vpnPackage || alwaysOnApp.isNullOrEmpty())
 
@@ -392,6 +402,8 @@ object DiagnosticsPolicy {
                 alwaysOnApp = input.alwaysOnApp,
                 vpnConnected = input.vpnConnected,
                 vpnHasService = input.vpnHasService,
+                expectsOn = input.expectsOn,
+                recentFailure = recentFailure,
             ) ->
                 "启动方式被固定成 VpnService，隧道一直没建立。这个客户端可能只认自己的启动广播" +
                     "——到「客户端适配」测一次外部控制，成功后模块会自动改用这种方式。"

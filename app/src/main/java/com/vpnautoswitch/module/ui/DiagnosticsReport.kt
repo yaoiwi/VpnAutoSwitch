@@ -579,6 +579,10 @@ internal object DiagnosticsReport {
                 alwaysOnApp = diagnostics.alwaysOnApp,
                 vpnConnected = diagnostics.vpnConnected,
                 vpnHasService = diagnostics.vpnHasService,
+                // 规则要求断开时「没连上」是正常的；外层 recent 已保证近期确有失败
+                expectsOn = DiagnosticsPolicy.expectedVpn(diagnostics.activeRule) !=
+                    DiagnosticsPolicy.ExpectedVpn.OFF,
+                recentFailure = true,
             )
         ) {
             hints += if (diagnostics.alwaysOnApp.isNullOrEmpty()) {
