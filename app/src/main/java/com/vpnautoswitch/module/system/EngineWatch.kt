@@ -42,6 +42,16 @@ internal fun Engine.watchdogTick() {
     // 看门狗每拍顺带刷新一次，精确到分钟的切换由 EngineSchedule 的边界定时保证
     refreshSchedule(ctx, raw)
 
+    // 低电量门控：广播可能漏投，看门狗每拍读一次电量兜底。
+    // 刚进入低电量就关掉 VPN 并结束本拍，免得同拍下面的分支又把它连回来。
+    val batteryChanged = refreshBattery(ctx, raw)
+    if (batteryChanged && batteryLow) {
+        reactToBatteryChange(ctx, true)
+        handler.postDelayed(watchdog, RECONCILE_INTERVAL_MS)
+        return
+    }
+    if (batteryChanged) reactToBatteryChange(ctx, true)
+
     // 这一拍只读一次常驻状态：原来 1~3 个分支各读一遍 Settings.Secure。
     // 用 isVpnOn 而不是只看接管标记：客户端自己连上的隧道也要算「开着」，
     // 否则 hit 关闭规则时模块以为已经关了，什么都不做（#20）

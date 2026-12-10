@@ -822,6 +822,18 @@ internal object Engine {
     /** 时段边界定时器的 token，配置变更或重新调度时自增，作废旧的定时 */
     internal var scheduleToken = 0
 
+    /**
+     * 当前是否被低电量压制（环境触发条件，和 wifiSuppressed 同级）。
+     *
+     * 由 [refreshBattery] 每拍覆盖，带滞回（见 [BatteryPolicy]）。广播到达时也会立即重算，
+     * 这样插上充电器不用等下一个看门狗拍就能恢复。
+     */
+    internal var batteryLow = false
+    /** 最近一次读到的电量百分比；-1 表示读不到。仅诊断用 */
+    internal var batteryLevel = -1
+    /** 最近一次读到的充电状态。仅诊断用 */
+    internal var batteryCharging = false
+
     /** 正在探测启动方式的客户端包名；空表示没在探测 */
     internal var probePackage: String = ""
 
@@ -832,6 +844,8 @@ internal object Engine {
     /** 上一次主动探测网络的时间，避免切应用时连着查好几次 */
     internal var lastProbeAt = 0L
     internal var rebootReceiverRegistered = false
+    /** 电量广播接收器是否已注册（独立于 reboot receiver，见 EngineBoot） */
+    internal var batteryReceiverRegistered = false
     internal var booted = false
 
     /** 上一次记「配置读不到」的时间，用于去重（参见 [noteConfigMissing]） */

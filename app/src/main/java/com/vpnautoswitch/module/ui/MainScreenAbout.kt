@@ -90,6 +90,7 @@ private const val REPO_URL = "https://github.com/yaoiwi/VpnAutoSwitch"
 private const val DEV_URL = "https://github.com/yaoiwi"
 
 private const val CHANGELOG_TIPS =
+    "1.12.0：新增「低电量自动断开」——电量偏低且没充电时自动断开 VPN，回升或插上充电器后恢复，可在设置→网络条件里设阈值；另外修好走 service 的客户端（如 v2rayNG）启动方式一直记不住、每次冷启动都要重新探测的问题。\n" +
     "1.11.3：状态报告不再误报「启动方式被固定成 VpnService，隧道一直没建立」——隧道其实能连上，这条结论现在要求规则确实要连、且近期真有失败，跨天旧记录不算。\n" +
     "1.11.2：从通知栏点客户端自己的 VPN 磁贴（如 v2rayNG）断开后，不再被误判成断流又自动连回、还弹出「VPN 已开启」；这一份断开会保持关闭。\n" +
     "1.11.1：修两个连不上/关不掉的边界——客户端自己恢复的隧道不再被误记成「启动方式成功」，避免被固定到建不起隧道的死路；判定为保持关闭后压住客户端服务自启，点完关闭不再自己连回来。\n" +

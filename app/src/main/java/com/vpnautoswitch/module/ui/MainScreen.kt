@@ -95,6 +95,7 @@ fun MainScreen(state: AppState) {
     /** null=未打开；"on"=编辑「开 VPN」列表；"off"=编辑「关 VPN」列表 */
     var ssidMode by remember { mutableStateOf<String?>(null) }
     var showSchedule by remember { mutableStateOf(false) }
+    var showBattery by remember { mutableStateOf(false) }
     var showExternal by remember { mutableStateOf(false) }
     var showProbe by remember { mutableStateOf(false) }
 
@@ -284,6 +285,7 @@ fun MainScreen(state: AppState) {
                                 },
                                 onEditSsid = { ssidMode = it },
                                 onEditSchedule = { showSchedule = true },
+                                onEditBattery = { showBattery = true },
                                 onEditExternal = { showExternal = true },
                                 onProbe = { showProbe = true },
                                 context = context,
@@ -307,6 +309,9 @@ fun MainScreen(state: AppState) {
     }
     if (showSchedule) {
         ScheduleDialog(state) { showSchedule = false }
+    }
+    if (showBattery) {
+        BatteryDialog(state) { showBattery = false }
     }
     if (showExternal) {
         ExternalControlDialog(state) { showExternal = false }

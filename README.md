@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
   <img src="https://img.shields.io/badge/Compose-1.12-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Compose" />
   <img src="https://img.shields.io/badge/Miuix-0.9.4-FF6B00?style=flat-square" alt="Miuix" />
-  <img src="https://img.shields.io/badge/Release-1.11.3-brightgreen?style=flat-square" alt="Release" />
+  <img src="https://img.shields.io/badge/Release-1.12.0-brightgreen?style=flat-square" alt="Release" />
   <img src="https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square" alt="License" />
 </p>
 
@@ -31,12 +31,14 @@
 | 一个组对应一个客户端：科学上网、内网穿透各走各的<br>一组也可以只绑一条 Wi-Fi，连上就走旁路由<br>切组先关再开，不会两个客户端互抢隧道 | R8 后约 1.8 MB、单 dex<br>不联网、不上传，配置只保存在本机 |
 | **⏰ 按时段** | **🔌 自动化接口** |
 | 工作日 9:00–18:00 自动连，下班自动断<br>支持跨午夜与星期选择，窗口内无需打开目标应用<br>Wi-Fi 规则还能按 BSSID 只认指定路由器 | 设口令后用 Tasker / MacroDroid 广播开关 VPN<br>状态变化对外发广播，便于串起自动化<br>客户端启动方式可探测，新客户端也能适配 |
+| **🔋 低电量保护** | **🧭 稳得住** |
+| 电量偏低且没充电时自动断开 VPN，帮你省电<br>回升或插上充电器后自动恢复，阈值可调<br>带滞回，不会在临界点反复开关 | 隧道本轮从无到有才记为启动成功<br>客户端磁贴断开不会被误判成断流重连<br>状态报告区分真实故障与空闲快照 |
 
 ---
 
 ## 📖 使用文档
 
-1. 打开 [Release](https://github.com/yaoiwi/VpnAutoSwitch/releases/latest)，下载 `VpnAutoSwitch-1.11.3.apk`（覆盖安装即可，配置会保留）。也可以在 **LSPosed 管理器 → 仓库** 里搜「VPN 自动开关」，装完之后能直接收到更新。
+1. 打开 [Release](https://github.com/yaoiwi/VpnAutoSwitch/releases/latest)，下载 `VpnAutoSwitch-1.12.0.apk`（覆盖安装即可，配置会保留）。也可以在 **LSPosed 管理器 → 仓库** 里搜「VPN 自动开关」，装完之后能直接收到更新。
 2. 打开 **LSPosed 管理器 → 模块**，启用本模块，**作用域只勾选「系统框架」**，然后重启手机。
 3. 打开 App：
    - 「目标应用」选择需要自动连接 VPN 的应用；
@@ -52,6 +54,7 @@
 - **同名 Wi-Fi 按路由器区分**：指定 Wi-Fi 名单里填 `名称|BSSID`（如 `HomeWiFi|AA:BB:CC:DD:EE:FF`），BSSID 是路由器 MAC，只有这台路由器命中。只填名称保持原来的行为。
 - **Tasker / MacroDroid**：设置 → 自动化接口 → 设一个口令。第三方广播 `com.vpnautoswitch.module.action.EXTERNAL_ON` / `EXTERNAL_OFF`，带 extra `external_token=<口令>` 即可开关 VPN；模块状态变化会发 `com.vpnautoswitch.action.VPN_STATE_CHANGED`（extra：`state_on` / `state_rule`）。口令为空时整个接口关闭。
 - **探测客户端启动方式**：设置 → 自动化接口 → 探测客户端启动方式。点「开始探测」后切到客户端手动连一次，回来点「读取结果」，模块会记住这次用的启动入口，下次自动连接优先用它。适配新客户端时很有用。
+- **低电量自动断开**：设置 → 网络条件 → 低电量自动断开。开启后，电量不高于阈值（默认 20%，可调 5%~50%）且没在充电时会自动断开 VPN；回升到阈值 +5% 或插上充电器后自动恢复。带滞回，不会在临界点反复开关。
 
 > 手动在磁贴或客户端里断开后，模块不会立刻重连，只有真正重新打开目标应用才会恢复（时段窗口内则由窗口边界决定）。
 > 设置页「诊断 → 一键自检」可以定位大部分不生效问题。

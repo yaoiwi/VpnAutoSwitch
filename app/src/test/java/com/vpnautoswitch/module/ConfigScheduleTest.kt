@@ -25,7 +25,7 @@ class ConfigScheduleTest {
         assertEquals(18 * 60, back?.scheduleEnd)
         assertEquals(setOf(Calendar.MONDAY, Calendar.WEDNESDAY, Calendar.FRIDAY), back?.scheduleDays)
         assertTrue(back?.scheduleOffOutside == true)
-        assertEquals(7, JSONObject(cfg.toJson()).getInt("schema"))
+        assertEquals(8, JSONObject(cfg.toJson()).getInt("schema"))
     }
 
     @Test

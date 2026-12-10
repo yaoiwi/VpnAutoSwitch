@@ -403,11 +403,55 @@ internal fun Engine.registerRebootReceiver(ctx: Context): Boolean {
         }
         rebootReceiverRegistered = true
         log(ctx, LogCat.BOOT, "reboot receiver registered")
+        // 电量广播单独注册：系统发的 ACTION_BATTERY_CHANGED / POWER_* 不持有上面的
+        // REBOOT_PERMISSION，共用那个 receiver 会被广播权限挡掉。这里不设广播权限，
+        // 只按 action 接收，Android 14+ 仍需显式声明导出标志。
+        registerBatteryReceiver(ctx)
         return true
     } catch (t: Throwable) {
         // LSPosed 往往比 AMS 上线早，这时 registerReceiver 会 NPE。这属于预期内的
         // 「还没就绪」，retryBoot 两秒后会再来，所以别写成 failed——那看起来像坏了。
         log(ctx, LogCat.BOOT, "reboot receiver not ready yet (${t.javaClass.simpleName}), retry in 2s")
         return false
+    }
+}
+
+/**
+ * 注册电量广播接收器。
+ *
+ * 和 reboot receiver 分开：电量广播是系统发的，不持有 REBOOT_PERMISSION，不能共用那个
+ * 带广播权限的 receiver。这里只按 action 收，不设广播权限。失败也只记日志——看门狗每拍
+ * 会读一次电量兜底，漏了广播只是从「即时」退化成「最多一个对账周期」，不会失效。
+ */
+internal fun Engine.registerBatteryReceiver(ctx: Context) {
+    if (batteryReceiverRegistered) return
+    val receiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_BATTERY_CHANGED,
+                Intent.ACTION_POWER_CONNECTED,
+                Intent.ACTION_POWER_DISCONNECTED,
+                -> onBatteryBroadcast(ctx)
+            }
+        }
+    }
+    try {
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_BATTERY_CHANGED)
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
+        }
+        // 传 handler：让 onReceive 和 Engine 其余状态在同一线程，避免 batteryLow 的并发读写。
+        // broadcastPermission 传 null：电量广播由系统发出，不持有本模块的自定义权限，
+        // 设了权限就收不到。
+        if (Build.VERSION.SDK_INT >= 33) {
+            ctx.registerReceiver(receiver, filter, null, handler, Context.RECEIVER_EXPORTED)
+        } else {
+            ctx.registerReceiver(receiver, filter, null, handler)
+        }
+        batteryReceiverRegistered = true
+        log(ctx, LogCat.BOOT, "battery receiver registered")
+    } catch (t: Throwable) {
+        log(ctx, LogCat.BOOT, "battery receiver not ready (${t.javaClass.simpleName})")
     }
 }

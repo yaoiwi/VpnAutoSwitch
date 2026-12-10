@@ -148,6 +148,7 @@ internal fun LazyListScope.settingsItems(
     onImport: () -> Unit,
     onEditSsid: (String) -> Unit,
     onEditSchedule: () -> Unit,
+    onEditBattery: () -> Unit,
     onEditExternal: () -> Unit,
     onProbe: () -> Unit,
     context: Context,
@@ -222,6 +223,16 @@ internal fun LazyListScope.settingsItems(
                         if (state.config.scheduleOffOutside) " · 离开即断开" else ""
                 },
                 onClick = onEditSchedule,
+            )
+            SettingsActionWithArrow(
+                title = "低电量自动断开",
+                icon = MiuixIcons.Lock,
+                summary = if (!state.config.batteryLowEnabled) {
+                    "未启用 · 电量偏低且未充电时断开 VPN"
+                } else {
+                    "电量 ≤ ${state.config.batteryLowThreshold}% 且未充电时断开，回升或充电后恢复"
+                },
+                onClick = onEditBattery,
             )
             SettingsActionWithArrow(
                 title = "规则组",

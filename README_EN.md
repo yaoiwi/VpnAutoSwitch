@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
   <img src="https://img.shields.io/badge/Compose-1.12-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Compose" />
   <img src="https://img.shields.io/badge/Miuix-0.9.4-FF6B00?style=flat-square" alt="Miuix" />
-  <img src="https://img.shields.io/badge/Release-1.11.3-brightgreen?style=flat-square" alt="Release" />
+  <img src="https://img.shields.io/badge/Release-1.12.0-brightgreen?style=flat-square" alt="Release" />
   <img src="https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square" alt="License" />
 </p>
 
@@ -29,12 +29,16 @@
 | Force the VPN on or off for specific SSIDs<br>Takes priority over app rules and network type<br>Per-app network conditions override the global ones | Inspect module heartbeat, LSPosed scope, client status<br>current rule, always-on target and last failure<br>Report shares as text, with device and ROM details |
 | **🧩 Rule groups** | **🪶 Lightweight · offline** |
 | One group per client: proxy apps on Clash, NAS apps on another<br>A group can also bind to a single Wi-Fi and route everything through a side router<br>Switching closes the old client first, so the two never fight over the tunnel | About 1.8 MB after R8, single dex<br>No network access, no telemetry, config stays on device |
+| **⏰ Time schedule** | **🔌 Automation hooks** |
+| Connect during work hours, disconnect after<br>Supports cross-midnight windows and weekday selection, no target app needed inside the window<br>Wi-Fi rules can match a specific router by BSSID | Set a token and toggle the VPN via Tasker / MacroDroid broadcasts<br>State changes are broadcast for automation chains<br>Client launch method can be probed for new clients |
+| **🔋 Low-battery guard** | **🧭 Stays reliable** |
+| Disconnect the VPN when battery runs low and is unplugged<br>Reconnects automatically once charged or level recovers; threshold is adjustable<br>Hysteresis avoids flip-flopping around the threshold | Only credits a launch mode when the tunnel is built this round<br>Disconnecting via the client's tile is not mistaken for a drop<br>Status reports tell real faults from idle snapshots |
 
 ---
 
 ## 📖 Usage
 
-1. Open [Releases](https://github.com/yaoiwi/VpnAutoSwitch/releases/latest) and download `VpnAutoSwitch-1.11.3.apk` (upgrading in place keeps your settings). You can also search for it in **LSPosed Manager → Repository**, which keeps it updated automatically.
+1. Open [Releases](https://github.com/yaoiwi/VpnAutoSwitch/releases/latest) and download `VpnAutoSwitch-1.12.0.apk` (upgrading in place keeps your settings). You can also search for it in **LSPosed Manager → Repository**, which keeps it updated automatically.
 2. Open **LSPosed Manager → Modules**, enable this module, **select only the "System Framework" scope**, then reboot.
 3. Open the app:
    - Pick the apps that should turn the VPN on under **Target apps**;

@@ -1,6 +1,8 @@
 package com.vpnautoswitch.module
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -52,8 +54,23 @@ class ConfigNetworkOverrideTest {
 
     @Test
     fun `schema is bumped for the new fields`() {
-        // 7 = 时段触发（schedOn / schedStart / schedEnd / schedDays / schedOffOutside）。
-        // 缺这些键时和 6 完全一样，旧版模块读到只会忽略，行为不变
-        assertEquals(7, Config.SCHEMA)
+        // 8 = 低电量保护（battLow / battPct）。缺省关，和 7 完全一样；
+        // 旧版模块读到只会忽略这两个键，行为不变
+        assertEquals(8, Config.SCHEMA)
+    }
+
+    @Test
+    fun `battery fields round trip and clamp threshold`() {
+        val original = Config(batteryLowEnabled = true, batteryLowThreshold = 35)
+        val parsed = Config.parse(original.toJson())
+        assertNotNull(parsed)
+        assertTrue(parsed!!.batteryLowEnabled)
+        assertEquals(35, parsed.batteryLowThreshold)
+        // 越界阈值被夹回合法区间，旧配置缺键时默认关、默认 20
+        val clamped = Config.parse(Config(batteryLowThreshold = 999).toJson())
+        assertEquals(50, clamped!!.batteryLowThreshold)
+        val legacy = Config.parse("""{"app":"vpn-autoswitch","schema":7}""")
+        assertFalse(legacy!!.batteryLowEnabled)
+        assertEquals(20, legacy.batteryLowThreshold)
     }
 }

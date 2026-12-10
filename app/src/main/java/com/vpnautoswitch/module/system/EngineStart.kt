@@ -50,6 +50,8 @@ internal fun Engine.ensureVpn(
     if (automationPaused) return
     // 锁屏断开期间不自动重连，等用户解锁后由 onScreenUnlocked 恢复
     if (screenOffActive) return
+    // 低电量压制期间不自动连 VPN：电量回升或插上充电器后解除，看门狗下一拍自然恢复
+    if (batteryLow) return
     // 任何新的授权开启意图都让此前排队的关闭验证链失效
     offGeneration++
     // 关闭链还在跑的时候来了开启意图：多半是「划掉目标应用 A，切到目标应用 B」。
@@ -126,10 +128,11 @@ internal fun Engine.ensureVpn(
         val pendingMode = pendingExternalMode
         val pendingAge = if (pendingMode == null) 0L else nowUp - pendingExternalModeAt
         val pendingFresh = pendingMode != null && pendingAge <= PENDING_MODE_TTL_MS
-        // 隧道若是 adopt 接管的既有连接，就不是本轮启动建的：不能记成「这种方式成功了」。
-        // v2rayNG 就是这样被固定到 service 的——服务起得来、隧道建不起来，每次连上
-        // 其实是客户端自己恢复的隧道，却被记成 service 的功劳，再也换不回来。
-        val attributable = EnginePolicy.canAttributeExternalMode(adopted, pendingMode)
+        // 只有「本轮从无到有建的隧道」才算这种方式成功。adopt 只说明模块没写过 active
+        // 标记，不能当「隧道是旧的」——走 service 的客户端必然 adopt，1.11.1 因此把所有
+        // service 方式都判死了。改用 firstUp 区分：新建的隧道即使 adopt 也归因；只有
+        // 「既有隧道 + adopt」才否决（那才是客户端自恢复、本轮命令没起作用）。
+        val attributable = EnginePolicy.canAttributeExternalMode(pendingMode, firstUp, adopted)
         if (pendingMode != null && !pendingFresh) {
             log(
                 ctx,
@@ -140,8 +143,8 @@ internal fun Engine.ensureVpn(
             log(
                 ctx,
                 LogCat.START,
-                "external mode '$pendingMode' not attributed: tunnel was adopted, " +
-                    "not started this round",
+                "external mode '$pendingMode' not attributed: tunnel already existed " +
+                    "before this round (adopted)",
             )
         }
         if (pendingMode != null && pendingFresh && attributable) {

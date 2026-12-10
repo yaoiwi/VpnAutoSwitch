@@ -108,6 +108,11 @@ internal fun Engine.judge(cfg: Config, ctx: Context?): RuleVerdict {
         )
     }
     excluded += "Wi-Fi关"
+    // 低电量强制断开：环境触发条件，压过一切开启规则（插着电或已解除时不命中）
+    if (isBatteryLowActive(cfg)) {
+        return verdict("batteryLow", "电量 ${batteryLevel}% 偏低，保持断开")
+    }
+    excluded += "低电量"
     // 时段窗口外强制断开：和「打开即关闭」同级，压过一切开启规则
     if (cfg.scheduleEnabled && cfg.scheduleOffOutside && !scheduleInWindow) {
         return verdict("scheduleOff", "当前不在时段开启窗口内")

@@ -140,6 +140,86 @@ internal fun ScheduleDialog(state: AppState, onDismiss: () -> Unit) {
 }
 
 /**
+ * 低电量保护编辑。
+ *
+ * 一个开关 + 一个阈值（加减按钮调，5%~50%）。滞回和「充电即恢复」是引擎的固定行为，
+ * 界面上说明清楚，不暴露成配置，避免用户设出「阈值 50、滞回后 55」这类越界组合。
+ */
+@Composable
+internal fun BatteryDialog(state: AppState, onDismiss: () -> Unit) {
+    val colors = MiuixTheme.colorScheme
+    val cfg = state.config
+    var enabled by remember { mutableStateOf(cfg.batteryLowEnabled) }
+    var threshold by remember { mutableStateOf(cfg.batteryLowThreshold) }
+
+    fun save() {
+        state.save(
+            cfg.copy(
+                batteryLowEnabled = enabled,
+                batteryLowThreshold = threshold,
+            ),
+        )
+        onDismiss()
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .heightIn(max = 520.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(colors.surface)
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+        ) {
+            Text("低电量自动断开", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "电量偏低且没在充电时自动断开 VPN，帮你省电。电量回升或插上充电器后恢复。",
+                fontSize = 12.sp, color = colors.onSurfaceVariantSummary,
+            )
+            Spacer(Modifier.height(12.dp))
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("启用低电量保护", fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Switch(checked = enabled, onCheckedChange = { enabled = it })
+            }
+            Spacer(Modifier.height(14.dp))
+
+            Text("触发电量：≤ $threshold%", fontSize = 14.sp)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "电量降到这个数值以下就断开；回升到 ${threshold + 5}% 以上才恢复，避免在临界点反复开关。",
+                fontSize = 11.sp, color = colors.onSurfaceVariantSummary,
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                AppButton(
+                    text = "－",
+                    onClick = { threshold = (threshold - 5).coerceIn(5, 50) },
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.height(0.dp))
+                AppButton(
+                    text = "＋",
+                    onClick = { threshold = (threshold + 5).coerceIn(5, 50) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+
+            Row(modifier = Modifier.fillMaxWidth()) {
+                AppButton(text = "取消", onClick = onDismiss, modifier = Modifier.weight(1f))
+                Spacer(Modifier.height(0.dp))
+                AppButton(text = "保存", onClick = { save() }, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/**
  * Tasker / MacroDroid 外部控制口令。
  *
  * 留空即关闭。设置后第三方 App 发来的广播必须带 external_token extra 才会被转发。

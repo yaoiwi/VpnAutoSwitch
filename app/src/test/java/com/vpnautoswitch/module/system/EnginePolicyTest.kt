@@ -1093,16 +1093,56 @@ class EnginePolicyTest {
     }
 
     @Test
-    fun `an adopted tunnel is never credited to this round's start mode`() {
-        // 隧道是客户端自己恢复、模块 adopt 接管的，不能记成 service 方式成功了：
-        // v2rayNG 就是这么被固定到「服务起得来、隧道建不起来」的死路上的
-        assertFalse(EnginePolicy.canAttributeExternalMode(adopted = true, pendingMode = "service"))
-        assertFalse(EnginePolicy.canAttributeExternalMode(adopted = true, pendingMode = "activity"))
-        // 本轮确实靠外部手段拉起来的，才归因
-        assertTrue(EnginePolicy.canAttributeExternalMode(adopted = false, pendingMode = "service"))
-        assertTrue(EnginePolicy.canAttributeExternalMode(adopted = false, pendingMode = "activity"))
+    fun `a tunnel adopted from before this round is not credited to the start mode`() {
+        // 隧道在命令发出前就存在（客户端自恢复），模块只是 adopt 补标记：本轮命令没起作用，
+        // 不能记成 service/activity 成功——否则客户端被固定到一条虚假的通路上。
+        assertFalse(
+            EnginePolicy.canAttributeExternalMode(
+                pendingMode = "service", firstUp = false, adopted = true,
+            )
+        )
+        assertFalse(
+            EnginePolicy.canAttributeExternalMode(
+                pendingMode = "activity", firstUp = false, adopted = true,
+            )
+        )
+    }
+
+    @Test
+    fun `a service tunnel built this round is credited even when adopted`() {
+        // F1 回归：走 service 的客户端（v2rayNG 等）隧道必然由自己的 VpnService 建，
+        // 模块不写 active 标记于是必然 adopt。1.11.1 用 adopt 一票否决把所有 service
+        // 方式判死，导致每次冷启动都重新探测。只要隧道是本轮从无到有（firstUp），
+        // 即使 adopt 也该记住这种方式。
+        assertTrue(
+            EnginePolicy.canAttributeExternalMode(
+                pendingMode = "service", firstUp = true, adopted = true,
+            )
+        )
+        assertTrue(
+            EnginePolicy.canAttributeExternalMode(
+                pendingMode = "activity", firstUp = true, adopted = true,
+            )
+        )
+    }
+
+    @Test
+    fun `non-adopted and no-pending attribution cases`() {
+        // always-on 路径没走 adopt：照旧归因
+        assertTrue(
+            EnginePolicy.canAttributeExternalMode(
+                pendingMode = "service", firstUp = true, adopted = false,
+            )
+        )
+        assertTrue(
+            EnginePolicy.canAttributeExternalMode(
+                pendingMode = "activity", firstUp = false, adopted = false,
+            )
+        )
         // 没有挂起的方式，本来就无从归因
-        assertFalse(EnginePolicy.canAttributeExternalMode(adopted = false, pendingMode = null))
+        assertFalse(
+            EnginePolicy.canAttributeExternalMode(pendingMode = null, firstUp = true, adopted = true)
+        )
     }
 
     @Test

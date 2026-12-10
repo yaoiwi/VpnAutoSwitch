@@ -152,6 +152,13 @@ data class Config(
      */
     val scheduleOffOutside: Boolean = false,
     /**
+     * 低电量保护：电量不高于 [batteryLowThreshold] 且未充电时，断开 VPN 并保持关闭；
+     * 电量回升（滞回 +5%）或插上充电器后解除，恢复正常规则。默认关。
+     */
+    val batteryLowEnabled: Boolean = false,
+    /** 触发阈值（百分比 5..50），默认 20 */
+    val batteryLowThreshold: Int = 20,
+    /**
      * Tasker / MacroDroid 外部控制口令。
      *
      * 空字符串表示不启用外部控制（默认）：ExternalCommandReceiver 会直接忽略所有广播。
@@ -281,6 +288,8 @@ data class Config(
         val days = JSONArray()
         scheduleDays.sorted().forEach { days.put(it) }
         o.put("schedDays", days)
+        o.put("battLow", batteryLowEnabled)
+        o.put("battPct", batteryLowThreshold)
         if (externalToken.isNotEmpty()) o.put("extToken", externalToken)
         return o.toString()
     }
@@ -300,8 +309,10 @@ data class Config(
          * 6：多了 [Config.wifiOffResume]。缺省 false，和 5 的行为一致。
          * 7：多了时段触发（schedOn / schedStart / schedEnd / schedDays / schedOffOutside）。
          *   缺省关，和 6 的行为一致；旧模块读到只会忽略这些键。
+         * 8：多了低电量保护（battLow / battPct）。缺省关，和 7 的行为一致；
+         *   旧模块读到只会忽略这两个键。
          */
-        const val SCHEMA = 7
+        const val SCHEMA = 8
 
         /** 界面风格：HyperOS / Miuix 那套 */
         const val THEME_HYPER = "hyper"
@@ -393,6 +404,8 @@ data class Config(
                     scheduleEnd = o.optInt("schedEnd", 18 * 60).coerceIn(0, 1439),
                     scheduleDays = readDays(o.optJSONArray("schedDays")),
                     scheduleOffOutside = o.optBoolean("schedOffOutside", false),
+                    batteryLowEnabled = o.optBoolean("battLow", false),
+                    batteryLowThreshold = o.optInt("battPct", 20).coerceIn(5, 50),
                     externalToken = o.optString("extToken", ""),
                     darkMode = when (o.optString("darkMode", "system")) {
                         "dark" -> "dark"

@@ -34,13 +34,24 @@ internal object EnginePolicy {
     /**
      * 这一拍的「连上」能不能归功于本轮的外部启动方式。
      *
-     * 隧道通了有两种来源：模块刚刚 startService / 发广播拉起来的，和客户端自己恢复的
-     * ——后者由 [VpnSwitcher.adopt] 补接管标记。把后者记成「service 方式成功了」，
-     * 客户端就被固定到一条根本建不起隧道的路上（v2rayNG：服务起得来，隧道建不起来）。
-     * 只要这一拍走了 adopt，就不归因，无论 pendingExternalMode 挂的是哪种方式。
+     * 隧道通了有两种来源：本轮 startService / 发广播从无到有拉起来的，和命令发出前
+     * 就已经存在的（客户端自己恢复的旧隧道，模块只是 [VpnSwitcher.adopt] 补个接管标记）。
+     * 只有前者才算这种方式成功，否则会把客户端固定到一条虚假的通路上。
+     *
+     * 1.11.1 用 `!adopted` 一票否决，代价是把**所有** service 方式都判死了：走 service 的
+     * 客户端（v2rayNG 等）隧道必然由自己的 VpnService 建、模块不写 active 标记，于是必然
+     * adopt——结果这种方式永远记不住，每次都重新探测、多花几秒。其实 adopt 只说明
+     * 「模块没写过 active 标记」，不能等价「隧道是旧的」。
+     *
+     * 真正的区分信号是 [firstUp]（连上这一拍 connectedAt 从 0 变来，即本轮从无到有）。
+     * 于是：本轮新建的隧道即使 adopt 也归因；非 adopt 的（always-on 路径）照旧归因；
+     * 只有「既有隧道 + 又走过 adopt」这一条才是 1.11.1 要防的误归因，继续否决。
      */
-    fun canAttributeExternalMode(adopted: Boolean, pendingMode: String?): Boolean =
-        !adopted && pendingMode != null
+    fun canAttributeExternalMode(
+        pendingMode: String?,
+        firstUp: Boolean,
+        adopted: Boolean,
+    ): Boolean = pendingMode != null && (firstUp || !adopted)
 
     /**
      * 判定为「用户保持关闭」后，要不要压住客户端服务的自启。
