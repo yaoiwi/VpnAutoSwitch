@@ -59,6 +59,9 @@ internal fun Engine.prewarm(pkg: String) {
 
     log(ctx, LogCat.DIAG, "$pkg launching -> prewarm")
     ensureVpn(ctx, cfg, pkg, owner)
+    // 前台回调还没来，先记下启动宽限：看门狗首拍别把「尚未确立」当成「已经退出」（#30）
+    launchGracePkg = pkg
+    launchGraceUntil = SystemClock.elapsedRealtime() + LAUNCH_GRACE_MS
     // 点了又立刻退出时没人收尾，交给看门狗发现「没有目标存活」后再关
     startWatchdog()
 }

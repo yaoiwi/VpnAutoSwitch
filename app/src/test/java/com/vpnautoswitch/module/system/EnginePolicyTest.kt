@@ -835,6 +835,37 @@ class EnginePolicyTest {
     }
 
     @Test
+    fun `launch grace covers a cold start while the process is still alive`() {
+        // #30：X 冷启动时 prewarm 已开 VPN，但 aliveTargets 还没写入，看门狗首拍不能误关
+        fun grace(
+            now: Long = 5_000L,
+            pkg: String = "com.twitter.android",
+            gracePkg: String? = "com.twitter.android",
+            graceUntil: Long = 12_000L,
+            processAlive: Boolean = true,
+        ) = EnginePolicy.inLaunchGrace(
+            now = now,
+            gracePkg = gracePkg,
+            graceUntil = graceUntil,
+            pkg = pkg,
+            processAlive = processAlive,
+            windowMs = Engine.LAUNCH_GRACE_MS,
+        )
+
+        assertTrue(grace())
+        // 前台确立后短期稳定期生效（foreground 后几秒重建任务栈）
+        assertTrue(grace(now = 9_000L, graceUntil = 10_000L))
+        // 包不对、窗口已过、进程没了、从未设置：一律不拦
+        assertFalse(grace(pkg = "com.other.app"))
+        assertFalse(grace(now = 12_000L))
+        assertFalse(grace(processAlive = false))
+        assertFalse(grace(gracePkg = null))
+        assertFalse(grace(graceUntil = 0L))
+        // 时钟回拨导致剩余时间大于窗口：保守不拦
+        assertFalse(grace(now = -5_000L, graceUntil = 12_000L))
+    }
+
+    @Test
     fun `broadcast is retried once before it is skipped`() {
         // 第一次失败仍要再试：偶发失败（客户端刚启动、recevier 还没注册好）不能当成永久无效
         assertFalse(EnginePolicy.shouldSkipBroadcast(0))

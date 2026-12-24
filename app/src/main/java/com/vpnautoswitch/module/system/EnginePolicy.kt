@@ -287,6 +287,26 @@ internal object EnginePolicy {
         uiShownAt != 0L && now - uiShownAt in 0..windowMs
 
     /**
+     * 目标应用是否仍在冷启动的「前台尚未确立」宽限窗口内（#30）。
+     *
+     * 必须同时满足：包名对得上、窗口未过期、进程还活着。进程已经没了说明用户
+     * 点了又立刻退出，这时不能拦，否则 VPN 会白白多开十秒。
+     * [graceUntil] 减去 [now] 超过 [windowMs] 视为时钟回拨，保守不拦。
+     */
+    fun inLaunchGrace(
+        now: Long,
+        gracePkg: String?,
+        graceUntil: Long,
+        pkg: String,
+        processAlive: Boolean,
+        windowMs: Long,
+    ): Boolean {
+        if (gracePkg == null || gracePkg != pkg || !processAlive || graceUntil <= 0L) return false
+        val remaining = graceUntil - now
+        return remaining in 1..windowMs
+    }
+
+    /**
      * 离开一个目标后，是不是该把整段会话收掉。
      *
      * 三种口径：

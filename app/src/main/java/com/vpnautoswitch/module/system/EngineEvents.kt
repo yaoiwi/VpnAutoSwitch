@@ -96,6 +96,13 @@ internal fun Engine.handleForeground(pkg: String) {
     // 目标又回到前台，取消上一次「进程结束」排队的关闭
     offToken++
     aliveTargets.add(pkg)
+    // 前台确立后给同一包续一段稳定期：X 这类冷启动会在 foreground 后几秒重建任务栈，
+    // 触发的 task removed 不该当成用户划掉（#30）；切到别的目标则旧宽限作废
+    if (launchGracePkg == pkg) {
+        launchGraceUntil = SystemClock.elapsedRealtime() + LAUNCH_STABLE_MS
+    } else {
+        launchGracePkg = null
+    }
     lastForegroundTarget = pkg
     // 必须和 lastForegroundTarget 一起更新：切到桌面再回来时 lastForeground 会变成桌面，
     // 若用它的时间戳，会把「用了很久后真的退出」误判成刚打开
@@ -294,6 +301,22 @@ internal fun Engine.handleTaskRemoved(pkg: String) {
         )
         return
     }
+    // 冷启动尚未稳定：X 在 foreground 后几秒重建任务栈时，lastForeground 可能被系统界面
+    // 盖掉、进程 importance 也暂时不是 FOREGROUND。宽限期且进程还在就按残留任务复查，
+    // 别把「正在打开」当成「用户划掉」（#30）。
+    if (EnginePolicy.inLaunchGrace(
+            now = SystemClock.elapsedRealtime(),
+            gracePkg = launchGracePkg,
+            graceUntil = launchGraceUntil,
+            pkg = pkg,
+            processAlive = isProcessAlive(ctx, pkg),
+            windowMs = LAUNCH_GRACE_MS,
+        )
+    ) {
+        log(ctx, LogCat.DIAG, "$pkg -> task removed ignored（目标应用仍在启动宽限内）")
+        scheduleTaskRecheck(ctx, cfg, pkg)
+        return
+    }
     log(ctx, LogCat.DIAG, "$pkg -> task removed")
     applyTaskRemoval(ctx, cfg, pkg)
 }
@@ -323,10 +346,26 @@ internal fun Engine.logTaskRemovalSkip(
 /** 残留任务记录的复查：两秒后该包仍不在前台，才按划掉处理 */
 internal fun Engine.scheduleTaskRecheck(ctx: Context, cfg: Config, pkg: String) {
     val token = ++taskRecheckToken
-    handler.postDelayed({
-        if (token != taskRecheckToken) return@postDelayed
+    fun recheck() {
+        if (token != taskRecheckToken) return
         // 两秒过去它还在前台：确实是同一应用的另一条任务记录被清掉，什么都不做
-        if (lastForeground == pkg) return@postDelayed
+        if (lastForeground == pkg) return
+        // 复查时仍在冷启动宽限内、进程也还在：等宽限结束后再确认一次，
+        // 既不误关正在打开的 X，也不会放掉宽限后真的划掉（#30）
+        if (EnginePolicy.inLaunchGrace(
+                now = SystemClock.elapsedRealtime(),
+                gracePkg = launchGracePkg,
+                graceUntil = launchGraceUntil,
+                pkg = pkg,
+                processAlive = isProcessAlive(ctx, pkg),
+                windowMs = LAUNCH_GRACE_MS,
+            )
+        ) {
+            log(ctx, LogCat.DIAG, "$pkg -> task removed（复查仍在启动宽限内，稍后再确认）")
+            val wait = (launchGraceUntil - SystemClock.elapsedRealtime()).coerceAtLeast(500L)
+            handler.postDelayed({ recheck() }, wait)
+            return
+        }
         val verdict = EnginePolicy.taskRemovalVerdict(
             enabled = cfg.enabled,
             featureEnabled = cfg.disconnectOnTaskRemoved,
@@ -338,11 +377,12 @@ internal fun Engine.scheduleTaskRecheck(ctx: Context, cfg: Config, pkg: String) 
         )
         if (verdict != EnginePolicy.TaskRemovalVerdict.HANDLE) {
             logTaskRemovalSkip(ctx, pkg, verdict)
-            return@postDelayed
+            return
         }
         log(ctx, LogCat.DIAG, "$pkg -> task removed（复查确认已离开前台）")
         applyTaskRemoval(ctx, ConfigRepo.get(ctx), pkg)
-    }, TASK_RECHECK_MS)
+    }
+    handler.postDelayed({ recheck() }, TASK_RECHECK_MS)
 }
 
 internal fun Engine.applyTaskRemoval(ctx: Context, cfg: Config, pkg: String) {

@@ -217,6 +217,23 @@ internal fun Engine.watchdogTick() {
     }
 
     if (targets.isEmpty()) {
+        // 冷启动中：prewarm 已经开了 VPN，但前台回调还没把目标写进 aliveTargets。
+        // 只要进程还在，就放宽限等 foreground 确立，别把「尚未确立」当成「已经退出」（#30）。
+        val gracePkg = launchGracePkg
+        if (gracePkg != null &&
+            EnginePolicy.inLaunchGrace(
+                now = SystemClock.elapsedRealtime(),
+                gracePkg = gracePkg,
+                graceUntil = launchGraceUntil,
+                pkg = gracePkg,
+                processAlive = isProcessAlive(ctx, gracePkg),
+                windowMs = LAUNCH_GRACE_MS,
+            )
+        ) {
+            handler.postDelayed(watchdog, RECONCILE_CONNECTING_MS)
+            return
+        }
+        launchGracePkg = null
         // 兜底：目标进程都没了，VPN 却还开着（例如进程死亡事件被系统吞了），
         // 只要这轮是模块拉起的、且没有「打开即关闭」的应用在压制，就直接关掉。
         if (autoSession && offAppForeground == null && (active || hasVpnTransport(ctx))) {

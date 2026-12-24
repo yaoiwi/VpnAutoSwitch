@@ -93,6 +93,20 @@ internal object Engine {
     /** 同一次启动会连着走几次 startActivity，同一个包在这个窗口内只提前探一次 */
     internal const val PREWARM_DEDUPE_MS = 1_200L
 
+    /**
+     * 目标应用冷启动的「前台尚未确立」宽限期。
+     *
+     * prewarm 在 startActivity 阶段就开了 VPN，但 aliveTargets 要等 foreground 回调才写入；
+     * X（Twitter 包 com.twitter.android）这类启动慢、冷启动还会重建任务栈的应用，
+     * 900ms 的看门狗首拍会先判「no target alive」把 VPN 关掉，foreground 到了又开，
+     * 随后 task removed 又关（#30）。宽限期内只要进程还活着，就把「前台没确立」
+     * 与「用户已经退出」区分开；进程真没了（点了立刻退）照常立刻收尾。
+     */
+    internal const val LAUNCH_GRACE_MS = 10_000L
+
+    /** foreground 确立后的短稳定期：只够 absorb 冷启动重建任务栈那一两下的 task removed */
+    internal const val LAUNCH_STABLE_MS = 5_000L
+
     /** 首次重写常驻设置前的等待：给客户端一个建隧道的时间，又不至于等满 12 秒 */
     internal const val REAPPLY_FIRST_MS = 4_000L
 
@@ -613,6 +627,16 @@ internal object Engine {
      * 每次从被杀状态拉起都会走一遍，日志里表现为 launching 与 process died 同一秒。
      */
     internal var lastForegroundSeenAt = 0L
+
+    /**
+     * 正在冷启动、前台尚未确立的目标包，与 [launchGraceUntil] 配对（#30）。
+     *
+     * prewarm 时记下包名，目标 foreground 时续期；它只用于压住「启动途中」
+     * 的误判，不参与配置或开关决策。
+     */
+    internal var launchGracePkg: String? = null
+    internal var launchGraceUntil = 0L
+
     internal var watchdogRunning = false
 
     /** 连接窗口里已经快轮询了几拍，连上就清零 */
