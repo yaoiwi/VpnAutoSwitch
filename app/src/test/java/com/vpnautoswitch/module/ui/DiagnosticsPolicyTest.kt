@@ -234,6 +234,7 @@ class DiagnosticsPolicyTest {
         failureStage: String = "enable",
         failureAgeMs: Long = 0L,
         expectsOn: Boolean = true,
+        ruleIdle: Boolean = false,
         clientMode: String = "",
     ) = DiagnosticsPolicy.conclusion(
         DiagnosticsPolicy.VerdictInput(
@@ -249,6 +250,7 @@ class DiagnosticsPolicyTest {
             failureStage = failureStage,
             failureAgeMs = failureAgeMs,
             expectsOn = expectsOn,
+            ruleIdle = ruleIdle,
             clientMode = clientMode,
         )
     )
@@ -307,6 +309,19 @@ class DiagnosticsPolicyTest {
     @Test
     fun `everything fine says so`() {
         assertEquals("各项正常。", verdict())
+    }
+
+    @Test
+    fun `idle rule does not claim the rule wants the vpn on`() {
+        // #30 的报告：规则空闲但 expectsOn 为 true，旧文案却说「规则要求开启，模块正在切换」
+        val off = verdict(vpnConnected = false, ruleIdle = true, failureAgeMs = 5 * 60 * 60 * 1000L)
+        assertTrue(off.contains("属于正常"))
+        assertFalse(off.contains("规则要求开启"))
+        val on = verdict(vpnConnected = true, ruleIdle = true)
+        assertTrue(on.contains("没有目标应用或触发条件"))
+        assertFalse(on.contains("规则要求断开"))
+        // 规则确实要求开时，原结论不变
+        assertTrue(verdict(vpnConnected = false, ruleIdle = false).contains("规则要求开启"))
     }
 
     @Test

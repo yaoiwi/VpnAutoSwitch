@@ -420,16 +420,12 @@ private fun LazyListScope.overviewItems(
             SettingsActionWithArrow(
                 title = "客户端适配",
                 icon = MiuixIcons.Link,
-                summary = if (state.config.vpnPackage.isEmpty()) {
-                    // 只有规则组、没有默认组时也能用，但适配测试只认默认组那个客户端，
-                    // 直接说清楚，免得用户以为「配了组所以这里坏了」
-                    if (state.config.rules.isNotEmpty()) {
-                        "只测默认组的客户端；规则组的那几个会按已知方式直接拉"
-                    } else {
-                        "先选择默认 VPN 客户端，再检测启动方式"
-                    }
+                summary = if (state.config.vpnPackage.isEmpty() &&
+                    state.config.rules.none { it.enabled && it.vpnPackage.isNotEmpty() }
+                ) {
+                    "先选择默认 VPN 客户端，再检测启动方式"
                 } else {
-                    "检测 VpnService / 外部控制，测试并记住可用方式"
+                    "检测 VpnService / 外部控制，可按组测试并记住可用方式"
                 },
                 onClick = onOpenClientAdapter,
             )

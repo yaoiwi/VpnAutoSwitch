@@ -20,7 +20,7 @@ internal fun Engine.testClient(ctx: Context, pkg: String, mode: String) {
             RuntimeDiagnostics.publishClientTest(ctx, pkg, mode, "failure", "没有选择 VPN 客户端")
             return
         }
-        cfg.vpnPackage != pkg -> {
+        !EnginePolicy.isConfiguredClient(cfg, pkg) -> {
             RuntimeDiagnostics.publishClientTest(
                 ctx, pkg, mode, "failure", "VPN 客户端已变化，请重新打开适配向导"
             )

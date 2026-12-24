@@ -250,15 +250,15 @@ internal fun Engine.handleProcessDied(pkg: String, detail: String? = null) {
 internal fun Engine.handleTaskRemoved(pkg: String) {
     val ctx = context() ?: return
     val cfg = ConfigRepo.get(ctx)
-    // 属于某个规则组的目标也算数：不然划掉 NAS 应用时这一整条路径不接管
-    val inGroup = cfg.rules.any { it.enabled && pkg in it.targets }
+    // 默认组和规则组的目标共用一份口径（复查路径也一样）
+    val isTarget = EnginePolicy.isTargetPackage(cfg, pkg)
     val verdict = EnginePolicy.taskRemovalVerdict(
         enabled = cfg.enabled,
         featureEnabled = cfg.disconnectOnTaskRemoved,
         paused = automationPaused,
         offAppForeground = offAppForeground != null,
         wifiSuppressed = wifiSuppressed,
-        target = inGroup || cfg.targets.contains(pkg),
+        target = isTarget,
         aliveTarget = aliveTargets.contains(pkg),
     )
     if (verdict != EnginePolicy.TaskRemovalVerdict.HANDLE) {
@@ -372,7 +372,7 @@ internal fun Engine.scheduleTaskRecheck(ctx: Context, cfg: Config, pkg: String) 
             paused = automationPaused,
             offAppForeground = offAppForeground != null,
             wifiSuppressed = wifiSuppressed,
-            target = cfg.targets.contains(pkg),
+            target = EnginePolicy.isTargetPackage(cfg, pkg),
             aliveTarget = aliveTargets.contains(pkg),
         )
         if (verdict != EnginePolicy.TaskRemovalVerdict.HANDLE) {

@@ -301,10 +301,16 @@ internal object EnginePolicy {
         processAlive: Boolean,
         windowMs: Long,
     ): Boolean {
-        if (gracePkg == null || gracePkg != pkg || !processAlive || graceUntil <= 0L) return false
+        if (now < 0L || gracePkg == null || gracePkg != pkg || !processAlive || graceUntil <= 0L) {
+            return false
+        }
         val remaining = graceUntil - now
         return remaining in 1..windowMs
     }
+
+    /** 看门狗快拍时，时段/电量这类环境读数要不要重刷 */
+    fun shouldRefreshEnv(now: Long, lastAt: Long, minIntervalMs: Long): Boolean =
+        lastAt == 0L || now < lastAt || now - lastAt >= minIntervalMs
 
     /**
      * 离开一个目标后，是不是该把整段会话收掉。
@@ -499,6 +505,21 @@ internal object EnginePolicy {
      * 三指上滑关掉应用、VPN 没断开，日志里干干净净，只能靠读代码猜是哪些条件
      * 没满足——而其中多数是配置问题，用户自己就能改。
      */
+    /**
+     * 这个包是不是默认组或任意启用规则组的目标应用。
+     *
+     * 「划掉任务」的主路径和延时复查必须共用同一份口径：以前复查只查
+     * [Config.targets]，规则组应用走「仍是前台应用 → 两秒后复查」这条路径时
+     * 会被判成 NOT_TARGET，划掉后 VPN 不断。
+     */
+    fun isTargetPackage(cfg: Config, pkg: String): Boolean =
+        cfg.targets.contains(pkg) || cfg.rules.any { it.enabled && pkg in it.targets }
+
+    /** 默认组或任意启用规则组正在使用的 VPN 客户端（适配向导可按组逐个测试） */
+    fun isConfiguredClient(cfg: Config, pkg: String): Boolean =
+        pkg.isNotEmpty() && (pkg == cfg.vpnPackage ||
+            cfg.rules.any { it.enabled && it.vpnPackage == pkg })
+
     fun taskRemovalVerdict(
         enabled: Boolean,
         featureEnabled: Boolean,

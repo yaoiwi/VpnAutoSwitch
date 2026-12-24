@@ -71,7 +71,22 @@ internal data class ClientTest(
 internal fun ClientAdapterDialog(state: AppState, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val colors = MiuixTheme.colorScheme
-    val pkg = state.config.vpnPackage
+    // 默认组 + 各启用规则组用到的客户端去重，允许逐组检测/测试启动方式
+    val defaultPkg = state.config.vpnPackage
+    val clientChoices = remember(state.config) {
+        buildList {
+            if (defaultPkg.isNotEmpty()) add(defaultPkg to "默认")
+            state.config.rules.filter { it.enabled && it.vpnPackage.isNotEmpty() }
+                .forEach { rule ->
+                    if (none { it.first == rule.vpnPackage }) {
+                        add(rule.vpnPackage to rule.displayName())
+                    }
+                }
+        }
+    }
+    var selectedPkg by remember { mutableStateOf(defaultPkg) }
+    LaunchedEffect(defaultPkg) { selectedPkg = defaultPkg }
+    val pkg = selectedPkg
     val inspection = remember(pkg) { AppsRepository.inspectVpn(context, pkg) }
     val test = state.clientTest?.takeIf { it.packageName == pkg }
     // 清除记忆后要立刻刷新显示：固定值存在 Settings.Secure 里，不重建 remember 就还是旧值
@@ -128,6 +143,22 @@ internal fun ClientAdapterDialog(state: AppState, onDismiss: () -> Unit) {
 
             LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
                 item {
+                    if (clientChoices.size > 1) {
+                        Text(
+                            text = "选择要测试的客户端（默认组 / 规则组）",
+                            fontSize = 12.sp,
+                            color = colors.onSurfaceVariantSummary,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        clientChoices.forEach { (choicePkg, groupLabel) ->
+                            AppButton(
+                                text = "${if (choicePkg == pkg) "● " else "○ "}$groupLabel · ${state.labelOf(choicePkg)}",
+                                onClick = { selectedPkg = choicePkg },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
                     InfoRow("当前客户端", if (pkg.isEmpty()) "未选择" else state.labelOf(pkg))
                     InfoRow("包名", pkg.ifEmpty { "—" })
                     InfoRow(
@@ -203,12 +234,12 @@ internal fun ClientAdapterDialog(state: AppState, onDismiss: () -> Unit) {
             ) {
                 AppButton(
                     text = "测试外部控制",
-                    onClick = { state.testClient("activity") },
+                    onClick = { state.testClient("activity", pkg) },
                     modifier = Modifier.weight(1f),
                 )
                 AppButton(
                     text = "测试 VpnService",
-                    onClick = { state.testClient("service") },
+                    onClick = { state.testClient("service", pkg) },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -221,7 +252,7 @@ internal fun ClientAdapterDialog(state: AppState, onDismiss: () -> Unit) {
                 AppButton(
                     text = "清除记忆",
                     onClick = {
-                        state.forgetClientMode()
+                        state.forgetClientMode(pkg)
                         refreshKey++
                     },
                     modifier = Modifier.weight(1f),
@@ -235,6 +266,15 @@ internal fun ClientAdapterDialog(state: AppState, onDismiss: () -> Unit) {
             if (hasExternal && !state.config.allowVpnUi) {
                 Text(
                     text = "外部控制可能短暂打开客户端界面；若自动连接仍失败，请在「高级」开启「允许短暂打开 VPN 客户端界面」。",
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    color = colors.onSurfaceVariantSummary,
+                )
+            }
+            if (!hasExternal && hasService && !state.config.allowVpnUi) {
+                Text(
+                    text = "这个客户端没有外部控制入口，不影响自动连接：模块走 always-on / VpnService 拉起；" +
+                        "若后台起不来，在「高级」打开「允许短暂打开 VPN 客户端界面」。",
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
                     color = colors.onSurfaceVariantSummary,
@@ -284,9 +324,12 @@ internal fun recommendation(pkg: String, inspection: com.vpnautoswitch.module.ap
     if (pkg.isEmpty()) return "先选择默认 VPN 客户端"
     if (inspection == null) return "客户端未安装或无法查询，请重新选择"
     if (!inspection.enabled) return "客户端已被禁用，请先在应用信息里启用"
+    if (!inspection.hasVpnService) {
+        return "没有声明 VpnService，可能是 root / 透明代理模式，模块不支持自动连接"
+    }
     if (inspection.hasExternalStart) return "优先测试外部控制；失败再测试 VpnService"
-    if (inspection.hasVpnService) return "优先使用 always-on；连接失败时测试 VpnService"
-    return "客户端没有 VpnService，无法自动连接"
+    return "外部控制不可用不影响自动连接：优先使用 always-on；连不上时测试 VpnService，" +
+        "并在「高级」开启「允许短暂打开 VPN 客户端界面」"
 }
 
 private fun modeLabel(mode: String): String = when (mode) {

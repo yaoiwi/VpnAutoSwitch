@@ -101,8 +101,14 @@ internal object Engine {
      * 900ms 的看门狗首拍会先判「no target alive」把 VPN 关掉，foreground 到了又开，
      * 随后 task removed 又关（#30）。宽限期内只要进程还活着，就把「前台没确立」
      * 与「用户已经退出」区分开；进程真没了（点了立刻退）照常立刻收尾。
+     *
+     * 20 秒来自 #30 日志里最慢的一轮 prewarm 19:30:54 → foreground 19:31:08（14 秒），
+     * 留 6 秒余量；真正的放行条件始终是「进程是否还活着」，不是干等满 20 秒。
      */
-    internal const val LAUNCH_GRACE_MS = 10_000L
+    internal const val LAUNCH_GRACE_MS = 20_000L
+
+    /** 连接窗口 900ms 快拍时，环境状态（时段定时器 / 电量）的最小刷新间隔 */
+    internal const val ENV_REFRESH_MIN_MS = 2_500L
 
     /** foreground 确立后的短稳定期：只够 absorb 冷启动重建任务栈那一两下的 task removed */
     internal const val LAUNCH_STABLE_MS = 5_000L
@@ -636,6 +642,9 @@ internal object Engine {
      */
     internal var launchGracePkg: String? = null
     internal var launchGraceUntil = 0L
+
+    /** 上次刷新时段定时器与电量兜底读数的时刻（elapsedRealtime） */
+    internal var lastEnvRefreshAt = 0L
 
     internal var watchdogRunning = false
 

@@ -36,24 +36,29 @@ class ClientAdapterPolicyTest {
     }
 
     @Test
-    fun `vpn service is recommended when no external control exists`() {
+    fun `no external control is not a blocker when vpn service exists`() {
         val inspection = VpnClientInspection(
             installed = true,
             enabled = true,
             hasVpnService = true,
             hasExternalStart = false,
         )
-        assertTrue(recommendation("com.example.vpn", inspection).contains("always-on"))
+        val text = recommendation("com.example.vpn", inspection)
+        assertTrue(text.contains("always-on"))
+        assertTrue(text.contains("外部控制不可用不影响"))
+        assertTrue(text.contains("允许短暂打开 VPN 客户端界面"))
     }
 
     @Test
-    fun `client without vpn service cannot be automated`() {
+    fun `client without vpn service names the root or transparent proxy limitation`() {
         val inspection = VpnClientInspection(
             installed = true,
             enabled = true,
             hasVpnService = false,
             hasExternalStart = false,
         )
-        assertTrue(recommendation("com.example.vpn", inspection).contains("没有 VpnService"))
+        val text = recommendation("com.example.vpn", inspection)
+        assertTrue(text.contains("没有声明 VpnService"))
+        assertTrue(text.contains("透明代理"))
     }
 }

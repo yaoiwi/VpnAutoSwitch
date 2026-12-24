@@ -573,8 +573,7 @@ class AppState(private val context: Context) {
         clientTest = loaded
     }
 
-    fun testClient(mode: String) {
-        val pkg = config.vpnPackage
+    fun testClient(mode: String, pkg: String = config.vpnPackage) {
         if (pkg.isEmpty()) return
         try {
             context.sendBroadcast(
@@ -595,8 +594,7 @@ class AppState(private val context: Context) {
         )
     }
 
-    fun forgetClientMode() {
-        val pkg = config.vpnPackage
+    fun forgetClientMode(pkg: String = config.vpnPackage) {
         if (pkg.isEmpty()) return
         try {
             context.sendBroadcast(

@@ -853,6 +853,8 @@ class EnginePolicyTest {
         )
 
         assertTrue(grace())
+        // #30 日志里最慢的一轮 prewarm → foreground 是 14 秒，20 秒宽限要盖得住
+        assertTrue(grace(now = 14_000L, graceUntil = 20_000L))
         // 前台确立后短期稳定期生效（foreground 后几秒重建任务栈）
         assertTrue(grace(now = 9_000L, graceUntil = 10_000L))
         // 包不对、窗口已过、进程没了、从未设置：一律不拦
@@ -863,6 +865,16 @@ class EnginePolicyTest {
         assertFalse(grace(graceUntil = 0L))
         // 时钟回拨导致剩余时间大于窗口：保守不拦
         assertFalse(grace(now = -5_000L, graceUntil = 12_000L))
+    }
+
+    @Test
+    fun `watchdog throttles environment reads during fast connecting ticks`() {
+        assertTrue(EnginePolicy.shouldRefreshEnv(100_000L, 0L, Engine.ENV_REFRESH_MIN_MS))
+        assertFalse(EnginePolicy.shouldRefreshEnv(100_900L, 100_000L, Engine.ENV_REFRESH_MIN_MS))
+        assertFalse(EnginePolicy.shouldRefreshEnv(102_400L, 100_000L, Engine.ENV_REFRESH_MIN_MS))
+        assertTrue(EnginePolicy.shouldRefreshEnv(102_500L, 100_000L, Engine.ENV_REFRESH_MIN_MS))
+        // 时钟回拨时强制刷新一次，别被旧时间戳卡住
+        assertTrue(EnginePolicy.shouldRefreshEnv(90_000L, 100_000L, Engine.ENV_REFRESH_MIN_MS))
     }
 
     @Test

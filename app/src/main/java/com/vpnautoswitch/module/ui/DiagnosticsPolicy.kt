@@ -358,8 +358,10 @@ object DiagnosticsPolicy {
         val failureStage: String = "",
         /** 距今多久；超出 [FAILURE_RECENT_MS] 就不再当作「现在的问题」 */
         val failureAgeMs: Long = Long.MAX_VALUE,
-        /** 当前规则是否要求连上 VPN；规则不强制时为 true，避免把「没连」说成正常 */
+        /** 除「规则明确要求断开」外都视为 true；配合 [ruleIdle] 区分空闲与要求开 */
         val expectsOn: Boolean = true,
+        /** 当前规则不强制开或关（空闲 / 暂停 / 尚未收到规则） */
+        val ruleIdle: Boolean = false,
         /** 这个客户端被记住的启动方式：service / activity / "" */
         val clientMode: String = "",
     )
@@ -402,7 +404,7 @@ object DiagnosticsPolicy {
                 alwaysOnApp = input.alwaysOnApp,
                 vpnConnected = input.vpnConnected,
                 vpnHasService = input.vpnHasService,
-                expectsOn = input.expectsOn,
+                expectsOn = input.expectsOn && !input.ruleIdle,
                 recentFailure = recentFailure,
             ) ->
                 "启动方式被固定成 VpnService，隧道一直没建立。这个客户端可能只认自己的启动广播" +
@@ -410,15 +412,20 @@ object DiagnosticsPolicy {
             recentFailure && streak >= 2 && input.expectsOn && !input.vpnConnected &&
                 input.failureStage == "enable" ->
                 "连续 $streak 次拉不起客户端。看日志里「拉起前包状态」：被强停就要放自启，后台受限就要关电池优化。"
-            recentFailure && !input.expectsOn && input.vpnConnected && input.failureStage == "stop" ->
+            recentFailure && !input.expectsOn && !input.ruleIdle && input.vpnConnected &&
+                input.failureStage == "stop" ->
                 "规则要求断开，但最近 $streak 次都没关掉。到「客户端适配」测一次外部控制，成功后模块会改走这条路关。"
             recentFailure && streak >= 2 && input.expectsOn && !input.vpnConnected ->
                 "最近 $streak 次切换失败（${failureStageLabel(input.failureStage)}）。看日志确认卡在哪一步。"
-            input.expectsOn && !input.vpnConnected &&
+            input.expectsOn && !input.ruleIdle && !input.vpnConnected &&
                 input.vpnPackage.isNotEmpty() && input.alwaysOnApp == input.vpnPackage ->
                 "系统常驻 VPN 已经指向客户端，但隧道没建立。可能还在连；一直这样就在客户端里点一次连接，先确认它自己能连上。"
-            !input.expectsOn && input.vpnConnected ->
+            !input.expectsOn && !input.ruleIdle && input.vpnConnected ->
                 "规则要求断开，系统里仍有 VPN 隧道。可能是别的 VPN，也可能关闭还没完成。"
+            input.ruleIdle && !input.vpnConnected ->
+                "当前没有目标应用或触发条件，VPN 保持断开属于正常；如果正在打开目标应用，可能还在启动中，过两秒再刷新。"
+            input.ruleIdle ->
+                "当前没有目标应用或触发条件，VPN 仍连着：可能正在关闭，或这是手动连上的隧道。"
             input.expectsOn && !input.vpnConnected ->
                 "规则要求开启，系统还没指向客户端。模块正在切换，过几秒刷新看看。"
             else -> "各项正常。"

@@ -220,9 +220,12 @@ internal object DiagnosticsReport {
                         } else {
                             Long.MAX_VALUE
                         },
-                        // 规则要求断开时，「没连上」本来就是对的，不能算异常
+                        // 规则要求断开时，「没连上」本来就是对的，不能算异常；
+                        // 规则空闲时单独给「当前不需要连」的结论，别说是规则要求开启
                         expectsOn = DiagnosticsPolicy.expectedVpn(diagnostics.activeRule) !=
                             DiagnosticsPolicy.ExpectedVpn.OFF,
+                        ruleIdle = DiagnosticsPolicy.expectedVpn(diagnostics.activeRule) ==
+                            DiagnosticsPolicy.ExpectedVpn.UNKNOWN,
                         clientMode = diagnostics.clientMode,
                     )
                 )
@@ -579,9 +582,9 @@ internal object DiagnosticsReport {
                 alwaysOnApp = diagnostics.alwaysOnApp,
                 vpnConnected = diagnostics.vpnConnected,
                 vpnHasService = diagnostics.vpnHasService,
-                // 规则要求断开时「没连上」是正常的；外层 recent 已保证近期确有失败
-                expectsOn = DiagnosticsPolicy.expectedVpn(diagnostics.activeRule) !=
-                    DiagnosticsPolicy.ExpectedVpn.OFF,
+                // 规则要求断开或空闲时「没连上」都不算故障；外层 recent 已保证近期确有失败
+                expectsOn = DiagnosticsPolicy.expectedVpn(diagnostics.activeRule) ==
+                    DiagnosticsPolicy.ExpectedVpn.ON,
                 recentFailure = true,
             )
         ) {
