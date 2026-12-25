@@ -868,6 +868,34 @@ class EnginePolicyTest {
     }
 
     @Test
+    fun `launch grace window ignores process list so a just resumed target is not treated as gone`() {
+        // 10:44:47 Twitter 刚回到前台（46ms 前），进程表还没刷出来；窗口内不该按「进程没了」关掉
+        assertTrue(
+            EnginePolicy.inLaunchGraceWindow(
+                now = 10_000L,
+                gracePkg = "com.twitter.android",
+                graceUntil = 15_000L,
+                pkg = "com.twitter.android",
+                windowMs = Engine.LAUNCH_GRACE_MS,
+            )
+        )
+        // 包不对 / 已过期 / 从未设置：不拦
+        assertFalse(
+            EnginePolicy.inLaunchGraceWindow(10_000L, "com.twitter.android", 15_000L, "com.other", 20_000L)
+        )
+        assertFalse(
+            EnginePolicy.inLaunchGraceWindow(16_000L, "com.twitter.android", 15_000L, "com.twitter.android", 20_000L)
+        )
+        assertFalse(
+            EnginePolicy.inLaunchGraceWindow(10_000L, null, 15_000L, "com.twitter.android", 20_000L)
+        )
+        // 时钟回拨导致的超大剩余时间同样不认
+        assertFalse(
+            EnginePolicy.inLaunchGraceWindow(-2_000L, "com.twitter.android", 15_000L, "com.twitter.android", 20_000L)
+        )
+    }
+
+    @Test
     fun `watchdog throttles environment reads during fast connecting ticks`() {
         assertTrue(EnginePolicy.shouldRefreshEnv(100_000L, 0L, Engine.ENV_REFRESH_MIN_MS))
         assertFalse(EnginePolicy.shouldRefreshEnv(100_900L, 100_000L, Engine.ENV_REFRESH_MIN_MS))

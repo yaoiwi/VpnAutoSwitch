@@ -43,12 +43,25 @@ internal enum class SwitchDecision {
  */
 internal fun Engine.resolveActivePkg(ctx: Context, cfg: Config): String {
     if (activePkg.isNotEmpty()) return activePkg
-    val on = VpnSwitcher.currentAlwaysOn(ctx) ?: return ""
-    if (on !in cfg.knownClients()) return ""
-    activePkg = on
-    activeRuleId = cfg.ruleOfPackage(on)?.id.orEmpty()
-    log(ctx, LogCat.DIAG, "active client recovered from always_on: $on")
-    return on
+    val known = cfg.knownClients()
+    val on = VpnSwitcher.currentAlwaysOn(ctx)
+    if (on != null && on in known) {
+        activePkg = on
+        activeRuleId = cfg.ruleOfPackage(on)?.id.orEmpty()
+        log(ctx, LogCat.DIAG, "active client recovered from always_on: $on")
+        return on
+    }
+    // always-on 没写（用户手动连上、或模块重启后还没补接管标记）：看 VPN 网络归谁。
+    // 不认的话 maybeSwitch 永远 UNKNOWN，打开目标应用既不自愈也不切换，
+    // 还会挡住看门狗后面的分支（日志 14:06–14:23）。只认已配置的客户端，认不出维持原样。
+    val owner = VpnSwitcher.vpnOwnerPackage(ctx, known)
+    if (owner != null) {
+        activePkg = owner
+        activeRuleId = cfg.ruleOfPackage(owner)?.id.orEmpty()
+        log(ctx, LogCat.DIAG, "active client recovered from vpn network owner: $owner")
+        return owner
+    }
+    return ""
 }
 
 /**

@@ -40,6 +40,34 @@ internal fun Engine.ensureVpn(
     origin: String? = null,
     rule: VpnRule? = null,
 ) {
+    // 「保持关闭」期间客户端自己把隧道又拉了起来（START_STICKY 服务 / 自动连接）。
+    // 这个检查以前放在 connected 分支之后，而 connected 会把 userOff 当成
+    // 「用户手动重新连上」清掉，于是 3 秒后 VPN 又连上并一直挂着
+    // （日志 09:21:02 stay off → 09:21:05 takeover，持续 83 分钟）。
+    // 前台正是客户端说明是用户自己点开的，按重新连接接受；否则再关一次。
+    if (userOff) {
+        val blocked = userOffRule
+        if (blocked == null || blocked == rule?.id.orEmpty()) {
+            if (hasVpnTransport(ctx)) {
+                if (lastForeground == cfg.vpnPackage) {
+                    userOff = false
+                    userOffRule = null
+                } else if (closeChainRunning && lastOffReason == "stay off") {
+                    // 上一轮「保持关闭」的关闭链还在跑，别再起一条把它顶掉
+                    return
+                } else {
+                    log(ctx, LogCat.STOP, "stay-off: client restored the tunnel -> turn off again")
+                    turnOff("stay off", forceStopDespiteUserOff = true)
+                    // turnOff 是显式关闭路径，会把 userOff 清掉；这一轮仍是「保持关闭」，补回去
+                    userOff = true
+                    userOffRule = blocked
+                    return
+                }
+            } else {
+                return
+            }
+        }
+    }
     // 记下这一轮在拉谁。关闭和切换都以它为准：切换中途配置里「命中的组」和
     // 「正在跑的客户端」正好相反，靠配置反推会关错人
     activePkg = cfg.vpnPackage

@@ -3,6 +3,8 @@ package com.vpnautoswitch.module.system
 import android.content.ComponentName
 import android.content.ContentResolver
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.provider.Settings
 import android.service.quicksettings.TileService
 import de.robv.android.xposed.XposedBridge
@@ -82,6 +84,73 @@ internal object VpnSwitcher {
         Settings.Secure.getString(ctx.contentResolver, KEY_ALWAYS_ON_APP)
     } catch (t: Throwable) {
         null
+    }
+
+    /**
+     * 从当前 VPN 网络的归属推断是哪个已配置客户端在跑。
+     *
+     * always-on 没写（用户手动连的、或模块被重启后还没补接管标记）时，
+     * [Engine.resolveActivePkg] 认不出隧道归谁，切换判定只能一直返回 UNKNOWN
+     * （日志 14:06–14:23 每 30 秒一条）。VPN 网络自己记着所有者 uid，
+     * 只在本机已配置的客户端里挑，认不出就返回 null，维持原来的保守行为。
+     *
+     * 这些方法在 SDK 里是隐藏/系统接口，只用反射取；取不到就当没有。
+     */
+    fun vpnOwnerPackage(ctx: Context, known: Set<String>): String? {
+        if (known.isEmpty()) return null
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return null
+        val networks = try {
+            cm.allNetworks
+        } catch (t: Throwable) {
+            return null
+        }
+        for (network in networks) {
+            val caps = try {
+                cm.getNetworkCapabilities(network)
+            } catch (t: Throwable) {
+                null
+            } ?: continue
+            if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue
+            val uids = ownerUids(cm, caps) ?: continue
+            for (uid in uids) {
+                val pkgs = try {
+                    ctx.packageManager.getPackagesForUid(uid)?.toList().orEmpty()
+                } catch (t: Throwable) {
+                    emptyList()
+                }
+                val hit = pkgs.firstOrNull { it in known }
+                if (hit != null) return hit
+            }
+        }
+        return null
+    }
+
+    /** VPN 网络的所有者 uid：先试 ConnectivityManager 的接口，再退回 NetworkCapabilities */
+    private fun ownerUids(cm: ConnectivityManager, caps: NetworkCapabilities): IntArray? {
+        try {
+            val m = ConnectivityManager::class.java.getMethod(
+                "getConnectionOwnerUid", NetworkCapabilities::class.java,
+            )
+            val uid = m.invoke(cm, caps) as? Int
+            if (uid != null && uid >= 0) return intArrayOf(uid)
+        } catch (_: Throwable) {
+            // 接口不存在或无权调用：继续试下一条
+        }
+        try {
+            val m = NetworkCapabilities::class.java.getMethod("getAdministratorUids")
+            val uids = m.invoke(caps) as? IntArray
+            if (uids != null && uids.isNotEmpty()) return uids
+        } catch (_: Throwable) {
+            // 同上
+        }
+        try {
+            val m = NetworkCapabilities::class.java.getMethod("getOwnerUid")
+            val uid = m.invoke(caps) as? Int
+            if (uid != null && uid >= 0) return intArrayOf(uid)
+        } catch (_: Throwable) {
+            // 同上
+        }
+        return null
     }
 
     /**

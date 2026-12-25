@@ -24,7 +24,7 @@ import com.vpnautoswitch.module.Config
 import com.vpnautoswitch.module.ModuleContract
 import de.robv.android.xposed.XposedBridge
 
-internal fun Engine.turnOff(reason: String) {
+internal fun Engine.turnOff(reason: String, forceStopDespiteUserOff: Boolean = false) {
     val ctx = context() ?: return
     beat(ctx)
     val raw = ConfigRepo.get(ctx)
@@ -50,7 +50,10 @@ internal fun Engine.turnOff(reason: String) {
             SystemClock.elapsedRealtime() - lastOffAt
         },
     )
-    chainForceStopAllowed = !wasUserOff
+    // 「保持关闭」期间客户端自己重连（前台不是客户端、也没有用户操作）属于要补关的
+    // 场景：不放开强停的话，关闭链走到一半就放弃，VPN 继续挂着（日志 09:21:02→09:21:05）。
+    val userOwnedTunnel = wasUserOff && !forceStopDespiteUserOff
+    chainForceStopAllowed = !userOwnedTunnel
     // 取消尚未执行的关闭任务，避免同一次关闭派生多条验证链
     offToken++
     // 手动连上的 VPN 没有接管标记，也要提示「已关闭」。
@@ -88,7 +91,7 @@ internal fun Engine.turnOff(reason: String) {
         guardEnabled = cfg.offGuard,
         tookOwnership = tookOwnership,
         wasActive = wasActive,
-        wasUserOff = wasUserOff,
+        wasUserOff = userOwnedTunnel,
     )
     // 守卫窗口长度由 startOffGuard 按「真正开始观察」的时刻算，这里不再预估：
     // 以前按「主链 15s + 窗口 8s」压住预热，结果正常关闭也要等 23 秒客户端才变热。

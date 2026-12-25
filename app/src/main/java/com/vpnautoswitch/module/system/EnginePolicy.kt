@@ -301,9 +301,25 @@ internal object EnginePolicy {
         processAlive: Boolean,
         windowMs: Long,
     ): Boolean {
-        if (now < 0L || gracePkg == null || gracePkg != pkg || !processAlive || graceUntil <= 0L) {
-            return false
-        }
+        if (!processAlive) return false
+        return inLaunchGraceWindow(now, gracePkg, graceUntil, pkg, windowMs)
+    }
+
+    /**
+     * 只按时间窗口判断宽限，不看进程列表。
+     *
+     * 用在「刚回到前台、进程表却还没刷出来」的场合：日志 10:44:47 Twitter 刚 foreground
+     * （46ms 前），看门狗拿 runningAppProcesses 判 target process gone 把刚连上的 VPN
+     * 关掉了。targets 里有这个包、窗口也还在，就说明不是用户退出。
+     */
+    fun inLaunchGraceWindow(
+        now: Long,
+        gracePkg: String?,
+        graceUntil: Long,
+        pkg: String,
+        windowMs: Long,
+    ): Boolean {
+        if (now < 0L || gracePkg == null || gracePkg != pkg || graceUntil <= 0L) return false
         val remaining = graceUntil - now
         return remaining in 1..windowMs
     }

@@ -272,7 +272,21 @@ internal fun Engine.watchdogTick() {
         return
     }
 
-    if (!EnginePolicy.shouldEnsureForProcessState(anyTargetAlive(ctx, processes(), targets))) {
+    // 冷启动宽限同样要兜住「进程表暂时还没有它」：日志 10:44:47 Twitter 刚回到前台
+    // （死亡回调被识别为 46ms 前的残留），看门狗拿 runningAppProcesses 判进程没了，
+    // 把刚连上的 VPN 在 1 秒后关掉。目标还在宽限窗口内就不按「进程没了」处理。
+    val launchingTarget = launchGracePkg?.let { gp ->
+        gp in targets && EnginePolicy.inLaunchGraceWindow(
+            now = SystemClock.elapsedRealtime(),
+            gracePkg = gp,
+            graceUntil = launchGraceUntil,
+            pkg = gp,
+            windowMs = LAUNCH_GRACE_MS,
+        )
+    } ?: false
+    if (!launchingTarget &&
+        !EnginePolicy.shouldEnsureForProcessState(anyTargetAlive(ctx, processes(), targets))
+    ) {
         log(ctx, LogCat.DIAG, "reconcile: target process gone -> off")
         aliveTargets.clear()
         scheduleOff(ctx, "watchdog")
