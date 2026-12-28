@@ -168,13 +168,12 @@ data class Config(
      */
     val closeOnBackground: Boolean = false,
     /**
-     * 单个应用对「退出后自动断开」的覆盖。
+     * 「退出后自动断开」的白名单：只有列在这里的应用才会在退到后台时断开。
      *
-     * 全局开关是默认值，这里只记被单独改过的应用：true 表示这个应用退出就断，
-     * false 表示这个应用不进后台断开逻辑。不在表里就跟随 [closeOnBackground]。
-     * 键是包名，工作表（默认组、规则组）也共享这份覆盖。
+     * 全局开关是总闸：没打开时名单里有什么都不生效；打开后未勾选的应用
+     * （包括从未单独设过的）也不会自动断开。工作表（默认组、规则组）共享这份名单。
      */
-    val closeOnBackgroundOverride: Map<String, Boolean> = emptyMap(),
+    val closeOnBackgroundApps: Set<String> = emptySet(),
     /**
      * Tasker / MacroDroid 外部控制口令。
      *
@@ -189,9 +188,23 @@ data class Config(
     fun networkModeOf(packageName: String): String =
         networkOverride[packageName]?.takeIf { it.isNotEmpty() } ?: NET_FOLLOW
 
-    /** 某个应用退出后是否自动断开：有覆盖用覆盖，否则看全局 */
+    /** 某个应用退出后是否会自动断开：总闸打开且应用在名单里才生效 */
     fun closeOnBackgroundOf(packageName: String): Boolean =
-        closeOnBackgroundOverride[packageName] ?: closeOnBackground
+        closeOnBackground && packageName in closeOnBackgroundApps
+
+    /** 配置里所有被当作目标的应用：默认组 + 全部规则组 */
+    fun allTargets(): Set<String> {
+        val out = LinkedHashSet<String>(targets)
+        rules.forEach { out.addAll(it.targets) }
+        return out
+    }
+
+    /** 白名单里只保留仍是目标的应用，避免移出目标后还留着孤儿项 */
+    fun pruneBackgroundApps(): Config {
+        val kept = closeOnBackgroundApps intersect allTargets()
+        return if (kept.size == closeOnBackgroundApps.size) this
+        else copy(closeOnBackgroundApps = kept)
+    }
 
     /**
      * 把配置解析成「以某个客户端为准」的等效配置。
@@ -312,12 +325,8 @@ data class Config(
         o.put("battLow", batteryLowEnabled)
         o.put("battPct", batteryLowThreshold)
         o.put("closeOnBg", closeOnBackground)
-        if (closeOnBackgroundOverride.isNotEmpty()) {
-            val ov = JSONObject()
-            closeOnBackgroundOverride.keys.sorted().forEach { pkg ->
-                ov.put(pkg, closeOnBackgroundOverride[pkg] == true)
-            }
-            o.put("closeOnBgOverride", ov)
+        if (closeOnBackgroundApps.isNotEmpty()) {
+            o.put("closeOnBgApps", JSONArray(closeOnBackgroundApps.sorted()))
         }
         if (externalToken.isNotEmpty()) o.put("extToken", externalToken)
         return o.toString()
@@ -342,8 +351,9 @@ data class Config(
          *   旧模块读到只会忽略这两个键。
          * 9：多了实验性「退出后自动断开」（closeOnBg）。缺省关，和 8 的行为一致；
          *   旧模块读到只会忽略这个键。
-         * 10：多了单应用对退出断开的覆盖（closeOnBgOverride）。缺省空，和 9 的行为一致；
-         *   旧模块读到只会忽略这个对象。
+         * 10：多了退出断开的单应用生效名单（closeOnBgApps），配合全局总闸使用；
+         *   未勾选的应用默认不生效。旧版 10 的覆盖对象（closeOnBgOverride）读取时
+         *   会把 true 项迁进名单，旧版模块读到新字段只会忽略数组。
          */
         const val SCHEMA = 10
 
@@ -440,7 +450,7 @@ data class Config(
                     batteryLowEnabled = o.optBoolean("battLow", false),
                     batteryLowThreshold = o.optInt("battPct", 20).coerceIn(5, 50),
                     closeOnBackground = o.optBoolean("closeOnBg", false),
-                    closeOnBackgroundOverride = readBoolOverrides(o.optJSONObject("closeOnBgOverride")),
+                    closeOnBackgroundApps = readBackgroundApps(o),
                     externalToken = o.optString("extToken", ""),
                     darkMode = when (o.optString("darkMode", "system")) {
                         "dark" -> "dark"
@@ -519,6 +529,14 @@ data class Config(
                 if (pkg.isNotEmpty() && mode in NET_MODES) out[pkg] = mode
             }
             return out
+        }
+
+        /** 白名单：新字段是数组；旧测试包可能还留着覆盖对象，只迁 true 的项 */
+        private fun readBackgroundApps(o: JSONObject): Set<String> {
+            val arr = o.optJSONArray("closeOnBgApps")
+            if (arr != null) return readSet(arr)
+            val legacy = readBoolOverrides(o.optJSONObject("closeOnBgOverride"))
+            return legacy.filterValues { it }.keys
         }
 
         private fun readBoolOverrides(obj: JSONObject?): Map<String, Boolean> {

@@ -42,6 +42,7 @@ internal object SettingsSearch {
             listOf(
                 "退出", "切后台", "后台", "离开", "自动断开", "断开",
                 "实验", "实验性", "小窗", "分屏", "画中画",
+                "生效", "生效应用", "名单", "白名单", "应用列表",
                 "background", "experimental",
             ),
         ),

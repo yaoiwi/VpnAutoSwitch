@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.state.ToggleableState
@@ -50,23 +51,28 @@ fun AppPickerScreen(state: AppState) {
     val single = state.pickerMode == AppState.MODE_SINGLE ||
         state.pickerMode == AppState.MODE_RULE_CLIENT
     val offMode = state.pickerMode == AppState.MODE_OFF
+    val bgMode = state.pickerMode == AppState.MODE_BG_APPS
     val ruleMode = state.pickerMode == AppState.MODE_RULE_TARGETS ||
         state.pickerMode == AppState.MODE_RULE_CLIENT
+    val bgEditable = bgMode && state.config.closeOnBackground
 
     val title = when {
         state.pickerMode == AppState.MODE_RULE_CLIENT -> "选择这一组的 VPN"
         state.pickerMode == AppState.MODE_RULE_TARGETS -> "这一组的目标应用"
+        bgMode -> "退出后自动断开 · 生效应用"
         single -> "选择默认 VPN"
         offMode -> "打开时关闭 VPN"
         else -> "选择目标应用"
     }
 
-    val shown = remember(state.apps, query, single, state.pickerSelection) {
+    val allowedTargets = remember(state.config) { state.config.allTargets() }
+    val shown = remember(state.apps, query, single, state.pickerSelection, bgMode, allowedTargets) {
         val q = query.trim().lowercase()
+        val candidates = if (bgMode) state.apps.filter { it.packageName in allowedTargets } else state.apps
         val filtered = if (q.isEmpty()) {
-            state.apps
+            candidates
         } else {
-            state.apps.filter {
+            candidates.filter {
                 it.label.lowercase().contains(q) || it.packageName.lowercase().contains(q)
             }
         }
@@ -113,6 +119,24 @@ fun AppPickerScreen(state: AppState) {
                                 .fillMaxWidth()
                                 .padding(bottom = 4.dp),
                         )
+                        if (bgMode) {
+                            Text(
+                                text = if (bgEditable) {
+                                    "只有勾选的应用退到后台时才会自动断开；未勾选（包括从未设置过）的应用不会生效。" +
+                                        "这里只列出已配置的目标应用。"
+                                } else {
+                                    "总开关还没打开：请先到「设置 → 退出后自动断开」打开总开关，再回来勾选。" +
+                                        "现在可以查看名单，但不能修改。"
+                                },
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                                fontSize = 12.sp,
+                                color = if (bgEditable) {
+                                    MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                } else {
+                                    MiuixTheme.colorScheme.primary
+                                },
+                            )
+                        }
                         if (offMode) {
                             Text(
                                 text = "打开这些应用时，如果 VPN 正在连接就自动断开，并在它们退出前保持关闭。" +
@@ -175,7 +199,11 @@ fun AppPickerScreen(state: AppState) {
                     } else if (shown.isEmpty()) {
                         item {
                             Text(
-                                text = "没有匹配的应用",
+                                text = if (bgMode && allowedTargets.isEmpty()) {
+                                    "还没有目标应用，请先到「应用」页或规则组里添加目标应用"
+                                } else {
+                                    "没有匹配的应用"
+                                },
                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
                                 fontSize = 13.sp,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -194,15 +222,19 @@ fun AppPickerScreen(state: AppState) {
                             SectionTitle(if (single) "全部应用" else "应用")
                             AppCard(modifier = Modifier.fillMaxWidth()) {
                                 userApps.forEach { app ->
-                                    AppRow(
-                                        app = app,
-                                        selected = state.pickerSelection.contains(app.packageName),
-                                        showCheckbox = !single,
-                                        onClick = {
-                                            state.toggleSelection(app.packageName)
-                                            if (single) state.confirmPicker()
-                                        },
-                                    )
+                                    Box(modifier = Modifier.alpha(if (bgMode && !bgEditable) 0.45f else 1f)) {
+                                        AppRow(
+                                            app = app,
+                                            selected = state.pickerSelection.contains(app.packageName),
+                                            showCheckbox = !single,
+                                            onClick = {
+                                                if (!bgMode || bgEditable) {
+                                                    state.toggleSelection(app.packageName)
+                                                    if (single) state.confirmPicker()
+                                                }
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -213,12 +245,18 @@ fun AppPickerScreen(state: AppState) {
                             SectionTitle("系统应用")
                             AppCard(modifier = Modifier.fillMaxWidth()) {
                                 systemApps.forEach { app ->
-                                    AppRow(
-                                        app = app,
-                                        selected = state.pickerSelection.contains(app.packageName),
-                                        showCheckbox = true,
-                                        onClick = { state.toggleSelection(app.packageName) },
-                                    )
+                                    Box(modifier = Modifier.alpha(if (bgMode && !bgEditable) 0.45f else 1f)) {
+                                        AppRow(
+                                            app = app,
+                                            selected = state.pickerSelection.contains(app.packageName),
+                                            showCheckbox = true,
+                                            onClick = {
+                                                if (!bgMode || bgEditable) {
+                                                    state.toggleSelection(app.packageName)
+                                                }
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }

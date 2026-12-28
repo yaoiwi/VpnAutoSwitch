@@ -424,10 +424,36 @@ internal fun LazyListScope.settingsItems(
                 title = "退出后自动断开（实验性）",
                 summary = "目标应用退到后台、进程还活着时，10 秒后自动断开 VPN；" +
                     "期间切回来会取消。分屏、小窗、画中画仍算在用，带前台服务的应用也会继续算在场；" +
-                    "不同 ROM 对小窗的进程分级不一致时可能误断。单个应用可在应用页点开后单独覆盖。默认关闭",
+                    "不同 ROM 对小窗的进程分级不一致时可能误断。默认关闭；开启后还要在下方选择一个或多个应用才会生效",
                 icon = MiuixIcons.Lock,
                 checked = state.config.closeOnBackground,
-                onCheckedChange = { state.save(state.config.copy(closeOnBackground = it)) },
+                onCheckedChange = { on ->
+                    state.save(state.config.copy(closeOnBackground = on))
+                    // 打开总闸但名单为空时提醒一句，免得以为开关一开就全生效
+                    if (on && state.config.closeOnBackgroundApps.isEmpty()) {
+                        Toast.makeText(
+                            context,
+                            "还需要在下方「生效应用」里勾选要生效的应用",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                },
+            )
+            val picked = state.config.closeOnBackgroundApps.count { it in state.config.allTargets() }
+            SettingsActionWithArrow(
+                title = "生效应用",
+                summary = when {
+                    !state.config.closeOnBackground && picked > 0 ->
+                        "已选 $picked 个 · 总开关未打开，暂不生效"
+                    !state.config.closeOnBackground ->
+                        "总开关未打开 · 打开后再勾选要生效的应用"
+                    picked == 0 ->
+                        "尚未选择 · 未勾选的应用不会自动断开"
+                    else ->
+                        "已选 $picked 个 · 只有这些应用退出后会自动断开"
+                },
+                icon = MiuixIcons.GridView,
+                onClick = { state.openPicker(AppState.MODE_BG_APPS) },
             )
         }
     }

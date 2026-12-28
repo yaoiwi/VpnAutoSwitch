@@ -257,7 +257,7 @@ private fun RuleCard(
             )
             RuleRow(
                 label = "应用单独设置",
-                value = if (rule.targets.isEmpty()) "未选择" else "网络条件 / 退出断开",
+                value = if (rule.targets.isEmpty()) "未选择" else "网络条件",
                 onClick = onEditApps,
             )
             RuleRow(
@@ -365,7 +365,7 @@ private fun clientLabel(state: AppState, pkg: String): String = when {
     else -> state.apps.firstOrNull { it.packageName == pkg }?.label ?: pkg
 }
 
-/** 规则组的目标应用列表：点一个应用进入它自己的设置（网络条件 / 退出后自动断开） */
+/** 规则组的目标应用列表：点一个应用进入它的网络条件设置 */
 @Composable
 private fun RuleAppListDialog(
     state: AppState,
@@ -394,7 +394,7 @@ private fun RuleAppListDialog(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "点开应用可以单独设置网络条件、退出后自动断开，或恢复跟随全局。",
+                text = "点开应用可以单独设置网络条件，或恢复跟随全局。",
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
                 color = colors.onSurfaceVariantSummary,

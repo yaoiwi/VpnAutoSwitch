@@ -1264,24 +1264,27 @@ class EnginePolicyTest {
     }
 
     @Test
-    fun `background close follows per-app overrides with global as default`() {
-        val targets = setOf("app.on", "app.off", "app.follow")
-        val overrides = mapOf("app.on" to true, "app.off" to false)
+    fun `background close requires the global switch and a whitelisted target`() {
+        val targets = setOf("app.on", "app.off")
+        val enabled = setOf("app.on")
 
-        // 全局关，但最近前台的那个应用单独开启：生效
-        assertTrue(EnginePolicy.backgroundCloseApplies(false, overrides, targets, "app.on"))
-        // 全局开，最近前台的应用单独关闭：不生效
-        assertFalse(EnginePolicy.backgroundCloseApplies(true, overrides, targets, "app.off"))
-        // 没覆盖的应用跟随全局
-        assertTrue(EnginePolicy.backgroundCloseApplies(true, overrides, targets, "app.follow"))
-        assertFalse(EnginePolicy.backgroundCloseApplies(false, overrides, targets, "app.follow"))
-        // 没有最近前台记录：组里有任一开启的目标就生效
-        assertTrue(EnginePolicy.backgroundCloseApplies(false, overrides, targets, null))
-        assertTrue(EnginePolicy.backgroundCloseApplies(true, mapOf("app.off" to false), targets, null))
+        // 全局总闸关着：单应用勾了也不生效
+        assertFalse(EnginePolicy.backgroundCloseApplies(false, enabled, targets, "app.on"))
+        assertFalse(EnginePolicy.backgroundCloseApplies(false, enabled, targets, null))
+        // 全局开，最近前台的已勾选：生效
+        assertTrue(EnginePolicy.backgroundCloseApplies(true, enabled, targets, "app.on"))
+        // 全局开，最近前台未勾选：不生效，即使同组还有已勾选的目标
+        assertFalse(EnginePolicy.backgroundCloseApplies(true, enabled, targets, "app.off"))
+        // 全局开，名单为空（从未设置过）：默认全部不生效
+        assertFalse(EnginePolicy.backgroundCloseApplies(true, emptySet(), targets, "app.on"))
+        // 没有最近前台记录：组里有任一已勾选的目标就生效
+        assertTrue(EnginePolicy.backgroundCloseApplies(true, enabled, targets, null))
+        assertFalse(EnginePolicy.backgroundCloseApplies(true, emptySet(), targets, null))
         // 最近前台不属于这一组：退回组内判断，而不是被别的组带偏
-        assertTrue(EnginePolicy.backgroundCloseApplies(false, overrides, targets, "other.pkg"))
+        assertTrue(EnginePolicy.backgroundCloseApplies(true, enabled, targets, "other.pkg"))
+        assertFalse(EnginePolicy.backgroundCloseApplies(true, setOf("other.pkg"), targets, "other.pkg"))
         // 组里没有目标：永不生效
-        assertFalse(EnginePolicy.backgroundCloseApplies(true, overrides, emptySet(), "app.on"))
+        assertFalse(EnginePolicy.backgroundCloseApplies(true, enabled, emptySet(), "app.on"))
     }
 
     @Test

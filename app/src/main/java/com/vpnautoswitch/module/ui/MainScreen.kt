@@ -108,7 +108,8 @@ fun MainScreen(state: AppState) {
         }
     }
 
-    val pagerState = rememberPagerState(pageCount = { PAGE_COUNT })
+    val initialMainPage = remember { state.takeMainPage() }
+    val pagerState = rememberPagerState(initialPage = initialMainPage, pageCount = { PAGE_COUNT })
     val scope = rememberCoroutineScope()
     val listStates = remember { List(PAGE_COUNT) { LazyListState() } }
 

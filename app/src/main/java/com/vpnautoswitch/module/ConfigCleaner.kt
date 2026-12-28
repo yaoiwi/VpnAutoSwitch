@@ -21,6 +21,7 @@ object ConfigCleaner {
         val all = buildSet<String> {
             addAll(config.targets)
             addAll(config.offTargets)
+            addAll(config.closeOnBackgroundApps)
             config.rules.forEach { rule ->
                 addAll(rule.targets)
                 if (rule.vpnPackage.isNotEmpty()) add(rule.vpnPackage)
@@ -50,6 +51,7 @@ object ConfigCleaner {
         val config = Config.load(context)
         val inUse = packageName in config.targets ||
             packageName in config.offTargets ||
+            packageName in config.closeOnBackgroundApps ||
             config.rules.any { packageName == it.vpnPackage || packageName in it.targets }
         if (!inUse) return false
         if (AppsRepository.isInstalled(context, packageName)) return false
@@ -65,7 +67,7 @@ internal fun Config.withoutPackages(gone: Set<String>): Config {
         targets = targets - gone,
         offTargets = offTargets - gone,
         networkOverride = networkOverride.filterKeys { it !in gone },
-        closeOnBackgroundOverride = closeOnBackgroundOverride.filterKeys { it !in gone },
+        closeOnBackgroundApps = closeOnBackgroundApps - gone,
         rules = rules.map { rule ->
             // 客户端被卸载：整组停用，但不清空。应用清单重配一遍太伤了，
             // 用户重装回来只要把开关重新打开；留着一个拉不起来的包，

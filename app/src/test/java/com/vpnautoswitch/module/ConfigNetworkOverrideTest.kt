@@ -54,28 +54,59 @@ class ConfigNetworkOverrideTest {
 
     @Test
     fun `schema is bumped for the new fields`() {
-        // 10 = 单应用「退出后自动断开」覆盖（closeOnBgOverride）。缺省空，和 9 完全一样；
-        // 旧版模块读到只会忽略这个对象，行为不变
+        // 10 = 退出断开的单应用生效名单（closeOnBgApps）。缺省空，和 9 完全一样；
+        // 旧版模块读到只会忽略这个数组，行为不变
         assertEquals(10, Config.SCHEMA)
         val legacy = Config.parse("""{"app":"vpn-autoswitch","schema":8}""")
         assertFalse(legacy!!.closeOnBackground)
-        assertTrue(legacy.closeOnBackgroundOverride.isEmpty())
+        assertTrue(legacy.closeOnBackgroundApps.isEmpty())
     }
 
     @Test
-    fun `background close overrides round trip and fall back to global`() {
+    fun `background close whitelist round trips and requires the global master switch`() {
         val original = Config(
-            closeOnBackground = false,
-            closeOnBackgroundOverride = mapOf("com.a" to true, "com.b" to false),
+            closeOnBackground = true,
+            closeOnBackgroundApps = linkedSetOf("com.a"),
         )
         val parsed = Config.parse(original.toJson())
         assertNotNull(parsed)
-        assertEquals(mapOf("com.a" to true, "com.b" to false), parsed!!.closeOnBackgroundOverride)
+        assertEquals(setOf("com.a"), parsed!!.closeOnBackgroundApps)
         assertTrue(parsed.closeOnBackgroundOf("com.a"))
+        // 未勾选（从未设置过）的应用默认不生效
         assertFalse(parsed.closeOnBackgroundOf("com.b"))
-        // 没单独设过的应用跟随全局
-        assertFalse(parsed.closeOnBackgroundOf("com.c"))
-        assertTrue(parsed.copy(closeOnBackground = true).closeOnBackgroundOf("com.c"))
+        // 全局总闸关掉后，名单里勾了也不生效
+        assertFalse(parsed.copy(closeOnBackground = false).closeOnBackgroundOf("com.a"))
+    }
+
+    @Test
+    fun `legacy per-app overrides migrate only enabled entries into the whitelist`() {
+        val legacy = Config.parse(
+            """{"app":"vpn-autoswitch","schema":10,"closeOnBg":true,"closeOnBgOverride":{"com.a":true,"com.b":false,"com.c":"on","com.d":"off"}}"""
+        )
+        assertNotNull(legacy)
+        assertEquals(setOf("com.a", "com.c"), legacy!!.closeOnBackgroundApps)
+        assertTrue(legacy.closeOnBackgroundOf("com.a"))
+        assertFalse(legacy.closeOnBackgroundOf("com.b"))
+    }
+
+    @Test
+    fun `background whitelist drops apps that are no longer targets`() {
+        val rule = VpnRule(id = "r1", vpnPackage = "vpn.c", targets = linkedSetOf("r.app"))
+        val config = Config(
+            targets = linkedSetOf("a", "b"),
+            rules = listOf(rule),
+            closeOnBackgroundApps = linkedSetOf("a", "b", "r.app"),
+        )
+        // 默认组里移掉 b：只剩 a 和规则组目标
+        val (kept, _) = RuleConflicts.keepOn(config, setOf("a"))
+        assertEquals(setOf("a", "r.app"), kept.closeOnBackgroundApps)
+        // 移入「打开时关闭」也清掉
+        val (off, _) = RuleConflicts.keepOff(config, setOf("b"))
+        assertEquals(setOf("a", "r.app"), off.closeOnBackgroundApps)
+        // 卸载清理带走对应项
+        assertEquals(setOf("b", "r.app"), config.withoutPackages(setOf("a")).closeOnBackgroundApps)
+        // 直接 prune 时按默认组 + 规则组一起保留
+        assertEquals(setOf("a", "b", "r.app"), config.pruneBackgroundApps().closeOnBackgroundApps)
     }
 
     @Test

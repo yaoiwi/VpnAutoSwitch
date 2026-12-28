@@ -390,10 +390,22 @@ class AppState(private val context: Context) {
     }
 
     fun save(next: Config) {
+        // 白名单里只留仍是目标的应用：移出目标、换组后孤儿项自动消失
+        val pruned = next.pruneBackgroundApps()
         // 换了客户端，能力探测的那份缓存立刻作废，诊断页不用等一分钟后才更新
-        if (next.vpnPackage != config.vpnPackage) AppsRepository.invalidateInspection()
-        config = next
-        Config.save(context, next)
+        if (pruned.vpnPackage != config.vpnPackage) AppsRepository.invalidateInspection()
+        config = pruned
+        Config.save(context, pruned)
+    }
+
+    /** 从二级页面回到主页时要落在哪一页（0 首页 / 1 应用 / 2 设置…） */
+    private var pendingMainPage = 0
+
+    /** 主页首次组合时取一次；取完清零，之后普通切页不受影响 */
+    fun takeMainPage(): Int {
+        val page = pendingMainPage
+        pendingMainPage = 0
+        return page
     }
 
     /**
@@ -695,10 +707,13 @@ class AppState(private val context: Context) {
         pickerSelection = when (mode) {
             MODE_SINGLE -> listOfNotNull(config.vpnPackage.takeIf { it.isNotEmpty() }).toSet()
             MODE_OFF -> config.offTargets
+            MODE_BG_APPS -> config.closeOnBackgroundApps intersect config.allTargets()
             MODE_RULE_CLIENT -> listOfNotNull(ruleOf(ruleId)?.vpnPackage?.takeIf { it.isNotEmpty() }).toSet()
             MODE_RULE_TARGETS -> ruleOf(ruleId)?.targets.orEmpty()
             else -> config.targets
         }
+        // 「退出后自动断开」从设置页进入，选完要回到设置页而不是首页
+        if (mode == MODE_BG_APPS) pendingMainPage = 2
         screen = Screen.Picker
         loadApps()
     }
@@ -707,6 +722,10 @@ class AppState(private val context: Context) {
         id?.let { rid -> config.rules.firstOrNull { it.id == rid } }
 
     fun toggleSelection(packageName: String) {
+        // 总开关没开时名单纯查看，不允许改；也不允许把非目标应用加进来
+        if (pickerMode == MODE_BG_APPS) {
+            if (!config.closeOnBackground || packageName !in config.allTargets()) return
+        }
         pickerSelection = if (pickerMode == MODE_SINGLE || pickerMode == MODE_RULE_CLIENT) {
             setOf(packageName)
         } else if (pickerSelection.contains(packageName)) {
@@ -720,6 +739,14 @@ class AppState(private val context: Context) {
         val selection = LinkedHashSet(pickerSelection)
         val ruleId = editingRuleId
         when (pickerMode) {
+            MODE_BG_APPS -> {
+                if (config.closeOnBackground) {
+                    val allowed = config.allTargets()
+                    save(config.copy(closeOnBackgroundApps = selection intersect allowed))
+                }
+                screen = Screen.Main
+                return
+            }
             MODE_RULE_CLIENT -> {
                 val pkg = selection.firstOrNull().orEmpty()
                 if (ruleId != null && pkg.isNotEmpty()) {
@@ -924,6 +951,9 @@ class AppState(private val context: Context) {
 
         /** 给某个规则组选客户端（单选） */
         const val MODE_RULE_CLIENT = 4
+
+        /** 「退出后自动断开」的生效应用白名单（只列目标应用） */
+        const val MODE_BG_APPS = 5
 
         /** 高级设置三个折叠分组的 id，界面和默认展开状态都用它 */
         const val ADV_GROUP_CLOSE = "close"

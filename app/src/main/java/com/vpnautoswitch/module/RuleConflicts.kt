@@ -31,7 +31,7 @@ object RuleConflicts {
         return config.copy(
             targets = LinkedHashSet(targets),
             offTargets = LinkedHashSet(config.offTargets - targets),
-        ) to removed.size
+        ).pruneBackgroundApps() to removed.size
     }
 
     /**
@@ -43,9 +43,9 @@ object RuleConflicts {
         return config.copy(
             offTargets = LinkedHashSet(offTargets),
             targets = LinkedHashSet(config.targets - offTargets),
-            // 不再是目标应用了，单独设过的网络条件跟着失效，别留在配置里
+            // 不再是目标应用了，单独设过的网络条件和退出断开名单跟着失效，别留在配置里
             networkOverride = config.networkOverride - offTargets,
-            closeOnBackgroundOverride = config.closeOnBackgroundOverride - offTargets,
+            closeOnBackgroundApps = config.closeOnBackgroundApps - offTargets,
         ) to removed.size
     }
 
@@ -87,14 +87,16 @@ object RuleConflicts {
             if (taken.isEmpty()) rule else rule.copy(targets = rule.targets - taken)
         }
         val apps = before.apps + dup
-        if (apps.isEmpty() && before.wifi.isEmpty()) return config to before
+        if (apps.isEmpty() && before.wifi.isEmpty()) {
+            return config.pruneBackgroundApps() to before
+        }
         val cleaned = config.copy(
             targets = LinkedHashSet(config.targets - config.offTargets),
             wifiOn = LinkedHashSet(config.wifiOn - config.wifiOff),
             networkOverride = config.networkOverride - config.offTargets,
-            closeOnBackgroundOverride = config.closeOnBackgroundOverride - config.offTargets,
+            closeOnBackgroundApps = config.closeOnBackgroundApps - config.offTargets,
             rules = cleanedRules2,
-        )
+        ).pruneBackgroundApps()
         return cleaned to RuleConflict(apps, before.wifi)
     }
 }
