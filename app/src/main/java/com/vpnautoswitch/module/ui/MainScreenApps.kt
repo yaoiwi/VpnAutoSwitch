@@ -585,7 +585,7 @@ private fun AppToggleCard(
         }
     }
     if (showNetwork) {
-        AppNetworkDialog(state, pkg) { showNetwork = false }
+        AppSettingsDialog(state, pkg) { showNetwork = false }
     }
 }
 
@@ -604,7 +604,7 @@ private fun netModeLabel(mode: String): String = when (mode) {
  * 下载工具只在 Wi-Fi 下连、银行类在移动数据下也要连，都是很具体的诉求。
  */
 @Composable
-private fun AppNetworkDialog(state: AppState, pkg: String, onDismiss: () -> Unit) {
+internal fun AppSettingsDialog(state: AppState, pkg: String, onDismiss: () -> Unit) {
     val colors = MiuixTheme.colorScheme
     val current = state.config.networkModeOf(pkg)
     val follow = buildString {

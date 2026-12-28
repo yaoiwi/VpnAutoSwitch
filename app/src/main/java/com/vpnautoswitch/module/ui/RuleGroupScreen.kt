@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,6 +66,8 @@ internal fun RuleGroupScreen(state: AppState) {
     val rules = state.config.rules
     var creating by remember { mutableStateOf(false) }
     var wifiTarget by remember { mutableStateOf<String?>(null) }
+    var appSettingsRule by remember { mutableStateOf<String?>(null) }
+    var appSettingsPkg by remember { mutableStateOf<String?>(null) }
 
     BarBlurHost(enabled = true, captureForEffects = true, liquidGlassEnabled = true) {
         Scaffold(
@@ -139,6 +143,10 @@ internal fun RuleGroupScreen(state: AppState) {
                                 state = state,
                                 rule = rule,
                                 onEditWifi = { wifiTarget = rule.id },
+                                onEditApps = {
+                                    appSettingsRule = rule.id
+                                    appSettingsPkg = null
+                                },
                             )
                         }
                     }
@@ -192,6 +200,19 @@ internal fun RuleGroupScreen(state: AppState) {
             )
         }
     }
+
+    val settingsRule = appSettingsRule?.let { state.ruleOf(it) }
+    if (settingsRule != null && appSettingsPkg == null) {
+        RuleAppListDialog(
+            state = state,
+            rule = settingsRule,
+            onDismiss = { appSettingsRule = null },
+            onPick = { appSettingsPkg = it },
+        )
+    }
+    appSettingsPkg?.let { pkg ->
+        AppSettingsDialog(state, pkg) { appSettingsPkg = null }
+    }
 }
 
 @Composable
@@ -199,6 +220,7 @@ private fun RuleCard(
     state: AppState,
     rule: VpnRule,
     onEditWifi: () -> Unit,
+    onEditApps: () -> Unit,
 ) {
     // 删除要点两次：没有撤销，误触一次就把这一组的应用清单丢了
     var confirmDelete by remember(rule.id) { mutableStateOf(false) }
@@ -232,6 +254,11 @@ private fun RuleCard(
                 label = "目标应用",
                 value = if (rule.targets.isEmpty()) "未选择" else "${rule.targets.size} 个",
                 onClick = { state.openPicker(AppState.MODE_RULE_TARGETS, rule.id) },
+            )
+            RuleRow(
+                label = "应用单独设置",
+                value = if (rule.targets.isEmpty()) "未选择" else "网络条件 / 退出断开",
+                onClick = onEditApps,
             )
             RuleRow(
                 label = "Wi-Fi 条件",
@@ -336,6 +363,92 @@ private fun RuleRow(label: String, value: String, onClick: () -> Unit) {
 private fun clientLabel(state: AppState, pkg: String): String = when {
     pkg.isEmpty() -> "未选择"
     else -> state.apps.firstOrNull { it.packageName == pkg }?.label ?: pkg
+}
+
+/** 规则组的目标应用列表：点一个应用进入它自己的设置（网络条件 / 退出后自动断开） */
+@Composable
+private fun RuleAppListDialog(
+    state: AppState,
+    rule: VpnRule,
+    onDismiss: () -> Unit,
+    onPick: (String) -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val apps = rule.targets.sortedBy { state.labelOf(it) }
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .heightIn(max = 600.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(colors.surface)
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+        ) {
+            Text(
+                text = "${rule.displayName()} · 应用设置",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "点开应用可以单独设置网络条件、退出后自动断开，或恢复跟随全局。",
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                color = colors.onSurfaceVariantSummary,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            if (apps.isEmpty()) {
+                Text(
+                    text = "这一组还没有选择目标应用。",
+                    fontSize = 13.sp,
+                    color = colors.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(vertical = 12.dp),
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    apps.forEach { pkg ->
+                        val icon = rememberAppIcon(pkg)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onPick(pkg) }
+                                .padding(horizontal = 4.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (icon != null) {
+                                Image(
+                                    bitmap = icon,
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(RoundedCornerShape(9.dp)),
+                                )
+                                Spacer(modifier = Modifier.size(10.dp))
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(text = state.labelOf(pkg), fontSize = 14.sp)
+                                Text(
+                                    text = pkg,
+                                    fontSize = 11.sp,
+                                    color = colors.onSurfaceVariantSummary,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            AppButton(text = "关闭", onClick = onDismiss, modifier = Modifier.fillMaxWidth())
+        }
+    }
 }
 
 @Composable
