@@ -780,4 +780,40 @@ internal object EnginePolicy {
         offAppOpen: Boolean,
         userOff: Boolean,
     ): Boolean = resumeOnLeave && wasOnWifi && !nowOnWifi && !vpnOn && !offAppOpen && !userOff
+
+    /**
+     * importance 不高于这个值就算目标「仍在屏幕上」。
+     *
+     * 100 前台、125 前台服务、150 锁屏（交给锁屏断开那条功能处理）、
+     * 200 可见（分屏另一侧 / 小窗 / 画中画，部分 ROM 会报 200）。
+     * 再往下 300 SERVICE、400 CACHED 才是真的退到后台。
+     */
+    const val BACKGROUND_PRESENT_IMPORTANCE = 200
+
+    fun processCountsAsPresent(importance: Int): Boolean =
+        importance in 0..BACKGROUND_PRESENT_IMPORTANCE
+
+    /**
+     * 实验性「退出后自动断开」的计时推进。
+     *
+     * 目标退到后台（进程还活着）后开始计时，宽限期内回到屏幕就清零；
+     * 到点返回 due = true，由看门狗断开并结束会话。
+     *
+     * @param enabled 配置开关；关着时永远不启动计时
+     * @param present 目标是否仍在屏幕上；null 表示进程表读不到，按在场处理，不冒险关
+     * @param armedAt 之前的计时起点，0 表示未计时
+     * @return Pair(新的计时起点, 是否到点该断开)
+     */
+    fun advanceBackgroundClose(
+        enabled: Boolean,
+        present: Boolean?,
+        now: Long,
+        armedAt: Long,
+        graceMs: Long,
+    ): Pair<Long, Boolean> {
+        if (!enabled || present != false) return 0L to false
+        if (armedAt <= 0L || now < armedAt) return now to false
+        if (now - armedAt >= graceMs) return 0L to true
+        return armedAt to false
+    }
 }

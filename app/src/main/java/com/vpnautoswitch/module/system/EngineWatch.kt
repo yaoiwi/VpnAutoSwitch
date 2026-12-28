@@ -237,6 +237,7 @@ internal fun Engine.watchdogTick() {
             return
         }
         launchGracePkg = null
+        backgroundSince = 0L
         // 兜底：目标进程都没了，VPN 却还开着（例如进程死亡事件被系统吞了），
         // 只要这轮是模块拉起的、且没有「打开即关闭」的应用在压制，就直接关掉。
         if (autoSession && offAppForeground == null && (active || hasVpnTransport(ctx))) {
@@ -289,9 +290,36 @@ internal fun Engine.watchdogTick() {
     ) {
         log(ctx, LogCat.DIAG, "reconcile: target process gone -> off")
         aliveTargets.clear()
+        backgroundSince = 0L
         scheduleOff(ctx, "watchdog")
         watchdogRunning = false
     } else {
+        // 实验性「退出后自动断开」：进程还活着但界面已退到后台（按 Home、切到别的应用），
+        // 宽限期到了就断开。分屏 / 小窗 / 画中画 / 前台服务算在场；冷启动宽限中不参与计时。
+        val bgEnabled = cfg.closeOnBackground && !launchingTarget
+        val wasArmed = backgroundSince
+        val bg = EnginePolicy.advanceBackgroundClose(
+            enabled = bgEnabled,
+            present = if (bgEnabled) anyTargetPresent(ctx, processes(), targets) else true,
+            now = SystemClock.elapsedRealtime(),
+            armedAt = wasArmed,
+            graceMs = BACKGROUND_CLOSE_GRACE_MS,
+        )
+        backgroundSince = bg.first
+        if (bg.second) {
+            log(ctx, LogCat.DIAG, "reconcile: targets backgrounded (process alive) -> off")
+            aliveTargets.clear()
+            watchdogRunning = false
+            if (active || hasVpnTransport(ctx)) turnOff("target backgrounded")
+            return
+        }
+        if (wasArmed == 0L && bg.first > 0L) {
+            log(
+                ctx,
+                LogCat.DIAG,
+                "target left screen (process alive) -> close in ${BACKGROUND_CLOSE_GRACE_MS / 1000}s",
+            )
+        }
         // 只有「隧道确实没通、也没接管」才值得记一行：接管标记还没补上的那一两拍里，
         // 隧道其实已经通了，写成「vpn is off」会把人带偏（一口气刷三十条也是这么来的）
         if (!active && !ExternalControl.isKnown(ctx, cfg.vpnPackage) && !hasVpnTransport(ctx)) {
@@ -383,6 +411,30 @@ internal fun Engine.anyTargetAlive(
 
     return targets.any { pkg ->
         processes.any { it.processName == pkg || it.processName.startsWith("$pkg:") }
+    }
+}
+
+/**
+ * 目标应用里有没有至少一个进程还「在屏幕上」。
+ *
+ * 与 [anyTargetAlive] 不同：这里看 importance，不只看进程是否存在。按 Home 或切到别的
+ * 应用后进程照样活着，但 importance 会掉到 SERVICE / CACHED；分屏、小窗、画中画、
+ * 锁屏、带前台服务的应用仍在 200 及以下，算在场。
+ *
+ * @return true 至少一个目标在场；false 目标都在后台；null 无法判断（进程表被裁剪）
+ */
+internal fun Engine.anyTargetPresent(
+    ctx: Context,
+    snapshot: List<ActivityManager.RunningAppProcessInfo>? = null,
+    targets: Set<String> = aliveTargets,
+): Boolean? {
+    val processes = snapshot ?: runningProcesses(ctx) ?: return null
+    if (processes.none { it.uid != Process.myUid() }) return null
+    return targets.any { pkg ->
+        processes.any {
+            (it.processName == pkg || it.processName.startsWith("$pkg:")) &&
+                EnginePolicy.processCountsAsPresent(it.importance)
+        }
     }
 }
 

@@ -96,6 +96,11 @@ internal fun Engine.handleForeground(pkg: String) {
     // 目标又回到前台，取消上一次「进程结束」排队的关闭
     offToken++
     aliveTargets.add(pkg)
+    // 回到屏幕就撤销实验性「退出后自动断开」的计时
+    if (backgroundSince != 0L) {
+        backgroundSince = 0L
+        log(ctx, LogCat.DIAG, "target back on screen -> cancel background close")
+    }
     // 前台确立后给同一包续一段稳定期：X 这类冷启动会在 foreground 后几秒重建任务栈，
     // 触发的 task removed 不该当成用户划掉（#30）；切到别的目标则旧宽限作废
     if (launchGracePkg == pkg) {

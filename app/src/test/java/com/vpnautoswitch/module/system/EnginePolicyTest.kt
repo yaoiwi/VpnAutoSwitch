@@ -1235,4 +1235,37 @@ class EnginePolicyTest {
         // 没选客户端时 suppress 会被自己挡掉，这里也不必费事
         assertFalse(EnginePolicy.shouldSuppressClientAfterStayOff(clientAlive = true, vpnPackage = ""))
     }
+
+    @Test
+    fun `background close arms only when every target left the screen`() {
+        val grace = 10_000L
+        // 开关关着：不管在不在场都不计时
+        assertEquals(0L to false, EnginePolicy.advanceBackgroundClose(false, false, 1_000L, 0L, grace))
+        // 目标还在场 / 进程表读不到：清零，不冒险关
+        assertEquals(0L to false, EnginePolicy.advanceBackgroundClose(true, true, 1_000L, 5_000L, grace))
+        assertEquals(0L to false, EnginePolicy.advanceBackgroundClose(true, null, 1_000L, 5_000L, grace))
+        // 第一次发现都退到后台：开始计时
+        assertEquals(1_000L to false, EnginePolicy.advanceBackgroundClose(true, false, 1_000L, 0L, grace))
+        // 宽限内继续等
+        assertEquals(1_000L to false, EnginePolicy.advanceBackgroundClose(true, false, 10_999L, 1_000L, grace))
+        // 宽限到点：断开并清零
+        assertEquals(0L to true, EnginePolicy.advanceBackgroundClose(true, false, 11_000L, 1_000L, grace))
+    }
+
+    @Test
+    fun `background close treats visible and foreground services as present`() {
+        // 前台、前台服务、锁屏、分屏/小窗/画中画都算在场
+        listOf(100, 125, 150, 200).forEach {
+            assertTrue("importance=$it should count as present", EnginePolicy.processCountsAsPresent(it))
+        }
+        // SERVICE(300) / CACHED(400) 才是真的退到后台
+        assertFalse(EnginePolicy.processCountsAsPresent(300))
+        assertFalse(EnginePolicy.processCountsAsPresent(400))
+    }
+
+    @Test
+    fun `background close re-arms when the clock goes backwards`() {
+        // 时钟回拨不当作到点，重新以当前时刻为起点
+        assertEquals(500L to false, EnginePolicy.advanceBackgroundClose(true, false, 500L, 1_000L, 10_000L))
+    }
 }

@@ -599,6 +599,24 @@ internal fun LazyListScope.settingsItems(
                     onCheckedChange = { state.save(state.config.copy(hideVpnNotification = it)) },
                 )
             }
+
+            SettingsGroup(
+                title = "实验性功能",
+                summary = "行为依赖 ROM 实现，默认关闭",
+                expanded = searching || AppState.ADV_GROUP_EXPERIMENT in state.advancedGroups,
+                collapsible = !searching,
+                onToggle = { state.toggleAdvancedGroup(AppState.ADV_GROUP_EXPERIMENT) },
+            ) {
+                SettingsSwitch(
+                    title = "退出后自动断开（实验性）",
+                    summary = "目标应用退到后台、进程还活着时，10 秒后自动断开 VPN；" +
+                        "期间切回来会取消。分屏、小窗、画中画仍算在用，带前台服务的应用也会继续算在场；" +
+                        "不同 ROM 对小窗的进程分级不一致时可能误断。默认关闭",
+                    icon = MiuixIcons.Lock,
+                    checked = state.config.closeOnBackground,
+                    onCheckedChange = { state.save(state.config.copy(closeOnBackground = it)) },
+                )
+            }
         }
     }
 

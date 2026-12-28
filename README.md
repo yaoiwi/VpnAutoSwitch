@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
   <img src="https://img.shields.io/badge/Compose-1.12-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Compose" />
   <img src="https://img.shields.io/badge/Miuix-0.9.4-FF6B00?style=flat-square" alt="Miuix" />
-  <img src="https://img.shields.io/badge/Release-1.12.3-brightgreen?style=flat-square" alt="Release" />
+  <img src="https://img.shields.io/badge/Release-1.13.0-brightgreen?style=flat-square" alt="Release" />
   <img src="https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square" alt="License" />
 </p>
 
@@ -38,7 +38,7 @@
 
 ## 📖 使用文档
 
-1. 打开 [Release](https://github.com/yaoiwi/VpnAutoSwitch/releases/latest)，下载 `VpnAutoSwitch-1.12.3.apk`（覆盖安装即可，配置会保留）。也可以在 **LSPosed 管理器 → 仓库** 里搜「VPN 自动开关」，装完之后能直接收到更新。
+1. 打开 [Release](https://github.com/yaoiwi/VpnAutoSwitch/releases/latest)，下载 `VpnAutoSwitch-1.13.0.apk`（覆盖安装即可，配置会保留）。也可以在 **LSPosed 管理器 → 仓库** 里搜「VPN 自动开关」，装完之后能直接收到更新。
 2. 打开 **LSPosed 管理器 → 模块**，启用本模块，**作用域只勾选「系统框架」**，然后重启手机。
 3. 打开 App：
    - 「目标应用」选择需要自动连接 VPN 的应用；
@@ -55,6 +55,7 @@
 - **Tasker / MacroDroid**：设置 → 自动化接口 → 设一个口令。第三方广播 `com.vpnautoswitch.module.action.EXTERNAL_ON` / `EXTERNAL_OFF`，带 extra `external_token=<口令>` 即可开关 VPN；模块状态变化会发 `com.vpnautoswitch.action.VPN_STATE_CHANGED`（extra：`state_on` / `state_rule`）。口令为空时整个接口关闭。
 - **探测客户端启动方式**：设置 → 自动化接口 → 探测客户端启动方式。点「开始探测」后切到客户端手动连一次，回来点「读取结果」，模块会记住这次用的启动入口，下次自动连接优先用它。适配新客户端时很有用。
 - **低电量自动断开**：设置 → 网络条件 → 低电量自动断开。开启后，电量不高于阈值（默认 20%，可调 5%~50%）且没在充电时会自动断开 VPN；回升到阈值 +5% 或插上充电器后自动恢复。带滞回，不会在临界点反复开关。
+- **退出后自动断开（实验性）**：设置 → 高级 → 实验性功能。默认关闭。开启后，目标应用退到后台、进程还活着时，10 秒后自动断开 VPN；期间切回前台会取消计时。分屏、小窗、画中画仍算在场，带前台服务的应用也会继续算在场；不同 ROM 对小窗的进程分级不一致时可能误断，先在真机上试过再长期开。
 
 > 手动在磁贴或客户端里断开后，模块不会立刻重连，只有真正重新打开目标应用才会恢复（时段窗口内则由窗口边界决定）。
 > 设置页「诊断 → 一键自检」可以定位大部分不生效问题。

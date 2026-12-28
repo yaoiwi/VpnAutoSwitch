@@ -159,6 +159,15 @@ data class Config(
     /** 触发阈值（百分比 5..50），默认 20 */
     val batteryLowThreshold: Int = 20,
     /**
+     * 实验性：目标应用退到后台（界面不可见）后自动断开 VPN。
+     *
+     * 默认关。现有逻辑看进程是否存活：按 Home 或切到别的应用后进程还在，VPN 就一直连着。
+     * 打开后改看进程 importance：前台、分屏、小窗、画中画、带前台服务的应用仍算「在场」，
+     * 离开界面超过 10 秒才断；期间切回来会取消。不同 ROM 对小窗的进程分级不一致，
+     * 可能误断，所以标成实验性、默认关闭。
+     */
+    val closeOnBackground: Boolean = false,
+    /**
      * Tasker / MacroDroid 外部控制口令。
      *
      * 空字符串表示不启用外部控制（默认）：ExternalCommandReceiver 会直接忽略所有广播。
@@ -290,6 +299,7 @@ data class Config(
         o.put("schedDays", days)
         o.put("battLow", batteryLowEnabled)
         o.put("battPct", batteryLowThreshold)
+        o.put("closeOnBg", closeOnBackground)
         if (externalToken.isNotEmpty()) o.put("extToken", externalToken)
         return o.toString()
     }
@@ -311,8 +321,10 @@ data class Config(
          *   缺省关，和 6 的行为一致；旧模块读到只会忽略这些键。
          * 8：多了低电量保护（battLow / battPct）。缺省关，和 7 的行为一致；
          *   旧模块读到只会忽略这两个键。
+         * 9：多了实验性「退出后自动断开」（closeOnBg）。缺省关，和 8 的行为一致；
+         *   旧模块读到只会忽略这个键。
          */
-        const val SCHEMA = 8
+        const val SCHEMA = 9
 
         /** 界面风格：HyperOS / Miuix 那套 */
         const val THEME_HYPER = "hyper"
@@ -406,6 +418,7 @@ data class Config(
                     scheduleOffOutside = o.optBoolean("schedOffOutside", false),
                     batteryLowEnabled = o.optBoolean("battLow", false),
                     batteryLowThreshold = o.optInt("battPct", 20).coerceIn(5, 50),
+                    closeOnBackground = o.optBoolean("closeOnBg", false),
                     externalToken = o.optString("extToken", ""),
                     darkMode = when (o.optString("darkMode", "system")) {
                         "dark" -> "dark"

@@ -925,9 +925,10 @@ class AppState(private val context: Context) {
         /** 给某个规则组选客户端（单选） */
         const val MODE_RULE_CLIENT = 4
 
-        /** 高级设置三个折叠分组的 id，界面和默认展开状态都用它 */
+        /** 高级设置四个折叠分组的 id，界面和默认展开状态都用它 */
         const val ADV_GROUP_CLOSE = "close"
         const val ADV_GROUP_COMPAT = "compat"
         const val ADV_GROUP_HINTS = "hints"
+        const val ADV_GROUP_EXPERIMENT = "experiment"
     }
 }

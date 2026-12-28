@@ -113,6 +113,14 @@ internal object Engine {
     /** foreground 确立后的短稳定期：只够 absorb 冷启动重建任务栈那一两下的 task removed */
     internal const val LAUNCH_STABLE_MS = 5_000L
 
+    /**
+     * 实验性「退出后自动断开」的宽限期。
+     *
+     * 目标应用退到后台后先等这么久，期间切回前台就取消；10 秒够覆盖复制验证码、瞄一眼通知
+     * 这类短暂离开，又不至于让真的离开了还长时间挂着 VPN。
+     */
+    internal const val BACKGROUND_CLOSE_GRACE_MS = 10_000L
+
     /** 首次重写常驻设置前的等待：给客户端一个建隧道的时间，又不至于等满 12 秒 */
     internal const val REAPPLY_FIRST_MS = 4_000L
 
@@ -496,6 +504,14 @@ internal object Engine {
     internal var screenOffActive = false
     internal var screenOffToken = 0
     internal var screenOffAt = 0L
+
+    /**
+     * 实验性「退出后自动断开」的计时起点（elapsedRealtime）。
+     *
+     * 0 表示当前没有在计时（目标还在屏幕上，或功能没开）。目标离开界面后由看门狗记下起点，
+     * 超过 [BACKGROUND_CLOSE_GRACE_MS] 仍没回到屏幕才断开；期间回到前台立刻清零。
+     */
+    internal var backgroundSince = 0L
 
     /** VPN 隧道检测的记忆值：一拍里多处问到同一个状态时不再重复遍历网络 */
     internal var transportAt = 0L

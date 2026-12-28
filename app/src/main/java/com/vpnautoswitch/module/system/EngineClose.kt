@@ -56,6 +56,7 @@ internal fun Engine.turnOff(reason: String, forceStopDespiteUserOff: Boolean = f
     chainForceStopAllowed = !userOwnedTunnel
     // 取消尚未执行的关闭任务，避免同一次关闭派生多条验证链
     offToken++
+    backgroundSince = 0L
     // 手动连上的 VPN 没有接管标记，也要提示「已关闭」。
     // 这里必须绕开 400ms 缓存：turnOff 常常紧跟在一次「隧道还没建好」的采样之后，
     // 读到旧值就会把 wasActive 判成 false，后面的「VPN 已关闭」直接不发。

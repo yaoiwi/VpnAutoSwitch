@@ -54,9 +54,11 @@ class ConfigNetworkOverrideTest {
 
     @Test
     fun `schema is bumped for the new fields`() {
-        // 8 = 低电量保护（battLow / battPct）。缺省关，和 7 完全一样；
-        // 旧版模块读到只会忽略这两个键，行为不变
-        assertEquals(8, Config.SCHEMA)
+        // 9 = 实验性「退出后自动断开」（closeOnBg）。缺省关，和 8 完全一样；
+        // 旧版模块读到只会忽略这个键，行为不变
+        assertEquals(9, Config.SCHEMA)
+        val legacy = Config.parse("""{"app":"vpn-autoswitch","schema":8}""")
+        assertFalse(legacy!!.closeOnBackground)
     }
 
     @Test
