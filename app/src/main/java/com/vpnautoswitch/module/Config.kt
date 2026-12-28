@@ -168,6 +168,14 @@ data class Config(
      */
     val closeOnBackground: Boolean = false,
     /**
+     * 单个应用对「退出后自动断开」的覆盖。
+     *
+     * 全局开关是默认值，这里只记被单独改过的应用：true 表示这个应用退出就断，
+     * false 表示这个应用不进后台断开逻辑。不在表里就跟随 [closeOnBackground]。
+     * 键是包名，工作表（默认组、规则组）也共享这份覆盖。
+     */
+    val closeOnBackgroundOverride: Map<String, Boolean> = emptyMap(),
+    /**
      * Tasker / MacroDroid 外部控制口令。
      *
      * 空字符串表示不启用外部控制（默认）：ExternalCommandReceiver 会直接忽略所有广播。
@@ -180,6 +188,10 @@ data class Config(
     /** 某个应用生效的网络条件：有覆盖用覆盖，否则看全局 */
     fun networkModeOf(packageName: String): String =
         networkOverride[packageName]?.takeIf { it.isNotEmpty() } ?: NET_FOLLOW
+
+    /** 某个应用退出后是否自动断开：有覆盖用覆盖，否则看全局 */
+    fun closeOnBackgroundOf(packageName: String): Boolean =
+        closeOnBackgroundOverride[packageName] ?: closeOnBackground
 
     /**
      * 把配置解析成「以某个客户端为准」的等效配置。
@@ -300,6 +312,13 @@ data class Config(
         o.put("battLow", batteryLowEnabled)
         o.put("battPct", batteryLowThreshold)
         o.put("closeOnBg", closeOnBackground)
+        if (closeOnBackgroundOverride.isNotEmpty()) {
+            val ov = JSONObject()
+            closeOnBackgroundOverride.keys.sorted().forEach { pkg ->
+                ov.put(pkg, closeOnBackgroundOverride[pkg] == true)
+            }
+            o.put("closeOnBgOverride", ov)
+        }
         if (externalToken.isNotEmpty()) o.put("extToken", externalToken)
         return o.toString()
     }
@@ -323,8 +342,10 @@ data class Config(
          *   旧模块读到只会忽略这两个键。
          * 9：多了实验性「退出后自动断开」（closeOnBg）。缺省关，和 8 的行为一致；
          *   旧模块读到只会忽略这个键。
+         * 10：多了单应用对退出断开的覆盖（closeOnBgOverride）。缺省空，和 9 的行为一致；
+         *   旧模块读到只会忽略这个对象。
          */
-        const val SCHEMA = 9
+        const val SCHEMA = 10
 
         /** 界面风格：HyperOS / Miuix 那套 */
         const val THEME_HYPER = "hyper"
@@ -419,6 +440,7 @@ data class Config(
                     batteryLowEnabled = o.optBoolean("battLow", false),
                     batteryLowThreshold = o.optInt("battPct", 20).coerceIn(5, 50),
                     closeOnBackground = o.optBoolean("closeOnBg", false),
+                    closeOnBackgroundOverride = readBoolOverrides(o.optJSONObject("closeOnBgOverride")),
                     externalToken = o.optString("extToken", ""),
                     darkMode = when (o.optString("darkMode", "system")) {
                         "dark" -> "dark"
@@ -495,6 +517,24 @@ data class Config(
                 val pkg = keys.next()
                 val mode = obj.optString(pkg, "")
                 if (pkg.isNotEmpty() && mode in NET_MODES) out[pkg] = mode
+            }
+            return out
+        }
+
+        private fun readBoolOverrides(obj: JSONObject?): Map<String, Boolean> {
+            if (obj == null) return emptyMap()
+            val out = LinkedHashMap<String, Boolean>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val pkg = keys.next()
+                if (pkg.isEmpty()) continue
+                when (val raw = obj.opt(pkg)) {
+                    is Boolean -> out[pkg] = raw
+                    is String -> when (raw.lowercase()) {
+                        "on", "true", "1" -> out[pkg] = true
+                        "off", "false", "0" -> out[pkg] = false
+                    }
+                }
             }
             return out
         }

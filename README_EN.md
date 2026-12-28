@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
   <img src="https://img.shields.io/badge/Compose-1.12-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Compose" />
   <img src="https://img.shields.io/badge/Miuix-0.9.4-FF6B00?style=flat-square" alt="Miuix" />
-  <img src="https://img.shields.io/badge/Release-1.13.0-brightgreen?style=flat-square" alt="Release" />
+  <img src="https://img.shields.io/badge/Release-2.0.0-brightgreen?style=flat-square" alt="Release" />
   <img src="https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square" alt="License" />
 </p>
 
@@ -38,7 +38,7 @@
 
 ## 📖 Usage
 
-1. Open [Releases](https://github.com/yaoiwi/VpnAutoSwitch/releases/latest) and download `VpnAutoSwitch-1.13.0.apk` (upgrading in place keeps your settings). You can also search for it in **LSPosed Manager → Repository**, which keeps it updated automatically.
+1. Open [Releases](https://github.com/yaoiwi/VpnAutoSwitch/releases/latest) and download `VpnAutoSwitch-2.0.0.apk` (upgrading in place keeps your settings). You can also search for it in **LSPosed Manager → Repository**, which keeps it updated automatically.
 2. Open **LSPosed Manager → Modules**, enable this module, **select only the "System Framework" scope**, then reboot.
 3. Open the app:
    - Pick the apps that should turn the VPN on under **Target apps**;
@@ -78,7 +78,7 @@ Output: `app/build/outputs/apk/release/app-release.apk`
 | Manually connected tunnels need a force stop | Clearing always-on does not tear down a tunnel you started by hand. If it is still up after 1.2 s, the client process is stopped (can be disabled in Advanced) |
 | Swiping a task disconnects by default | Removing a target app from recents disconnects even if a foreground service keeps its process alive. Disable **Disconnect on task removal** in Advanced to require the main process to die. If the task callback is unavailable, process death still triggers disconnect |
 | Choose when a swipe disconnects | With several targets selected, pick one of three: only the one in use, any target (default), or only after the last target exits. A target still in the foreground never closes the session |
-| Experimental: disconnect after leaving | Settings → Advanced → Experimental (off by default). When a target app goes to the background while its process stays alive, the VPN disconnects after 10 seconds; returning to the screen cancels the timer. Split screen, floating windows and picture-in-picture still count as on-screen, and apps with a foreground service also keep counting as present. OEMs classify floating windows differently, so false disconnects are possible |
+| Experimental: disconnect after leaving | Settings → Advanced → Experimental (off by default). When a target app goes to the background while its process stays alive, the VPN disconnects after 10 seconds; returning to the screen cancels the timer. Split screen, floating windows and picture-in-picture still count as on-screen, and apps with a foreground service also keep counting as present. Each target app can override this in the Apps tab (open the app to toggle on/off or follow the global default). OEMs classify floating windows differently, so false disconnects are possible |
 | Shares the system always-on VPN setting | While active, that setting points to your client and is restored on exit. Main user only; heavily customized ROMs may need log-based adjustments |
 | Transparent proxies are out of scope | Deciding whether the VPN is up relies on the system VPN record and `TRANSPORT_VPN`. TPROXY / TUN2SOCKS / BPF2SOCKS use iptables policy routing and produce neither, so the module cannot confirm whether they are running — a wrong guess means relaunching in a loop or missing a shutdown. Such clients usually expose broadcast control (AsteriskNG's `PROXY_START` / `PROXY_STOP`); trigger those from MacroDroid or Tasker instead |
 

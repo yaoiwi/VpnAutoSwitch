@@ -54,11 +54,28 @@ class ConfigNetworkOverrideTest {
 
     @Test
     fun `schema is bumped for the new fields`() {
-        // 9 = 实验性「退出后自动断开」（closeOnBg）。缺省关，和 8 完全一样；
-        // 旧版模块读到只会忽略这个键，行为不变
-        assertEquals(9, Config.SCHEMA)
+        // 10 = 单应用「退出后自动断开」覆盖（closeOnBgOverride）。缺省空，和 9 完全一样；
+        // 旧版模块读到只会忽略这个对象，行为不变
+        assertEquals(10, Config.SCHEMA)
         val legacy = Config.parse("""{"app":"vpn-autoswitch","schema":8}""")
         assertFalse(legacy!!.closeOnBackground)
+        assertTrue(legacy.closeOnBackgroundOverride.isEmpty())
+    }
+
+    @Test
+    fun `background close overrides round trip and fall back to global`() {
+        val original = Config(
+            closeOnBackground = false,
+            closeOnBackgroundOverride = mapOf("com.a" to true, "com.b" to false),
+        )
+        val parsed = Config.parse(original.toJson())
+        assertNotNull(parsed)
+        assertEquals(mapOf("com.a" to true, "com.b" to false), parsed!!.closeOnBackgroundOverride)
+        assertTrue(parsed.closeOnBackgroundOf("com.a"))
+        assertFalse(parsed.closeOnBackgroundOf("com.b"))
+        // 没单独设过的应用跟随全局
+        assertFalse(parsed.closeOnBackgroundOf("com.c"))
+        assertTrue(parsed.copy(closeOnBackground = true).closeOnBackgroundOf("com.c"))
     }
 
     @Test

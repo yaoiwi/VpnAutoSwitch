@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -122,7 +124,7 @@ internal fun LazyListScope.appsItems(
             SettingsActionWithArrow(
                 title = "添加 / 管理目标应用",
                 icon = MiuixIcons.GridView,
-                summary = "长按可批量管理；点列表里的应用可以为它单独设置网络条件",
+                summary = "长按可批量管理；点列表里的应用可以为它单独设置网络条件和退出后断开",
                 onClick = { state.openPicker(AppState.MODE_MULTI) },
             )
             // 上面这张表是「默认组」。配了规则组之后，组里的应用不在这张表里，
@@ -555,6 +557,18 @@ private fun AppToggleCard(
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }
+                if (networkEditable && pkg in state.config.closeOnBackgroundOverride) {
+                    Text(
+                        text = if (state.config.closeOnBackgroundOf(pkg)) {
+                            "退出后自动断开：单独开启"
+                        } else {
+                            "退出后自动断开：单独关闭"
+                        },
+                        fontSize = 11.sp,
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
             }
             if (selecting) {
                 Checkbox(
@@ -612,9 +626,10 @@ private fun AppNetworkDialog(state: AppState, pkg: String, onDismiss: () -> Unit
         Column(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
-                .heightIn(max = 560.dp)
+                .heightIn(max = 600.dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(colors.surface)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 18.dp),
         ) {
             Text(
@@ -624,7 +639,7 @@ private fun AppNetworkDialog(state: AppState, pkg: String, onDismiss: () -> Unit
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "只影响这一个应用，其它应用仍按「网络条件」里的全局设置走。",
+                text = "只影响这一个应用，其它应用仍按全局设置走。",
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
                 color = colors.onSurfaceVariantSummary,
@@ -665,6 +680,65 @@ private fun AppNetworkDialog(state: AppState, pkg: String, onDismiss: () -> Unit
                         Text(text = "✓", fontSize = 15.sp, color = colors.primary)
                     }
                 }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = "退出后自动断开（实验性）",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+            )
+            Text(
+                text = "退到后台、进程还活着时 10 秒后断开 VPN；分屏、小窗、画中画仍算在场。",
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+                color = colors.onSurfaceVariantSummary,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+            val hasBgOverride = state.config.closeOnBackgroundOverride.containsKey(pkg)
+            val bgEffective = state.config.closeOnBackgroundOf(pkg)
+            val bgSummary = if (hasBgOverride) {
+                "已为这个应用单独${if (bgEffective) "开启" else "关闭"}" +
+                    "（全局${if (state.config.closeOnBackground) "开" else "关"}）"
+            } else {
+                "跟随全局：${if (bgEffective) "开启" else "关闭"}"
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 2.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = "这个应用退出后就断开", fontSize = 14.sp)
+                    Text(
+                        text = bgSummary,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        color = colors.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(top = 1.dp),
+                    )
+                }
+                Switch(
+                    checked = bgEffective,
+                    onCheckedChange = { on ->
+                        val next = state.config.closeOnBackgroundOverride + (pkg to on)
+                        state.save(state.config.copy(closeOnBackgroundOverride = next))
+                    },
+                )
+            }
+            if (hasBgOverride) {
+                TextButton(
+                    text = "恢复跟随全局",
+                    onClick = {
+                        state.save(
+                            state.config.copy(
+                                closeOnBackgroundOverride = state.config.closeOnBackgroundOverride - pkg
+                            )
+                        )
+                    },
+                    minWidth = 0.dp,
+                    minHeight = 32.dp,
+                )
             }
             Spacer(modifier = Modifier.height(6.dp))
             AppButton(text = "关闭", onClick = onDismiss, modifier = Modifier.fillMaxWidth())

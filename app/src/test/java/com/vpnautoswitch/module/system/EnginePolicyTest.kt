@@ -1264,6 +1264,27 @@ class EnginePolicyTest {
     }
 
     @Test
+    fun `background close follows per-app overrides with global as default`() {
+        val targets = setOf("app.on", "app.off", "app.follow")
+        val overrides = mapOf("app.on" to true, "app.off" to false)
+
+        // 全局关，但最近前台的那个应用单独开启：生效
+        assertTrue(EnginePolicy.backgroundCloseApplies(false, overrides, targets, "app.on"))
+        // 全局开，最近前台的应用单独关闭：不生效
+        assertFalse(EnginePolicy.backgroundCloseApplies(true, overrides, targets, "app.off"))
+        // 没覆盖的应用跟随全局
+        assertTrue(EnginePolicy.backgroundCloseApplies(true, overrides, targets, "app.follow"))
+        assertFalse(EnginePolicy.backgroundCloseApplies(false, overrides, targets, "app.follow"))
+        // 没有最近前台记录：组里有任一开启的目标就生效
+        assertTrue(EnginePolicy.backgroundCloseApplies(false, overrides, targets, null))
+        assertTrue(EnginePolicy.backgroundCloseApplies(true, mapOf("app.off" to false), targets, null))
+        // 最近前台不属于这一组：退回组内判断，而不是被别的组带偏
+        assertTrue(EnginePolicy.backgroundCloseApplies(false, overrides, targets, "other.pkg"))
+        // 组里没有目标：永不生效
+        assertFalse(EnginePolicy.backgroundCloseApplies(true, overrides, emptySet(), "app.on"))
+    }
+
+    @Test
     fun `background close re-arms when the clock goes backwards`() {
         // 时钟回拨不当作到点，重新以当前时刻为起点
         assertEquals(500L to false, EnginePolicy.advanceBackgroundClose(true, false, 500L, 1_000L, 10_000L))

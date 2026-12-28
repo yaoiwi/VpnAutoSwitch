@@ -794,6 +794,25 @@ internal object EnginePolicy {
         importance in 0..BACKGROUND_PRESENT_IMPORTANCE
 
     /**
+     * 这一轮「退出后自动断开」是否对该组生效。
+     *
+     * 全局开关只是默认值，单个应用可以在应用设置里覆盖。有最近前台目标时以它为准：
+     * 用户最后用的是那个应用，它退到后台才算「退出」；没有记录时才看组里有没有
+     * 任何一个开启覆盖的目标，避免规则组 / 进程表异常时功能整个失效。
+     */
+    fun backgroundCloseApplies(
+        defaultEnabled: Boolean,
+        overrides: Map<String, Boolean>,
+        targets: Set<String>,
+        lastForegroundTarget: String?,
+    ): Boolean {
+        if (targets.isEmpty()) return false
+        fun on(pkg: String): Boolean = overrides[pkg] ?: defaultEnabled
+        val last = lastForegroundTarget?.takeIf { it in targets }
+        return if (last != null) on(last) else targets.any(::on)
+    }
+
+    /**
      * 实验性「退出后自动断开」的计时推进。
      *
      * 目标退到后台（进程还活着）后开始计时，宽限期内回到屏幕就清零；

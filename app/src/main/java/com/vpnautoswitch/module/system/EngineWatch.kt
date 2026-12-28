@@ -296,7 +296,12 @@ internal fun Engine.watchdogTick() {
     } else {
         // 实验性「退出后自动断开」：进程还活着但界面已退到后台（按 Home、切到别的应用），
         // 宽限期到了就断开。分屏 / 小窗 / 画中画 / 前台服务算在场；冷启动宽限中不参与计时。
-        val bgEnabled = cfg.closeOnBackground && !launchingTarget
+        val bgEnabled = EnginePolicy.backgroundCloseApplies(
+            defaultEnabled = cfg.closeOnBackground,
+            overrides = cfg.closeOnBackgroundOverride,
+            targets = targets,
+            lastForegroundTarget = lastForegroundTarget,
+        ) && !launchingTarget
         val wasArmed = backgroundSince
         val bg = EnginePolicy.advanceBackgroundClose(
             enabled = bgEnabled,

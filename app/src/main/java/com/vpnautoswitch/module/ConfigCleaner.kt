@@ -65,6 +65,7 @@ internal fun Config.withoutPackages(gone: Set<String>): Config {
         targets = targets - gone,
         offTargets = offTargets - gone,
         networkOverride = networkOverride.filterKeys { it !in gone },
+        closeOnBackgroundOverride = closeOnBackgroundOverride.filterKeys { it !in gone },
         rules = rules.map { rule ->
             // 客户端被卸载：整组停用，但不清空。应用清单重配一遍太伤了，
             // 用户重装回来只要把开关重新打开；留着一个拉不起来的包，

@@ -45,6 +45,7 @@ object RuleConflicts {
             targets = LinkedHashSet(config.targets - offTargets),
             // 不再是目标应用了，单独设过的网络条件跟着失效，别留在配置里
             networkOverride = config.networkOverride - offTargets,
+            closeOnBackgroundOverride = config.closeOnBackgroundOverride - offTargets,
         ) to removed.size
     }
 
@@ -91,6 +92,7 @@ object RuleConflicts {
             targets = LinkedHashSet(config.targets - config.offTargets),
             wifiOn = LinkedHashSet(config.wifiOn - config.wifiOff),
             networkOverride = config.networkOverride - config.offTargets,
+            closeOnBackgroundOverride = config.closeOnBackgroundOverride - config.offTargets,
             rules = cleanedRules2,
         )
         return cleaned to RuleConflict(apps, before.wifi)
