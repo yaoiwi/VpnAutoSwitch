@@ -82,6 +82,20 @@ class SettingsSearchTest {
     }
 
     @Test
+    fun `background disconnect search lands on its own section`() {
+        // 退出后自动断开从「高级」独立成类后，搜索不能还指向旧地方
+        listOf("退出", "切后台", "小窗", "分屏", "画中画", "实验").forEach { q ->
+            val hits = SettingsSearch.matchedTitles(q)!!
+            assertTrue("$q -> $hits", "退出后自动断开" in hits)
+        }
+        // 「全部退出」属于划掉任务的断开口径，仍留在「高级」，其余几个词不该再带出高级
+        listOf("切后台", "小窗", "分屏", "画中画", "实验").forEach { q ->
+            val hits = SettingsSearch.matchedTitles(q)!!
+            assertTrue("$q -> $hits", "高级" !in hits)
+        }
+    }
+
+    @Test
     fun `every section has at least one keyword`() {
         SettingsSearch.sections.forEach { section ->
             assertTrue(section.title, section.keywords.isNotEmpty())
