@@ -75,7 +75,7 @@ internal fun ClientAdapterDialog(state: AppState, onDismiss: () -> Unit) {
     val defaultPkg = state.config.vpnPackage
     val clientChoices = remember(state.config) {
         buildList {
-            if (defaultPkg.isNotEmpty()) add(defaultPkg to "默认")
+            if (defaultPkg.isNotEmpty()) add(defaultPkg to L("默认"))
             state.config.rules.filter { it.enabled && it.vpnPackage.isNotEmpty() }
                 .forEach { rule ->
                     if (none { it.first == rule.vpnPackage }) {
@@ -131,10 +131,10 @@ internal fun ClientAdapterDialog(state: AppState, onDismiss: () -> Unit) {
                 .background(colors.surface)
                 .padding(horizontal = 20.dp, vertical = 18.dp),
         ) {
-            Text(text = "客户端适配", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(text = L("客户端适配"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "检测启动方式并做一次真实测试。测试前请先断开当前 VPN；外部控制可能短暂打开客户端界面。",
+                text = L("检测启动方式并做一次真实测试。测试前请先断开当前 VPN；外部控制可能短暂打开客户端界面。"),
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
                 color = colors.onSurfaceVariantSummary,
@@ -145,7 +145,7 @@ internal fun ClientAdapterDialog(state: AppState, onDismiss: () -> Unit) {
                 item {
                     if (clientChoices.size > 1) {
                         Text(
-                            text = "选择要测试的客户端（默认组 / 规则组）",
+                            text = L("选择要测试的客户端（默认组 / 规则组）"),
                             fontSize = 12.sp,
                             color = colors.onSurfaceVariantSummary,
                         )
@@ -159,42 +159,42 @@ internal fun ClientAdapterDialog(state: AppState, onDismiss: () -> Unit) {
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                     }
-                    InfoRow("当前客户端", if (pkg.isEmpty()) "未选择" else state.labelOf(pkg))
-                    InfoRow("包名", pkg.ifEmpty { "—" })
+                    InfoRow(L("当前客户端"), if (pkg.isEmpty()) L("未选择") else state.labelOf(pkg))
+                    InfoRow(L("包名"), pkg.ifEmpty { "—" })
                     InfoRow(
                         "VpnService",
                         when {
-                            inspection == null -> "无法查询"
-                            inspection.hasVpnService -> inspection.vpnServiceName ?: "已声明"
-                            else -> "未声明"
+                            inspection == null -> L("无法查询")
+                            inspection.hasVpnService -> inspection.vpnServiceName ?: L("已声明")
+                            else -> L("未声明")
                         },
                         inspection?.hasVpnService,
                     )
                     InfoRow(
-                        "外部控制入口",
-                        if (hasExternal) "可用" else "不可用",
+                        L("外部控制入口"),
+                        if (hasExternal) L("可用") else L("不可用"),
                         hasExternal,
                     )
                     InfoRow(
-                        "快捷磁贴",
-                        if (inspection?.hasQuickTile == true) "已声明" else "未声明",
+                        L("快捷磁贴"),
+                        if (inspection?.hasQuickTile == true) L("已声明") else L("未声明"),
                         inspection?.hasQuickTile,
                     )
                     InfoRow(
                         when {
-                            pinState?.stale == true -> "当前方式（已过期）"
-                            pinned != null -> "当前方式（手动固定）"
-                            else -> "当前记忆方式"
+                            pinState?.stale == true -> L("当前方式（已过期）")
+                            pinned != null -> L("当前方式（手动固定）")
+                            else -> L("当前记忆方式")
                         },
                         when {
                             pinState?.stale == true ->
-                                "${modeLabel(pinState.mode)} · 客户端升级过，需要重新测一次"
-                            else -> remembered?.let { modeLabel(it) } ?: "未记忆"
+                                Lf("%s · 客户端升级过，需要重新测一次", modeLabel(pinState.mode))
+                            else -> remembered?.let { modeLabel(it) } ?: L("未记忆")
                         },
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "建议：${recommendation(pkg, inspection)}",
+                        text = Lf("建议：%s", recommendation(pkg, inspection)),
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         fontWeight = FontWeight.Medium,
@@ -202,17 +202,17 @@ internal fun ClientAdapterDialog(state: AppState, onDismiss: () -> Unit) {
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "测试结果",
+                        text = L("测试结果"),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
                     )
                     Text(
                         text = when (test?.status) {
-                            "running" -> "测试中，最多等待 15 秒…"
-                            "success" -> "成功：${modeLabel(test.mode)} · ${test.detail}"
-                            "failure" -> "失败：${test.detail}"
+                            "running" -> L("测试中，最多等待 15 秒…")
+                            "success" -> Lf("成功：%s · %s", modeLabel(test.mode), test.detail)
+                            "failure" -> Lf("失败：%s", test.detail)
                             "idle" -> test.detail
-                            else -> "尚未测试"
+                            else -> L("尚未测试")
                         },
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
@@ -233,12 +233,12 @@ internal fun ClientAdapterDialog(state: AppState, onDismiss: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 AppButton(
-                    text = "测试外部控制",
+                    text = L("测试外部控制"),
                     onClick = { state.testClient("activity", pkg) },
                     modifier = Modifier.weight(1f),
                 )
                 AppButton(
-                    text = "测试 VpnService",
+                    text = L("测试 VpnService"),
                     onClick = { state.testClient("service", pkg) },
                     modifier = Modifier.weight(1f),
                 )
@@ -250,7 +250,7 @@ internal fun ClientAdapterDialog(state: AppState, onDismiss: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 AppButton(
-                    text = "清除记忆",
+                    text = L("清除记忆"),
                     onClick = {
                         state.forgetClientMode(pkg)
                         refreshKey++
@@ -258,14 +258,14 @@ internal fun ClientAdapterDialog(state: AppState, onDismiss: () -> Unit) {
                     modifier = Modifier.weight(1f),
                 )
                 AppButton(
-                    text = "关闭",
+                    text = L("关闭"),
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
                 )
             }
             if (hasExternal && !state.config.allowVpnUi) {
                 Text(
-                    text = "外部控制可能短暂打开客户端界面；若自动连接仍失败，请在「高级」开启「允许短暂打开 VPN 客户端界面」。",
+                    text = L("外部控制可能短暂打开客户端界面；若自动连接仍失败，请在「高级」开启「允许短暂打开 VPN 客户端界面」。"),
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
                     color = colors.onSurfaceVariantSummary,
@@ -273,8 +273,8 @@ internal fun ClientAdapterDialog(state: AppState, onDismiss: () -> Unit) {
             }
             if (!hasExternal && hasService && !state.config.allowVpnUi) {
                 Text(
-                    text = "这个客户端没有外部控制入口，不影响自动连接：模块走 always-on / VpnService 拉起；" +
-                        "若后台起不来，在「高级」打开「允许短暂打开 VPN 客户端界面」。",
+                    text = L("这个客户端没有外部控制入口，不影响自动连接：模块走 always-on / VpnService 拉起；") +
+                        L("若后台起不来，在「高级」打开「允许短暂打开 VPN 客户端界面」。"),
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
                     color = colors.onSurfaceVariantSummary,
@@ -282,8 +282,8 @@ internal fun ClientAdapterDialog(state: AppState, onDismiss: () -> Unit) {
             }
             if (hasService || hasExternal) {
                 Text(
-                    text = "提示：测试成功后会把该方式固定下来，自动连接不再改写；" +
-                        "想重新跟随自动判断，点「清除记忆」。always-on 不在这里测试，避免改写当前常驻 VPN。",
+                    text = L("提示：测试成功后会把该方式固定下来，自动连接不再改写；") +
+                        L("想重新跟随自动判断，点「清除记忆」。always-on 不在这里测试，避免改写当前常驻 VPN。"),
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
                     color = colors.onSurfaceVariantSummary,
@@ -321,19 +321,19 @@ private fun InfoRow(label: String, value: String, ok: Boolean? = null) {
 }
 
 internal fun recommendation(pkg: String, inspection: com.vpnautoswitch.module.apps.VpnClientInspection?): String {
-    if (pkg.isEmpty()) return "先选择默认 VPN 客户端"
-    if (inspection == null) return "客户端未安装或无法查询，请重新选择"
-    if (!inspection.enabled) return "客户端已被禁用，请先在应用信息里启用"
+    if (pkg.isEmpty()) return L("先选择默认 VPN 客户端")
+    if (inspection == null) return L("客户端未安装或无法查询，请重新选择")
+    if (!inspection.enabled) return L("客户端已被禁用，请先在应用信息里启用")
     if (!inspection.hasVpnService) {
-        return "没有声明 VpnService，可能是 root / 透明代理模式，模块不支持自动连接"
+        return L("没有声明 VpnService，可能是 root / 透明代理模式，模块不支持自动连接")
     }
-    if (inspection.hasExternalStart) return "优先测试外部控制；失败再测试 VpnService"
-    return "外部控制不可用不影响自动连接：优先使用 always-on；连不上时测试 VpnService，" +
-        "并在「高级」开启「允许短暂打开 VPN 客户端界面」"
+    if (inspection.hasExternalStart) return L("优先测试外部控制；失败再测试 VpnService")
+    return L("外部控制不可用不影响自动连接：优先使用 always-on；连不上时测试 VpnService，") +
+        L("并在「高级」开启「允许短暂打开 VPN 客户端界面」")
 }
 
 private fun modeLabel(mode: String): String = when (mode) {
-    "activity" -> "外部控制"
+    "activity" -> L("外部控制")
     "service" -> "VpnService"
-    else -> mode.ifEmpty { "未记忆" }
+    else -> mode.ifEmpty { L("未记忆") }
 }

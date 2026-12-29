@@ -69,10 +69,10 @@ internal fun SelfCheckDialog(
                 .background(colors.surface)
                 .padding(horizontal = 20.dp, vertical = 18.dp),
         ) {
-            Text(text = "状态诊断", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(text = L("状态诊断"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "正常 $ok 项 · 注意 $warn 项 · 异常 $fail 项",
+                text = Lf("正常 %s 项 · 注意 %s 项 · 异常 %s 项", ok, warn, fail),
                 fontSize = 12.sp,
                 color = colors.onSurfaceVariantSummary,
             )
@@ -137,7 +137,7 @@ internal fun SelfCheckDialog(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 AppButton(
-                    text = "复制报告",
+                    text = L("复制报告"),
                     onClick = {
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         cm.setPrimaryClip(
@@ -146,26 +146,26 @@ internal fun SelfCheckDialog(
                                 DiagnosticsReport.buildText(state.diagnostics, state.config),
                             )
                         )
-                        Toast.makeText(context, "已复制，日志为最近 60 行", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, L("已复制，日志为最近 60 行"), Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.weight(1f),
                 )
                 AppButton(
-                    text = "分享",
+                    text = L("分享"),
                     onClick = {
                         shareText(
                             context,
-                            "VpnAutoSwitch 状态报告",
+                            L("VpnAutoSwitch 状态报告"),
                             DiagnosticsReport.buildText(state.diagnostics, state.config),
                         )
                     },
                     modifier = Modifier.weight(1f),
                 )
                 AppButton(
-                    text = "重新检测",
+                    text = L("重新检测"),
                     onClick = {
                         state.refreshDiagnostics()
-                        Toast.makeText(context, "已重新检测", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, L("已重新检测"), Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.weight(1f),
                 )
@@ -178,7 +178,7 @@ internal fun SelfCheckDialog(
             ) {
                 AppButton(
                     // 它是跳转不是导出：名字得带动作，不然会被当成复制按钮，点了就在等 toast
-                    text = "看全部日志",
+                    text = L("看全部日志"),
                     onClick = {
                         onDismiss()
                         onOpenLog()
@@ -186,12 +186,12 @@ internal fun SelfCheckDialog(
                     modifier = Modifier.weight(1f),
                 )
                 AppButton(
-                    text = "打开 LSPosed",
+                    text = L("打开 LSPosed"),
                     onClick = {
                         if (!state.openLsposed()) {
                             Toast.makeText(
                                 context,
-                                "打不开框架管理器（LSPosed / Vector），可能没安装或已被冻结",
+                                L("打不开框架管理器（LSPosed / Vector），可能没安装或已被冻结"),
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -199,7 +199,7 @@ internal fun SelfCheckDialog(
                     modifier = Modifier.weight(1f),
                 )
                 AppButton(
-                    text = "关闭",
+                    text = L("关闭"),
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
                 )
@@ -209,18 +209,18 @@ internal fun SelfCheckDialog(
 }
 
 private fun actionLabel(action: CheckAction): String = when (action) {
-    CheckAction.OpenVpnSettings -> "去系统设置"
-    is CheckAction.OpenAppDetails -> "打开应用信息"
-    CheckAction.OpenLsposed -> "打开 LSPosed"
-    CheckAction.OpenClientAdapter -> "去客户端适配"
-    CheckAction.OpenLog -> "查看日志"
+    CheckAction.OpenVpnSettings -> L("去系统设置")
+    is CheckAction.OpenAppDetails -> L("打开应用信息")
+    CheckAction.OpenLsposed -> L("打开 LSPosed")
+    CheckAction.OpenClientAdapter -> L("去客户端适配")
+    CheckAction.OpenLog -> L("查看日志")
 }
 
 private fun statusLabel(status: CheckStatus): String = when (status) {
-    CheckStatus.OK -> "正常"
-    CheckStatus.WARN -> "注意"
-    CheckStatus.FAIL -> "异常"
-    CheckStatus.UNKNOWN -> "未知"
+    CheckStatus.OK -> L("正常")
+    CheckStatus.WARN -> L("注意")
+    CheckStatus.FAIL -> L("异常")
+    CheckStatus.UNKNOWN -> L("未知")
 }
 
 @Composable

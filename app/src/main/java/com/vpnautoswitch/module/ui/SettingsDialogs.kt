@@ -85,7 +85,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 
 internal fun ssidSummary(list: Set<String>, empty: String): String =
-    if (list.isEmpty()) "未设置 · $empty" else list.joinToString("、")
+    if (list.isEmpty()) Lf("未设置 · %s", empty) else list.joinToString("、")
 
 @Composable
 internal fun SsidRuleDialog(mode: String, state: AppState, onDismiss: () -> Unit) {
@@ -107,7 +107,7 @@ internal fun SsidRuleDialog(mode: String, state: AppState, onDismiss: () -> Unit
         if (dropped > 0) {
             Toast.makeText(
                 context,
-                "已从另一侧名单移除 $dropped 个同名 Wi-Fi",
+                Lf("已从另一侧名单移除 %s 个同名 Wi-Fi", dropped),
                 Toast.LENGTH_SHORT,
             ).show()
         }
@@ -126,17 +126,17 @@ internal fun SsidRuleDialog(mode: String, state: AppState, onDismiss: () -> Unit
                 .padding(horizontal = 20.dp, vertical = 18.dp),
         ) {
             Text(
-                text = if (isOn) "指定 Wi-Fi 开 VPN" else "指定 Wi-Fi 关 VPN",
+                text = if (isOn) L("指定 Wi-Fi 开 VPN") else L("指定 Wi-Fi 关 VPN"),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = if (isOn) {
-                    "连上列表里的 Wi-Fi 时立即开启 VPN，不看当前打开了哪个应用。" +
-                        "目标应用一个都不选也能用，这样就是纯粹按 Wi-Fi 开关。"
+                    L("连上列表里的 Wi-Fi 时立即开启 VPN，不看当前打开了哪个应用。") +
+                        L("目标应用一个都不选也能用，这样就是纯粹按 Wi-Fi 开关。")
                 } else {
-                    "连上列表里的 Wi-Fi 时立即关闭 VPN。离开后要不要自动恢复，由下面的开关决定。"
+                    L("连上列表里的 Wi-Fi 时立即关闭 VPN。离开后要不要自动恢复，由下面的开关决定。")
                 },
                 fontSize = 12.sp,
                 color = colors.onSurfaceVariantSummary,
@@ -148,13 +148,13 @@ internal fun SsidRuleDialog(mode: String, state: AppState, onDismiss: () -> Unit
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(text = if (isOn) "离开时断开" else "离开后自动开", fontSize = 14.sp)
+                    Text(text = if (isOn) L("离开时断开") else L("离开后自动开"), fontSize = 14.sp)
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = if (isOn) {
-                            "只在这些 Wi-Fi 下保持连接。断开后即使目标应用还开着，也把 VPN 关掉"
+                            L("只在这些 Wi-Fi 下保持连接。断开后即使目标应用还开着，也把 VPN 关掉")
                         } else {
-                            "从这些 Wi-Fi 断开后自动把 VPN 开回来；你手动关过的那次不算"
+                            L("从这些 Wi-Fi 断开后自动把 VPN 开回来；你手动关过的那次不算")
                         },
                         fontSize = 11.sp,
                         color = colors.onSurfaceVariantSummary,
@@ -175,12 +175,12 @@ internal fun SsidRuleDialog(mode: String, state: AppState, onDismiss: () -> Unit
             }
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "当前 Wi-Fi：${current.ifEmpty { "未连接" }}",
+                text = Lf("当前 Wi-Fi：%s", current.ifEmpty { L("未连接") }),
                 fontSize = 13.sp,
             )
             if (current.isNotEmpty() && !list.contains(current)) {
                 AppButton(
-                    text = "加入「$current」",
+                    text = Lf("加入「%s」", current),
                     onClick = { update(list + current) },
                 )
             }
@@ -188,11 +188,11 @@ internal fun SsidRuleDialog(mode: String, state: AppState, onDismiss: () -> Unit
             TextField(
                 value = input,
                 onValueChange = { input = it },
-                label = "Wi-Fi 名称，或 名称|BSSID（区分大小写）",
+                label = L("Wi-Fi 名称，或 名称|BSSID（区分大小写）"),
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                text = "同名 Wi-Fi 有多个路由器时，写成 名称|BSSID 可只认指定路由器；BSSID 是路由器 MAC 地址。",
+                text = L("同名 Wi-Fi 有多个路由器时，写成 名称|BSSID 可只认指定路由器；BSSID 是路由器 MAC 地址。"),
                 fontSize = 11.sp,
                 color = colors.onSurfaceVariantSummary,
             )
@@ -201,7 +201,7 @@ internal fun SsidRuleDialog(mode: String, state: AppState, onDismiss: () -> Unit
                 horizontalArrangement = Arrangement.End,
             ) {
                 AppButton(
-                    text = "添加",
+                    text = L("添加"),
                     onClick = {
                         val v = input.trim()
                         if (v.isNotEmpty()) {
@@ -213,7 +213,7 @@ internal fun SsidRuleDialog(mode: String, state: AppState, onDismiss: () -> Unit
             }
             if (list.isEmpty()) {
                 Text(
-                    text = "还没有添加 Wi-Fi",
+                    text = L("还没有添加 Wi-Fi"),
                     fontSize = 13.sp,
                     color = colors.onSurfaceVariantSummary,
                     modifier = Modifier.padding(vertical = 10.dp),
@@ -228,7 +228,7 @@ internal fun SsidRuleDialog(mode: String, state: AppState, onDismiss: () -> Unit
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(text = ssid, fontSize = 14.sp)
-                            AppButton(text = "删除", onClick = { update(list - ssid) })
+                            AppButton(text = L("删除"), onClick = { update(list - ssid) })
                         }
                     }
                 }
@@ -237,7 +237,7 @@ internal fun SsidRuleDialog(mode: String, state: AppState, onDismiss: () -> Unit
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 horizontalArrangement = Arrangement.End,
             ) {
-                AppButton(text = "关闭", onClick = onDismiss)
+                AppButton(text = L("关闭"), onClick = onDismiss)
             }
         }
     }
@@ -245,9 +245,9 @@ internal fun SsidRuleDialog(mode: String, state: AppState, onDismiss: () -> Unit
 
 /** 三档断开口径的显示名，设置页和对话框共用一份，免得两处措辞漂移 */
 internal fun dismissModeLabel(mode: String): String = when (mode) {
-    Config.DISMISS_CURRENT -> "只断正在用的那个"
-    Config.DISMISS_ALL -> "所有目标都退出后才断"
-    else -> "划掉任意目标就断"
+    Config.DISMISS_CURRENT -> L("只断正在用的那个")
+    Config.DISMISS_ALL -> L("所有目标都退出后才断")
+    else -> L("划掉任意目标就断")
 }
 
 /**
@@ -265,9 +265,9 @@ internal fun DismissModeDialog(
 ) {
     val colors = MiuixTheme.colorScheme
     val options = listOf(
-        Config.DISMISS_CURRENT to "后台挂着的目标不理会，只有划掉当前正在用的那个才断开",
-        Config.DISMISS_ANY to "目标都在后台时，划掉其中任何一个都断开",
-        Config.DISMISS_ALL to "少一个目标不断，直到一个目标都不剩",
+        Config.DISMISS_CURRENT to L("后台挂着的目标不理会，只有划掉当前正在用的那个才断开"),
+        Config.DISMISS_ANY to L("目标都在后台时，划掉其中任何一个都断开"),
+        Config.DISMISS_ALL to L("少一个目标不断，直到一个目标都不剩"),
     )
     Dialog(
         onDismissRequest = onDismiss,
@@ -280,10 +280,10 @@ internal fun DismissModeDialog(
                 .background(colors.surface)
                 .padding(horizontal = 20.dp, vertical = 18.dp),
         ) {
-            Text("划掉后何时断开", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(L("划掉后何时断开"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "同时选了多个目标时才有区别。单个目标这三种选法都一样。",
+                text = L("同时选了多个目标时才有区别。单个目标这三种选法都一样。"),
                 fontSize = 12.sp,
                 color = colors.onSurfaceVariantSummary,
             )
@@ -309,7 +309,7 @@ internal fun DismissModeDialog(
                         )
                     }
                     if (mode == current) {
-                        Text("当前", fontSize = 12.sp, color = colors.primary)
+                        Text(L("当前"), fontSize = 12.sp, color = colors.primary)
                     }
                 }
             }
@@ -317,7 +317,7 @@ internal fun DismissModeDialog(
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                 horizontalArrangement = Arrangement.End,
             ) {
-                AppButton(text = "取消", onClick = onDismiss)
+                AppButton(text = L("取消"), onClick = onDismiss)
             }
         }
     }
@@ -348,11 +348,11 @@ internal fun ScreenOffMinutesDialog(
                 .background(colors.surface)
                 .padding(horizontal = 20.dp, vertical = 18.dp),
         ) {
-            Text("锁屏后多久断开", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(L("锁屏后多久断开"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "锁屏后开始计时，到点才断开；中途亮屏会重新计时。" +
-                    "解锁后目标应用还在运行就自动连回来。",
+                text = L("锁屏后开始计时，到点才断开；中途亮屏会重新计时。") +
+                    L("解锁后目标应用还在运行就自动连回来。"),
                 fontSize = 12.sp,
                 color = colors.onSurfaceVariantSummary,
             )
@@ -368,11 +368,11 @@ internal fun ScreenOffMinutesDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = if (minutes >= 60) "${minutes / 60} 小时" else "$minutes 分钟",
+                        text = if (minutes >= 60) Lf("%s 小时", minutes / 60) else Lf("%s 分钟", minutes),
                         fontSize = 15.sp,
                     )
                     if (minutes == current) {
-                        Text("当前", fontSize = 12.sp, color = colors.primary)
+                        Text(L("当前"), fontSize = 12.sp, color = colors.primary)
                     }
                 }
             }
@@ -380,7 +380,68 @@ internal fun ScreenOffMinutesDialog(
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                 horizontalArrangement = Arrangement.End,
             ) {
-                AppButton(text = "取消", onClick = onDismiss)
+                AppButton(text = L("取消"), onClick = onDismiss)
+            }
+        }
+    }
+}
+
+/**
+ * 界面语言选择：默认跟随系统，也可以手动固定简体中文 / English。
+ * 切换后写入本机偏好并重建 Activity，立刻以新语言显示。
+ */
+@Composable
+internal fun LanguageDialog(
+    current: String,
+    onPick: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val options = listOf(
+        L10n.LANG_SYSTEM to L("跟随系统"),
+        L10n.LANG_ZH to "简体中文",
+        L10n.LANG_EN to "English",
+    )
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.9f)
+                .clip(RoundedCornerShape(24.dp))
+                .background(colors.surface)
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+        ) {
+            Text(L("语言"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = L("界面显示语言，默认跟随系统"),
+                fontSize = 12.sp,
+                color = colors.onSurfaceVariantSummary,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            options.forEach { (value, label) ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { onPick(value) }
+                        .padding(horizontal = 6.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(text = label, fontSize = 15.sp)
+                    if (value == current) {
+                        Text(L("当前"), fontSize = 12.sp, color = colors.primary)
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                AppButton(text = L("取消"), onClick = onDismiss)
             }
         }
     }

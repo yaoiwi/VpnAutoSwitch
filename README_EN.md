@@ -48,6 +48,8 @@
 4. Verify: the VPN icon appears when a target app opens and disappears after swiping it away.
 5. Optional: open the quick settings edit page and add the **VPN Auto Switch** tile. Tap to pause or resume automation; if the module is not running, tapping opens the app.
 
+- **UI language**: follows the system by default; switch between System / 简体中文 / English in **Settings → Interface & animation → Language**. Diagnostic reports and runtime logs stay in Chinese so they can be matched against log keywords.
+
 > If you disconnect manually from the tile or the VPN client, the module will not reconnect immediately.
 > Reopening a target app is required. Most setup issues can be diagnosed from **Settings → Diagnostics → Self-check**.
 

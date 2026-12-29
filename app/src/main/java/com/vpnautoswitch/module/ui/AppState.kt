@@ -54,7 +54,7 @@ data class Diagnostics(
     val heartbeat: Long = 0L,
     val alwaysOnApp: String? = null,
     val takenByModule: Boolean = false,
-    val network: String = "未知",
+    val network: String = L("未知"),
     val log: String = "",
     /** system_server 里实际加载的模块版本号；0 表示没读到（旧代码或未注入） */
     val moduleVersion: Int = 0,
@@ -295,7 +295,7 @@ data class Diagnostics(
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             val caps = cm.getNetworkCapabilities(cm.activeNetwork)
             when {
-                caps == null -> "无网络"
+                caps == null -> L("无网络")
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> {
                     // VPN 已连上时，看底层网络
                     val underlying = cm.allNetworks
@@ -310,15 +310,15 @@ data class Diagnostics(
                 else -> transportLabel(caps)
             }
         } catch (t: Throwable) {
-            "未知"
+            L("未知")
         }
 
         private fun transportLabel(caps: NetworkCapabilities?): String = when {
-            caps == null -> "未知"
+            caps == null -> L("未知")
             caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "移动数据"
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "以太网"
-            else -> "其他"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> L("移动数据")
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> L("以太网")
+            else -> L("其他")
         }
     }
 }
@@ -602,7 +602,7 @@ class AppState(private val context: Context) {
             packageName = pkg,
             mode = mode,
             status = "running",
-            detail = "已发送测试请求…",
+            detail = L("已发送测试请求…"),
         )
     }
 
@@ -661,7 +661,7 @@ class AppState(private val context: Context) {
         if (current.status != "running") return
         clientTest = current.copy(
             status = "failure",
-            detail = "没有收到模块响应，确认模块已启用并重启后再试",
+            detail = L("没有收到模块响应，确认模块已启用并重启后再试"),
         )
     }
 
@@ -771,7 +771,7 @@ class AppState(private val context: Context) {
                     if (dropped > 0) {
                         Toast.makeText(
                             context,
-                            "已从其他组移出 $dropped 个应用",
+                            Lf("已从其他组移出 %s 个应用", dropped),
                             Toast.LENGTH_SHORT,
                         ).show()
                     }
@@ -791,9 +791,9 @@ class AppState(private val context: Context) {
             Toast.makeText(
                 context,
                 if (pickerMode == MODE_OFF) {
-                    "已从「目标应用」移出 $dropped 个冲突项"
+                    Lf("已从「目标应用」移出 %s 个冲突项", dropped)
                 } else {
-                    "已从「打开时关闭 VPN」移出 $dropped 个冲突项"
+                    Lf("已从「打开时关闭 VPN」移出 %s 个冲突项", dropped)
                 },
                 Toast.LENGTH_SHORT,
             ).show()
@@ -864,7 +864,7 @@ class AppState(private val context: Context) {
             if (!conflicts.isEmpty) {
                 Toast.makeText(
                     context,
-                    "已清理 ${conflicts.apps.size} 个应用 / ${conflicts.wifi.size} 个 Wi-Fi 的冲突规则",
+                    Lf("已清理 %s 个应用 / %s 个 Wi-Fi 的冲突规则", conflicts.apps.size, conflicts.wifi.size),
                     Toast.LENGTH_LONG,
                 ).show()
             }

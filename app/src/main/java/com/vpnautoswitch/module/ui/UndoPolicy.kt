@@ -28,5 +28,5 @@ object UndoPolicy {
      * [singleLabel] 是本次移除调用方给的名字（单个应用名，或批量时的「N 个应用」）。
      */
     fun label(merged: Map<String, Boolean>, singleLabel: String): String =
-        if (merged.size <= 1) singleLabel else "${merged.size} 个应用"
+        if (merged.size <= 1) singleLabel else Lf("%s 个应用", merged.size)
 }

@@ -39,44 +39,44 @@ internal object FirstRunGuide {
         return listOf(
             Step(
                 ID_MODULE,
-                "启用模块",
+                L("启用模块"),
                 when (moduleState) {
                     DiagnosticsPolicy.ModuleState.NEVER ->
-                        "在 LSPosed 里勾选本模块并启用，然后重启手机"
+                        L("在 LSPosed 里勾选本模块并启用，然后重启手机")
                     DiagnosticsPolicy.ModuleState.STALE ->
-                        "模块以前加载过，现在没有心跳。重启手机让它重新注入"
+                        L("模块以前加载过，现在没有心跳。重启手机让它重新注入")
                     DiagnosticsPolicy.ModuleState.OLD_CODE ->
-                        "system_server 里还是旧版本，重启手机加载新的"
+                        L("system_server 里还是旧版本，重启手机加载新的")
                     DiagnosticsPolicy.ModuleState.CURRENT ->
-                        "system_server 已加载模块"
+                        L("system_server 已加载模块")
                 },
                 moduleReady,
             ),
             Step(
                 ID_CLIENT,
-                "选择 VPN 客户端",
-                if (clientReady) vpnPackage else "选择平时用的 VPN 客户端，模块通过它建立隧道",
+                L("选择 VPN 客户端"),
+                if (clientReady) vpnPackage else L("选择平时用的 VPN 客户端，模块通过它建立隧道"),
                 clientReady,
             ),
             Step(
                 ID_TRIGGER,
-                "设置触发条件",
+                L("设置触发条件"),
                 if (triggerReady) {
-                    "$targets 个目标应用 · $wifiRules 条 Wi-Fi 规则"
+                    Lf("%s 个目标应用 · %s 条 Wi-Fi 规则", targets, wifiRules)
                 } else {
-                    "选几个目标应用（打开时连 VPN），或指定一个 Wi-Fi"
+                    L("选几个目标应用（打开时连 VPN），或指定一个 Wi-Fi")
                 },
                 triggerReady,
             ),
             Step(
                 ID_CONNECT,
-                "成功连接一次",
+                L("成功连接一次"),
                 when {
-                    everConnected -> "已经成功连接过，之后都由模块自动接管"
+                    everConnected -> L("已经成功连接过，之后都由模块自动接管")
                     // 前一步没做完时，这一项还轮不到；直接说清楚，免得用户以为坏了
-                    !triggerReady -> "设置好触发条件后，打开目标应用试一次"
-                    else -> "打开目标应用；如果一直连不上，先在客户端里手动点一次连接，" +
-                        "完成系统的 VPN 授权后再交给模块"
+                    !triggerReady -> L("设置好触发条件后，打开目标应用试一次")
+                    else -> L("打开目标应用；如果一直连不上，先在客户端里手动点一次连接，") +
+                        L("完成系统的 VPN 授权后再交给模块")
                 },
                 everConnected,
             ),

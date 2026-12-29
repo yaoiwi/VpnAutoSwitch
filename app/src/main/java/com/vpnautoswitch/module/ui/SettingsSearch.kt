@@ -22,6 +22,9 @@ internal object SettingsSearch {
                 "时段", "定时", "时间", "工作日", "星期", "几点", "schedule", "bssid", "路由器",
                 // 低电量保护：用户记得的是「电量」「省电」「充电」，不是「battery」
                 "电量", "低电量", "省电", "充电", "电池", "battery",
+                "network", "connection", "conditions", "data", "cellular", "hotspot",
+                "per app", "per-app", "override", "schedule", "time", "weekday",
+                "low battery", "leave", "reconnect", "disconnect",
             ),
         ),
         Section(
@@ -31,11 +34,16 @@ internal object SettingsSearch {
                 "material", "md3", "风格", "界面", "配色", "hyperos", "miuix",
                 "莫奈", "取色", "壁纸", "monet", "wallpaper",
                 "图标", "桌面", "隐藏", "launcher", "icon", "desktop", "home",
+                "appearance", "theme", "color", "colors", "style", "interface", "follow",
             ),
         ),
         Section(
             "界面与动画",
-            listOf("悬浮", "导航", "底部", "动画", "切页", "滑动", "手势", "震动", "触感", "haptic"),
+            listOf(
+                "悬浮", "导航", "底部", "动画", "切页", "滑动", "手势", "震动", "触感", "haptic",
+                "floating", "navigation", "bottom", "animation", "page", "swipe", "gesture", "vibration",
+                "语言", "英文", "英语", "中文", "language", "english", "chinese",
+            ),
         ),
         Section(
             "退出后自动断开",
@@ -44,6 +52,8 @@ internal object SettingsSearch {
                 "实验", "实验性", "小窗", "分屏", "画中画",
                 "生效", "生效应用", "名单", "白名单", "应用列表",
                 "background", "experimental",
+                "leave", "auto disconnect", "floating window", "split screen", "picture-in-picture",
+                "active apps", "whitelist", "apps list",
             ),
         ),
         Section(
@@ -55,6 +65,9 @@ internal object SettingsSearch {
                 "兼容", "分组", "折叠", "通知栏", "状态通知", "常驻通知",
                 // 锁屏后断开 / 锁屏断开等待时间：用户记得的是「锁屏」「息屏」，不是「锁定」
                 "锁屏", "息屏", "延迟", "等待", "等待时间",
+                "advanced", "swipe", "task", "process", "notification", "force", "stop",
+                "always", "any", "when", "compatibility", "group", "collapse",
+                "status", "screen", "delay", "wait",
             ),
         ),
         Section(
@@ -62,9 +75,13 @@ internal object SettingsSearch {
             listOf(
                 "tasker", "macrodroid", "自动化", "外部", "广播", "口令", "intent",
                 "探测", "启动方式", "客户端适配",
+                "automation", "external", "broadcast", "token", "intent", "probe", "launch", "adapter",
             ),
         ),
-        Section("备份与恢复", listOf("导出", "导入", "备份", "恢复", "配置", "json")),
+        Section(
+            "备份与恢复",
+            listOf("导出", "导入", "备份", "恢复", "配置", "json", "export", "import", "backup", "restore", "config"),
+        ),
         Section(
             // 自检与日志现在同属一个分组，关键词也并到一起：
             // 用户记得的旧名字（状态诊断 / 运行日志）照样能搜到
@@ -74,6 +91,8 @@ internal object SettingsSearch {
                 "报告", "反馈", "记录",
                 "运行日志", "日志", "log", "刷新", "清空", "异常", "导出", "复制", "分享", "发送",
                 "ssid", "wifi", "wi-fi", "脱敏", "隐私", "名称", "完整",
+                "diagnostics", "self-check", "status", "check", "heartbeat", "report", "feedback",
+                "refresh", "clear", "error", "export", "copy", "share", "mask", "privacy", "full",
             ),
         ),
     )

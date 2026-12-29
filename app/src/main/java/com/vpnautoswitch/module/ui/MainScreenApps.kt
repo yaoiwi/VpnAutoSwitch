@@ -84,13 +84,13 @@ internal fun LazyListScope.appsItems(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "已移除 ${undo.label}",
+                        text = Lf("已移除 %s", undo.label),
                         fontSize = 13.sp,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(
-                        text = "撤销",
+                        text = L("撤销"),
                         onClick = { state.undoRemoval() },
                         minWidth = 0.dp,
                         minHeight = 32.dp,
@@ -118,25 +118,25 @@ internal fun LazyListScope.appsItems(
         item { RuleConflictCard(conflict, state::labelOf) }
     }
 
-    item { SectionTitle("目标应用") }
+    item { SectionTitle(L("目标应用")) }
     item {
         AppCard(modifier = Modifier.fillMaxWidth()) {
             SettingsActionWithArrow(
-                title = "添加 / 管理目标应用",
+                title = L("添加 / 管理目标应用"),
                 icon = MiuixIcons.GridView,
-                summary = "长按可批量管理；点列表里的应用可以为它单独设置网络条件和退出后断开",
+                summary = L("长按可批量管理；点列表里的应用可以为它单独设置网络条件和退出后断开"),
                 onClick = { state.openPicker(AppState.MODE_MULTI) },
             )
             // 上面这张表是「默认组」。配了规则组之后，组里的应用不在这张表里，
             // 不给入口的话用户会以为它们丢了
             SettingsActionWithArrow(
-                title = "规则组",
+                title = L("规则组"),
                 icon = MiuixIcons.Layers,
                 summary = if (state.config.rules.isEmpty()) {
-                    "让不同的应用用不同的 VPN 客户端"
+                    L("让不同的应用用不同的 VPN 客户端")
                 } else {
-                    "${state.config.rules.size} 个组 · " +
-                        "${state.config.rules.sumOf { it.targets.size }} 个应用"
+                    Lf("%s 个组 · ", state.config.rules.size) +
+                        Lf("%s 个应用", state.config.rules.sumOf { it.targets.size })
                 },
                 onClick = { state.openRuleGroups() },
             )
@@ -146,7 +146,7 @@ internal fun LazyListScope.appsItems(
         item {
             AppCard(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "还没有选择应用。打开列表里的应用时会自动连接 VPN。",
+                    text = L("还没有选择应用。打开列表里的应用时会自动连接 VPN。"),
                     fontSize = 12.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
@@ -169,7 +169,7 @@ internal fun LazyListScope.appsItems(
                 AppSelectionBar(
                     count = sel.size,
                     allSelected = shown.isNotEmpty() && sel.containsAll(shown),
-                    moveLabel = "移到关闭",
+                    moveLabel = L("移到关闭"),
                     onSelectAll = {
                         onTargetSelectionChange(
                             if (shown.isNotEmpty() && sel.containsAll(shown)) emptySet()
@@ -178,7 +178,7 @@ internal fun LazyListScope.appsItems(
                     },
                     onCancel = { onTargetSelectionChange(null) },
                     onRemove = {
-                        state.removeApps(sel, fromTargets = true, label = "${sel.size} 个应用")
+                        state.removeApps(sel, fromTargets = true, label = Lf("%s 个应用", sel.size))
                         onTargetSelectionChange(null)
                     },
                     onMove = {
@@ -216,13 +216,13 @@ internal fun LazyListScope.appsItems(
         }
     }
 
-    item { SectionTitle("打开时关闭 VPN") }
+    item { SectionTitle(L("打开时关闭 VPN")) }
     item {
         AppCard(modifier = Modifier.fillMaxWidth()) {
             SettingsActionWithArrow(
-                title = "添加 / 管理关闭列表",
+                title = L("添加 / 管理关闭列表"),
                 icon = MiuixIcons.Hide,
-                summary = "长按列表项可批量移除或移动",
+                summary = L("长按列表项可批量移除或移动"),
                 onClick = { state.openPicker(AppState.MODE_OFF) },
             )
         }
@@ -231,7 +231,7 @@ internal fun LazyListScope.appsItems(
         item {
             AppCard(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "还没有选择应用。打开列表里的应用时会立即断开 VPN。",
+                    text = L("还没有选择应用。打开列表里的应用时会立即断开 VPN。"),
                     fontSize = 12.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
@@ -254,7 +254,7 @@ internal fun LazyListScope.appsItems(
                 AppSelectionBar(
                     count = sel.size,
                     allSelected = shown.isNotEmpty() && sel.containsAll(shown),
-                    moveLabel = "移到目标",
+                    moveLabel = L("移到目标"),
                     onSelectAll = {
                         onOffSelectionChange(
                             if (shown.isNotEmpty() && sel.containsAll(shown)) emptySet()
@@ -263,7 +263,7 @@ internal fun LazyListScope.appsItems(
                     },
                     onCancel = { onOffSelectionChange(null) },
                     onRemove = {
-                        state.removeApps(sel, fromTargets = false, label = "${sel.size} 个应用")
+                        state.removeApps(sel, fromTargets = false, label = Lf("%s 个应用", sel.size))
                         onOffSelectionChange(null)
                     },
                     onMove = {
@@ -299,11 +299,11 @@ internal fun LazyListScope.appsItems(
         }
     }
 
-    item { SectionTitle("VPN 客户端") }
+    item { SectionTitle(L("VPN 客户端")) }
     item {
         AppCard(modifier = Modifier.fillMaxWidth()) {
             SettingsActionWithArrow(
-                title = "默认 VPN",
+                title = L("默认 VPN"),
                 icon = MiuixIcons.Pin,
                 summary = vpnSummary(state),
                 onClick = { state.openPicker(AppState.MODE_SINGLE) },
@@ -330,7 +330,7 @@ private fun AppSelectionBar(
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             Text(
-                text = if (count == 0) "选择要处理的应用" else "已选 $count 项",
+                text = if (count == 0) L("选择要处理的应用") else Lf("已选 %s 项", count),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
@@ -338,12 +338,12 @@ private fun AppSelectionBar(
             // 四个按钮等宽平分一行：文案压到 4 字以内，minWidth 归零、内边距收窄，窄屏也不会换行
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 BulkActionButton(
-                    text = if (allSelected) "取消全选" else "全选",
+                    text = if (allSelected) L("取消全选") else L("全选"),
                     onClick = onSelectAll,
                     modifier = Modifier.weight(1f),
                 )
                 BulkActionButton(
-                    text = "移除",
+                    text = L("移除"),
                     enabled = count > 0,
                     onClick = onRemove,
                     modifier = Modifier.weight(1f),
@@ -355,7 +355,7 @@ private fun AppSelectionBar(
                     modifier = Modifier.weight(1f),
                 )
                 BulkActionButton(
-                    text = "退出",
+                    text = L("退出"),
                     onClick = onCancel,
                     modifier = Modifier.weight(1f),
                 )
@@ -400,12 +400,12 @@ private fun AppListFilterBar(
         TextField(
             value = query,
             onValueChange = onQueryChange,
-            label = "筛选已选应用",
+            label = L("筛选已选应用"),
             modifier = Modifier.weight(1f),
         )
         // 排序按钮给足宽高：默认只包住三个字，和左边的输入框比显得又窄又矮
         TextButton(
-            text = if (sortByName) "按名称" else "按顺序",
+            text = if (sortByName) L("按名称") else L("按顺序"),
             onClick = onToggleSort,
             modifier = Modifier.height(52.dp),
             minWidth = 84.dp,
@@ -426,16 +426,16 @@ private fun RuleConflictCard(conflict: RuleConflict, labelOf: (String) -> String
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
             Text(
-                text = "规则冲突",
+                text = L("规则冲突"),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 color = colors.error,
             )
             if (conflict.apps.isNotEmpty()) {
                 Text(
-                    text = "${conflict.apps.size} 个应用同时在两个列表里，打开时按「关闭」处理：" +
+                    text = Lf("%s 个应用同时在两个列表里，打开时按「关闭」处理：", conflict.apps.size) +
                         conflict.apps.take(4).joinToString("、") { labelOf(it) } +
-                        if (conflict.apps.size > 4) " 等" else "",
+                        if (conflict.apps.size > 4) L(" 等") else "",
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                     color = colors.onSurfaceVariantSummary,
@@ -444,9 +444,9 @@ private fun RuleConflictCard(conflict: RuleConflict, labelOf: (String) -> String
             }
             if (conflict.wifi.isNotEmpty()) {
                 Text(
-                    text = "${conflict.wifi.size} 个 Wi-Fi 同时在开启和关闭名单里，按「关闭」处理：" +
+                    text = Lf("%s 个 Wi-Fi 同时在开启和关闭名单里，按「关闭」处理：", conflict.wifi.size) +
                         conflict.wifi.take(4).joinToString("、") +
-                        if (conflict.wifi.size > 4) " 等" else "",
+                        if (conflict.wifi.size > 4) L(" 等") else "",
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                     color = colors.onSurfaceVariantSummary,
@@ -454,7 +454,7 @@ private fun RuleConflictCard(conflict: RuleConflict, labelOf: (String) -> String
                 )
             }
             Text(
-                text = "重新保存任一列表会按「关闭优先」自动去重。",
+                text = L("重新保存任一列表会按「关闭优先」自动去重。"),
                 fontSize = 11.sp,
                 lineHeight = 15.sp,
                 color = colors.onSurfaceVariantSummary,
@@ -469,7 +469,7 @@ private fun RuleConflictCard(conflict: RuleConflict, labelOf: (String) -> String
 private fun AppListEmptyMatch() {
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "没有匹配的应用",
+            text = L("没有匹配的应用"),
             fontSize = 12.sp,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
@@ -559,7 +559,7 @@ private fun AppToggleCard(
                 }
                 if (networkEditable && pkg in state.config.closeOnBackgroundApps) {
                     Text(
-                        text = "退出后自动断开：已勾选（${if (state.config.closeOnBackground) "总开关已开" else "总开关未开"}）",
+                        text = Lf("退出后自动断开：已勾选（%s）", if (state.config.closeOnBackground) L("总开关已开") else L("总开关未开")),
                         fontSize = 11.sp,
                         color = MiuixTheme.colorScheme.primary,
                         modifier = Modifier.padding(top = 2.dp),
@@ -587,9 +587,9 @@ private fun AppToggleCard(
 
 /** 「仅 Wi-Fi / 仅移动数据 / 都允许」在列表里的短标签 */
 private fun netModeLabel(mode: String): String = when (mode) {
-    Config.NET_WIFI -> "仅 Wi-Fi 下生效"
-    Config.NET_MOBILE -> "仅移动数据下生效"
-    Config.NET_ANY -> "所有网络下生效"
+    Config.NET_WIFI -> L("仅 Wi-Fi 下生效")
+    Config.NET_MOBILE -> L("仅移动数据下生效")
+    Config.NET_ANY -> L("所有网络下生效")
     else -> ""
 }
 
@@ -605,15 +605,15 @@ internal fun AppSettingsDialog(state: AppState, pkg: String, onDismiss: () -> Un
     val current = state.config.networkModeOf(pkg)
     val follow = buildString {
         append("Wi-Fi ")
-        append(if (state.config.allowWifi) "允许" else "禁止")
-        append(" · 移动数据 ")
-        append(if (state.config.allowMobile) "允许" else "禁止")
+        append(if (state.config.allowWifi) L("允许") else L("禁止"))
+        append(L(" · 移动数据 "))
+        append(if (state.config.allowMobile) L("允许") else L("禁止"))
     }
     val options = listOf(
-        Triple(Config.NET_FOLLOW, "跟随全局", follow),
-        Triple(Config.NET_WIFI, "仅 Wi-Fi 下生效", "移动数据下打开它不会连 VPN"),
-        Triple(Config.NET_MOBILE, "仅移动数据下生效", "Wi-Fi 下打开它不会连 VPN"),
-        Triple(Config.NET_ANY, "所有网络下生效", "不受全局开关限制，任何网络都连"),
+        Triple(Config.NET_FOLLOW, L("跟随全局"), follow),
+        Triple(Config.NET_WIFI, L("仅 Wi-Fi 下生效"), L("移动数据下打开它不会连 VPN")),
+        Triple(Config.NET_MOBILE, L("仅移动数据下生效"), L("Wi-Fi 下打开它不会连 VPN")),
+        Triple(Config.NET_ANY, L("所有网络下生效"), L("不受全局开关限制，任何网络都连")),
     )
     Dialog(
         onDismissRequest = onDismiss,
@@ -635,7 +635,7 @@ internal fun AppSettingsDialog(state: AppState, pkg: String, onDismiss: () -> Un
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "只影响这一个应用，其它应用仍按全局设置走。",
+                text = L("只影响这一个应用，其它应用仍按全局设置走。"),
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
                 color = colors.onSurfaceVariantSummary,
@@ -678,7 +678,7 @@ internal fun AppSettingsDialog(state: AppState, pkg: String, onDismiss: () -> Un
                 }
             }
             Spacer(modifier = Modifier.height(6.dp))
-            AppButton(text = "关闭", onClick = onDismiss, modifier = Modifier.fillMaxWidth())
+            AppButton(text = L("关闭"), onClick = onDismiss, modifier = Modifier.fillMaxWidth())
         }
     }
 }

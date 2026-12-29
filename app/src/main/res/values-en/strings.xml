@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VPN AutoSwitch</string>
+    <string name="xposed_description">Connects the default VPN automatically when a selected app opens, and disconnects when it is swiped away (process ends).</string>
+    <string name="tile_label">VPN AutoSwitch</string>
+    <string name="tile_running">Active</string>
+    <string name="tile_idle">Standby</string>
+    <string name="tile_paused">Paused</string>
+    <string name="tile_unavailable">Module not running</string>
+</resources>

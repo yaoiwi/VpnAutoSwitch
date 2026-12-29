@@ -57,12 +57,12 @@ fun AppPickerScreen(state: AppState) {
     val bgEditable = bgMode && state.config.closeOnBackground
 
     val title = when {
-        state.pickerMode == AppState.MODE_RULE_CLIENT -> "选择这一组的 VPN"
-        state.pickerMode == AppState.MODE_RULE_TARGETS -> "这一组的目标应用"
-        bgMode -> "退出后自动断开 · 生效应用"
-        single -> "选择默认 VPN"
-        offMode -> "打开时关闭 VPN"
-        else -> "选择目标应用"
+        state.pickerMode == AppState.MODE_RULE_CLIENT -> L("选择这一组的 VPN")
+        state.pickerMode == AppState.MODE_RULE_TARGETS -> L("这一组的目标应用")
+        bgMode -> L("退出后自动断开 · 生效应用")
+        single -> L("选择默认 VPN")
+        offMode -> L("打开时关闭 VPN")
+        else -> L("选择目标应用")
     }
 
     val allowedTargets = remember(state.config) { state.config.allTargets() }
@@ -95,11 +95,11 @@ fun AppPickerScreen(state: AppState) {
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
                         IconButton(onClick = { state.closePicker() }) {
-                            Icon(MiuixIcons.Back, contentDescription = "返回")
+                            Icon(MiuixIcons.Back, contentDescription = L("返回"))
                         }
                     },
                     actions = {
-                        AppButton(text = "完成", onClick = { state.confirmPicker() })
+                        AppButton(text = L("完成"), onClick = { state.confirmPicker() })
                     },
                 )
             },
@@ -114,7 +114,7 @@ fun AppPickerScreen(state: AppState) {
                         TextField(
                             value = query,
                             onValueChange = { query = it },
-                            label = "搜索应用",
+                            label = L("搜索应用"),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 4.dp),
@@ -122,11 +122,11 @@ fun AppPickerScreen(state: AppState) {
                         if (bgMode) {
                             Text(
                                 text = if (bgEditable) {
-                                    "只有勾选的应用退到后台时才会自动断开；未勾选（包括从未设置过）的应用不会生效。" +
-                                        "这里只列出已配置的目标应用。"
+                                    L("只有勾选的应用退到后台时才会自动断开；未勾选（包括从未设置过）的应用不会生效。") +
+                                        L("这里只列出已配置的目标应用。")
                                 } else {
-                                    "总开关还没打开：请先到「设置 → 退出后自动断开」打开总开关，再回来勾选。" +
-                                        "现在可以查看名单，但不能修改。"
+                                    L("总开关还没打开：请先到「设置 → 退出后自动断开」打开总开关，再回来勾选。") +
+                                        L("现在可以查看名单，但不能修改。")
                                 },
                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
                                 fontSize = 12.sp,
@@ -139,8 +139,8 @@ fun AppPickerScreen(state: AppState) {
                         }
                         if (offMode) {
                             Text(
-                                text = "打开这些应用时，如果 VPN 正在连接就自动断开，并在它们退出前保持关闭。" +
-                                    "与「目标应用」重叠时以关闭为准。",
+                                text = L("打开这些应用时，如果 VPN 正在连接就自动断开，并在它们退出前保持关闭。") +
+                                    L("与「目标应用」重叠时以关闭为准。"),
                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
                                 fontSize = 12.sp,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -148,8 +148,8 @@ fun AppPickerScreen(state: AppState) {
                         }
                         if (ruleMode) {
                             Text(
-                                text = "打开这些应用时改用这一组的客户端。同一个应用只能属于一个组，" +
-                                    "选中后会从别的组里移出。",
+                                text = L("打开这些应用时改用这一组的客户端。同一个应用只能属于一个组，") +
+                                    L("选中后会从别的组里移出。"),
                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
                                 fontSize = 12.sp,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -163,7 +163,7 @@ fun AppPickerScreen(state: AppState) {
                         val presets = VpnClientPresets.installed(state.apps.map { it.packageName })
                         if (presets.isNotEmpty()) {
                             item {
-                                SectionTitle("已安装的常见客户端")
+                                SectionTitle(L("已安装的常见客户端"))
                                 AppCard(modifier = Modifier.fillMaxWidth()) {
                                     presets.forEach { preset ->
                                         val app = state.apps.firstOrNull {
@@ -190,7 +190,7 @@ fun AppPickerScreen(state: AppState) {
                     if (state.appsLoading && state.apps.isEmpty()) {
                         item {
                             Text(
-                                text = "正在加载应用列表…",
+                                text = L("正在加载应用列表…"),
                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
                                 fontSize = 13.sp,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -200,9 +200,9 @@ fun AppPickerScreen(state: AppState) {
                         item {
                             Text(
                                 text = if (bgMode && allowedTargets.isEmpty()) {
-                                    "还没有目标应用，请先到「应用」页或规则组里添加目标应用"
+                                    L("还没有目标应用，请先到「应用」页或规则组里添加目标应用")
                                 } else {
-                                    "没有匹配的应用"
+                                    L("没有匹配的应用")
                                 },
                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
                                 fontSize = 13.sp,
@@ -219,7 +219,7 @@ fun AppPickerScreen(state: AppState) {
 
                     if (userApps.isNotEmpty() || single) {
                         item {
-                            SectionTitle(if (single) "全部应用" else "应用")
+                            SectionTitle(if (single) L("全部应用") else L("应用"))
                             AppCard(modifier = Modifier.fillMaxWidth()) {
                                 userApps.forEach { app ->
                                     Box(modifier = Modifier.alpha(if (bgMode && !bgEditable) 0.45f else 1f)) {
@@ -242,7 +242,7 @@ fun AppPickerScreen(state: AppState) {
 
                     if (systemApps.isNotEmpty()) {
                         item {
-                            SectionTitle("系统应用")
+                            SectionTitle(L("系统应用"))
                             AppCard(modifier = Modifier.fillMaxWidth()) {
                                 systemApps.forEach { app ->
                                     Box(modifier = Modifier.alpha(if (bgMode && !bgEditable) 0.45f else 1f)) {
@@ -277,7 +277,7 @@ private fun AppRow(
     val icon = rememberAppIcon(app.packageName, app.activityName)
     BasicComponent(
         title = app.label,
-        summary = if (app.hasVpnService) "${app.packageName} · 支持 VpnService" else app.packageName,
+        summary = if (app.hasVpnService) Lf("%s · 支持 VpnService", app.packageName) else app.packageName,
         startAction = {
             if (icon != null) {
                 Icon(

@@ -74,12 +74,12 @@ internal fun RuleGroupScreen(state: AppState) {
             containerColor = MiuixTheme.colorScheme.surface,
             topBar = {
                 IslandTopBar(
-                    title = "规则组",
-                    subtitle = if (rules.isEmpty()) "按场景切换客户端" else "${rules.size} 个组",
+                    title = L("规则组"),
+                    subtitle = if (rules.isEmpty()) L("按场景切换客户端") else Lf("%s 个组", rules.size),
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
                         IconButton(onClick = { state.closeRuleGroups() }) {
-                            Icon(MiuixIcons.Back, contentDescription = "返回")
+                            Icon(MiuixIcons.Back, contentDescription = L("返回"))
                         }
                     },
                 )
@@ -96,11 +96,11 @@ internal fun RuleGroupScreen(state: AppState) {
                             Column(modifier = Modifier.padding(18.dp)) {
                                 Text(
                                     text = if (rules.isEmpty()) {
-                                        "一个组对应一个 VPN 客户端。比如「科学上网」用 Clash，" +
-                                            "「内网穿透」用另一套；连上家里的 Wi-Fi 时还能单独一组走旁路由。"
+                                        L("一个组对应一个 VPN 客户端。比如「科学上网」用 Clash，") +
+                                            L("「内网穿透」用另一套；连上家里的 Wi-Fi 时还能单独一组走旁路由。")
                                     } else {
-                                        "同一时刻只有一组生效。打开某组的应用时，模块会先关掉当前这组，" +
-                                            "确认断开后再开新的——两个客户端同时抢隧道会互相把对方顶掉。"
+                                        L("同一时刻只有一组生效。打开某组的应用时，模块会先关掉当前这组，") +
+                                            L("确认断开后再开新的——两个客户端同时抢隧道会互相把对方顶掉。")
                                     },
                                     fontSize = 12.sp,
                                     lineHeight = 18.sp,
@@ -111,21 +111,21 @@ internal fun RuleGroupScreen(state: AppState) {
                     }
 
                     item {
-                        SectionTitle("默认组")
+                        SectionTitle(L("默认组"))
                         AppCard(modifier = Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
                                 RuleTitleRow(
-                                    title = "默认组",
+                                    title = L("默认组"),
                                     pkg = state.config.vpnPackage,
                                     subtitle = clientLabel(state, state.config.vpnPackage),
                                 ) {
-                                    Text("${state.config.targets.size} 个应用", fontSize = 12.sp)
+                                    Text(Lf("%s 个应用", state.config.targets.size), fontSize = 12.sp)
                                 }
                                 Text(
                                     text = if (rules.isEmpty()) {
-                                        "还没建组，所有规则都走这里。"
+                                        L("还没建组，所有规则都走这里。")
                                     } else {
-                                        "不属于任何规则组的应用走这里；打开这类应用会从别的组切回来。"
+                                        L("不属于任何规则组的应用走这里；打开这类应用会从别的组切回来。")
                                     },
                                     modifier = Modifier.padding(top = 6.dp),
                                     fontSize = 12.sp,
@@ -137,7 +137,7 @@ internal fun RuleGroupScreen(state: AppState) {
                     }
 
                     if (rules.isNotEmpty()) {
-                        item { SectionTitle("规则组") }
+                        item { SectionTitle(L("规则组")) }
                         items(rules, key = { it.id }) { rule ->
                             RuleCard(
                                 state = state,
@@ -154,12 +154,12 @@ internal fun RuleGroupScreen(state: AppState) {
                     item {
                         Spacer(modifier = Modifier.height(4.dp))
                         AppButton(
-                            text = "新建规则组",
+                            text = L("新建规则组"),
                             onClick = { creating = true },
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Text(
-                            text = "同一个应用只能属于一个组；两组共用一个客户端时，以列表里靠前的那个为准。",
+                            text = L("同一个应用只能属于一个组；两组共用一个客户端时，以列表里靠前的那个为准。"),
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
                             fontSize = 12.sp,
                             lineHeight = 17.sp,
@@ -235,7 +235,7 @@ private fun RuleCard(
                 subtitle = clientLabel(state, rule.vpnPackage),
             ) {
                 Text(
-                    text = if (rule.enabled) "启用" else "已停用",
+                    text = if (rule.enabled) L("启用") else L("已停用"),
                     fontSize = 12.sp,
                     color = if (rule.enabled) colors.primary else colors.onSurfaceVariantSummary,
                     modifier = Modifier
@@ -246,34 +246,34 @@ private fun RuleCard(
             }
             Spacer(modifier = Modifier.height(8.dp))
             RuleRow(
-                label = "客户端",
+                label = L("客户端"),
                 value = clientLabel(state, rule.vpnPackage),
                 onClick = { state.openPicker(AppState.MODE_RULE_CLIENT, rule.id) },
             )
             RuleRow(
-                label = "目标应用",
-                value = if (rule.targets.isEmpty()) "未选择" else "${rule.targets.size} 个",
+                label = L("目标应用"),
+                value = if (rule.targets.isEmpty()) L("未选择") else Lf("%s 个", rule.targets.size),
                 onClick = { state.openPicker(AppState.MODE_RULE_TARGETS, rule.id) },
             )
             RuleRow(
-                label = "应用单独设置",
-                value = if (rule.targets.isEmpty()) "未选择" else "网络条件",
+                label = L("应用单独设置"),
+                value = if (rule.targets.isEmpty()) L("未选择") else L("网络条件"),
                 onClick = onEditApps,
             )
             RuleRow(
-                label = "Wi-Fi 条件",
-                value = if (rule.wifiOn.isEmpty()) "不限" else rule.wifiOn.joinToString("、"),
+                label = L("Wi-Fi 条件"),
+                value = if (rule.wifiOn.isEmpty()) L("不限") else rule.wifiOn.joinToString("、"),
                 onClick = onEditWifi,
             )
             Spacer(modifier = Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppButton(
-                    text = "改名",
+                    text = L("改名"),
                     onClick = { renaming = true },
                     modifier = Modifier.weight(1f),
                 )
                 AppButton(
-                    text = if (confirmDelete) "确认删除" else "删除",
+                    text = if (confirmDelete) L("确认删除") else L("删除"),
                     onClick = {
                         if (confirmDelete) state.removeRule(rule.id) else confirmDelete = true
                     },
@@ -285,10 +285,10 @@ private fun RuleCard(
 
     if (renaming) {
         TextInputDialog(
-            title = "组名",
-            label = "例如「内网穿透」",
+            title = L("组名"),
+            label = L("例如「内网穿透」"),
             initial = rule.label,
-            hint = "只是给你自己看的，不影响匹配",
+            hint = L("只是给你自己看的，不影响匹配"),
             onDismiss = { renaming = false },
             onConfirm = { name ->
                 state.updateRule(rule.id) { it.copy(label = name) }
@@ -361,7 +361,7 @@ private fun RuleRow(label: String, value: String, onClick: () -> Unit) {
 
 /** 客户端在界面上叫什么：能查到应用名就用应用名，查不到退成包名 */
 private fun clientLabel(state: AppState, pkg: String): String = when {
-    pkg.isEmpty() -> "未选择"
+    pkg.isEmpty() -> L("未选择")
     else -> state.apps.firstOrNull { it.packageName == pkg }?.label ?: pkg
 }
 
@@ -388,13 +388,13 @@ private fun RuleAppListDialog(
                 .padding(horizontal = 20.dp, vertical = 18.dp),
         ) {
             Text(
-                text = "${rule.displayName()} · 应用设置",
+                text = Lf("%s · 应用设置", rule.displayName()),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "点开应用可以单独设置网络条件，或恢复跟随全局。",
+                text = L("点开应用可以单独设置网络条件，或恢复跟随全局。"),
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
                 color = colors.onSurfaceVariantSummary,
@@ -402,7 +402,7 @@ private fun RuleAppListDialog(
             Spacer(modifier = Modifier.height(8.dp))
             if (apps.isEmpty()) {
                 Text(
-                    text = "这一组还没有选择目标应用。",
+                    text = L("这一组还没有选择目标应用。"),
                     fontSize = 13.sp,
                     color = colors.onSurfaceVariantSummary,
                     modifier = Modifier.padding(vertical = 12.dp),
@@ -446,7 +446,7 @@ private fun RuleAppListDialog(
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
-            AppButton(text = "关闭", onClick = onDismiss, modifier = Modifier.fillMaxWidth())
+            AppButton(text = L("关闭"), onClick = onDismiss, modifier = Modifier.fillMaxWidth())
         }
     }
 }
@@ -488,9 +488,9 @@ private fun TextInputDialog(
             )
             Spacer(modifier = Modifier.height(12.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                AppButton(text = "取消", onClick = onDismiss)
+                AppButton(text = L("取消"), onClick = onDismiss)
                 Spacer(modifier = Modifier.size(8.dp))
-                AppButton(text = "保存", onClick = { onConfirm(value.trim()) })
+                AppButton(text = L("保存"), onClick = { onConfirm(value.trim()) })
             }
         }
     }
@@ -519,10 +519,10 @@ private fun NewRuleDialog(
                 .background(colors.surface)
                 .padding(horizontal = 20.dp, vertical = 18.dp),
         ) {
-            Text(text = "新建规则组", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(text = L("新建规则组"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "先选一个客户端。手机上装了多个带 VpnService 的应用时，这里才会出现多个选项。",
+                text = L("先选一个客户端。手机上装了多个带 VpnService 的应用时，这里才会出现多个选项。"),
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
                 color = colors.onSurfaceVariantSummary,
@@ -531,16 +531,16 @@ private fun NewRuleDialog(
             TextField(
                 value = name,
                 onValueChange = { name = it },
-                label = "组名，例如「内网穿透」",
+                label = L("组名，例如「内网穿透」"),
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(modifier = Modifier.height(10.dp))
-            Text(text = "客户端", fontSize = 13.sp)
+            Text(text = L("客户端"), fontSize = 13.sp)
             Spacer(modifier = Modifier.height(4.dp))
             Column(modifier = Modifier.heightIn(max = 260.dp)) {
                 if (clients.isEmpty()) {
                     Text(
-                        text = "没有检测到带 VpnService 的应用",
+                        text = L("没有检测到带 VpnService 的应用"),
                         fontSize = 12.sp,
                         color = colors.onSurfaceVariantSummary,
                         modifier = Modifier.padding(vertical = 8.dp),
@@ -576,10 +576,10 @@ private fun NewRuleDialog(
             }
             Spacer(modifier = Modifier.height(12.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                AppButton(text = "取消", onClick = onDismiss)
+                AppButton(text = L("取消"), onClick = onDismiss)
                 Spacer(modifier = Modifier.size(8.dp))
                 AppButton(
-                    text = "下一步",
+                    text = L("下一步"),
                     onClick = { onCreate(name.trim(), picked) },
                     enabled = picked.isNotEmpty(),
                 )
@@ -618,32 +618,32 @@ private fun RuleWifiDialog(
                 .background(colors.surface)
                 .padding(horizontal = 20.dp, vertical = 18.dp),
         ) {
-            Text(text = "只在特定 Wi-Fi 下用这一组", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(text = L("只在特定 Wi-Fi 下用这一组"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "不填就是任何网络下都算。填了之后只有连上这些 Wi-Fi 时这一组才会被选中——" +
-                    "比如「连上家里的 Wi-Fi 就走旁路由」。",
+                text = L("不填就是任何网络下都算。填了之后只有连上这些 Wi-Fi 时这一组才会被选中——") +
+                    L("比如「连上家里的 Wi-Fi 就走旁路由」。"),
                 fontSize = 12.sp,
                 lineHeight = 18.sp,
                 color = colors.onSurfaceVariantSummary,
             )
             Spacer(modifier = Modifier.height(10.dp))
-            Text(text = "当前 Wi-Fi：${current.ifEmpty { "未连接" }}", fontSize = 13.sp)
+            Text(text = Lf("当前 Wi-Fi：%s", current.ifEmpty { L("未连接") }), fontSize = 13.sp)
             if (current.isNotEmpty() && current !in list) {
                 Spacer(modifier = Modifier.height(6.dp))
-                AppButton(text = "加入「$current」", onClick = { list = list + current })
+                AppButton(text = Lf("加入「%s」", current), onClick = { list = list + current })
             }
             Spacer(modifier = Modifier.height(8.dp))
             TextField(
                 value = input,
                 onValueChange = { input = it },
-                label = "手动输入 Wi-Fi 名称（区分大小写）",
+                label = L("手动输入 Wi-Fi 名称（区分大小写）"),
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(modifier = Modifier.height(6.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 AppButton(
-                    text = "添加",
+                    text = L("添加"),
                     onClick = {
                         val v = input.trim()
                         if (v.isNotEmpty()) {
@@ -662,7 +662,7 @@ private fun RuleWifiDialog(
                     ) {
                         Text(text = ssid, fontSize = 14.sp, modifier = Modifier.weight(1f))
                         Text(
-                            text = "移除",
+                            text = L("移除"),
                             fontSize = 12.sp,
                             color = colors.error,
                             modifier = Modifier
@@ -675,9 +675,9 @@ private fun RuleWifiDialog(
             }
             Spacer(modifier = Modifier.height(12.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                AppButton(text = "取消", onClick = onDismiss)
+                AppButton(text = L("取消"), onClick = onDismiss)
                 Spacer(modifier = Modifier.size(8.dp))
-                AppButton(text = "保存", onClick = { onSave(list) })
+                AppButton(text = L("保存"), onClick = { onSave(list) })
             }
         }
     }

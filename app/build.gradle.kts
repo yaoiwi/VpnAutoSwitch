@@ -1,3 +1,4 @@
+import org.gradle.api.tasks.testing.Test
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
 
@@ -168,6 +169,12 @@ val checkVersionDocs = tasks.register("checkVersionDocs") {
 
 tasks.matching { it.name == "assembleRelease" }.configureEach {
     dependsOn(checkVersionDocs)
+}
+
+// 单测默认跑在中文环境：现有断言都用中文文案；双语用例自己切换 L10n 状态
+tasks.withType<Test>().configureEach {
+    systemProperty("user.language", "zh")
+    systemProperty("user.country", "CN")
 }
 
 dependencies {

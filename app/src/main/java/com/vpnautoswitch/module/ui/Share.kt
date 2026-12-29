@@ -26,6 +26,6 @@ internal fun shareText(context: Context, subject: String, text: String) {
         context.startActivity(chooser)
     } catch (t: Throwable) {
         // 极少数精简系统没有分享面板：不要让按钮点了毫无反应
-        Toast.makeText(context, "没有可用的分享应用", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, L("没有可用的分享应用"), Toast.LENGTH_SHORT).show()
     }
 }

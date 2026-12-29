@@ -98,7 +98,7 @@ internal fun LogBody(
     val copyLog = {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("VpnAutoSwitch", copyText))
-        Toast.makeText(context, "已复制 ${shown.size} 条", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, Lf("已复制 %s 条", shown.size), Toast.LENGTH_SHORT).show()
     }
     // 导出走系统的「新建文档」：不需要存储权限，位置由用户自己选。
     // 导出的是模块内存里的完整日志（最多 1500 行），不是界面上这 60 条——
@@ -123,9 +123,9 @@ internal fun LogBody(
             Toast.makeText(
                 context,
                 when {
-                    !ok -> "导出失败"
-                    full.isBlank() -> "模块未响应，已导出界面上这 $count 条"
-                    else -> "已导出完整日志（$count 条）"
+                    !ok -> L("导出失败")
+                    full.isBlank() -> Lf("模块未响应，已导出界面上这 %s 条", count)
+                    else -> Lf("已导出完整日志（%s 条）", count)
                 },
                 Toast.LENGTH_SHORT,
             ).show()
@@ -140,16 +140,16 @@ internal fun LogBody(
         // 「复制」带上是多少条：「导出完整日志」和它拿到的量差得很远，
         // 两个都叫「复制/导出」时用户分不清哪个是全的
         AppButton(
-            text = if (shown.isEmpty()) "复制 0 条" else "复制 ${shown.size} 条",
+            text = if (shown.isEmpty()) L("复制 0 条") else Lf("复制 %s 条", shown.size),
             onClick = copyLog,
             modifier = Modifier.weight(1f),
         )
         AppButton(
-            text = "分享",
+            text = L("分享"),
             onClick = {
                 shareText(
                     context,
-                    "VpnAutoSwitch 运行日志",
+                    L("VpnAutoSwitch 运行日志"),
                     // 只发筛选后正在看的那部分；用户点「只看异常」时，发出去的也就是异常行
                     copyText,
                 )
@@ -167,12 +167,12 @@ internal fun LogBody(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         AppButton(
-            text = "导出完整日志",
+            text = L("导出完整日志"),
             onClick = { exportLauncher.launch("vpn-autoswitch-log.txt") },
             modifier = Modifier.weight(1f),
         )
         AppButton(
-            text = "刷新",
+            text = L("刷新"),
             onClick = onRefresh,
             modifier = Modifier.weight(1f),
         )
@@ -208,14 +208,14 @@ internal fun LogBody(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         AppButton(
-            text = if (onlyAbnormal) "只看异常 ✓" else "只看异常",
+            text = if (onlyAbnormal) L("只看异常 ✓") else L("只看异常"),
             onClick = { onlyAbnormal = !onlyAbnormal },
         )
         Text(
             text = if (onlyAbnormal || tab != LogFilter.Tab.ALL) {
-                "筛出 ${shown.size} / ${lines.size} 条"
+                Lf("筛出 %s / %s 条", shown.size, lines.size)
             } else {
-                "共 ${lines.size} 条，显示最近 60 条"
+                Lf("共 %s 条，显示最近 60 条", lines.size)
             },
             fontSize = 11.sp,
             // weight 把「清空」推到最右，按钮不会跟着文字长度左右乱跳
@@ -223,10 +223,10 @@ internal fun LogBody(
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
         AppButton(
-            text = "清空",
+            text = L("清空"),
             onClick = {
                 state.clearLog()
-                Toast.makeText(context, "日志已清空", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, L("日志已清空"), Toast.LENGTH_SHORT).show()
             },
         )
     }
@@ -237,15 +237,15 @@ internal fun LogBody(
             .padding(horizontal = 18.dp, vertical = 4.dp),
     ) {
         Text(
-            text = "长按复制当前列表",
+            text = L("长按复制当前列表"),
             fontSize = 10.sp,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = when {
-                lines.isEmpty() -> "暂无日志。模块加载 / 开关 VPN / 进程结束都会记录在这里。"
-                shown.isEmpty() -> "没有匹配的异常行，点「只看异常」可切回全部日志。"
+                lines.isEmpty() -> L("暂无日志。模块加载 / 开关 VPN / 进程结束都会记录在这里。")
+                shown.isEmpty() -> L("没有匹配的异常行，点「只看异常」可切回全部日志。")
                 else -> LogPolicy.tailWithHeader(shown, 60).joinToString("\n")
             },
             fontSize = 11.sp,

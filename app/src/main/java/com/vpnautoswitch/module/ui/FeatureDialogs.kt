@@ -48,8 +48,8 @@ internal fun ScheduleDialog(state: AppState, onDismiss: () -> Unit) {
     var endText by remember { mutableStateOf(SchedulePolicy.format(cfg.scheduleEnd)) }
     var offOutside by remember { mutableStateOf(cfg.scheduleOffOutside) }
     var days by remember { mutableStateOf(cfg.scheduleDays) }
-    val dayLabels = listOf("日" to Calendar.SUNDAY, "一" to Calendar.MONDAY, "二" to Calendar.TUESDAY,
-        "三" to Calendar.WEDNESDAY, "四" to Calendar.THURSDAY, "五" to Calendar.FRIDAY, "六" to Calendar.SATURDAY)
+    val dayLabels = listOf(L("日") to Calendar.SUNDAY, L("一") to Calendar.MONDAY, L("二") to Calendar.TUESDAY,
+        L("三") to Calendar.WEDNESDAY, L("四") to Calendar.THURSDAY, L("五") to Calendar.FRIDAY, L("六") to Calendar.SATURDAY)
 
     fun save() {
         val start = SchedulePolicy.parse(startText)
@@ -79,28 +79,28 @@ internal fun ScheduleDialog(state: AppState, onDismiss: () -> Unit) {
                 .background(colors.surface)
                 .padding(horizontal = 20.dp, vertical = 18.dp),
         ) {
-            Text("按时段自动开关", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(L("按时段自动开关"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             Text(
-                "在设定时段内自动连接 VPN，不用打开目标应用。可作为纯时段触发，也可叠加在应用规则上。",
+                L("在设定时段内自动连接 VPN，不用打开目标应用。可作为纯时段触发，也可叠加在应用规则上。"),
                 fontSize = 12.sp, color = colors.onSurfaceVariantSummary,
             )
             Spacer(Modifier.height(12.dp))
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("启用时段触发", fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text(L("启用时段触发"), fontSize = 14.sp, modifier = Modifier.weight(1f))
                 Switch(checked = enabled, onCheckedChange = { enabled = it })
             }
             Spacer(Modifier.height(10.dp))
 
-            Text("开始时间（HH:mm）", fontSize = 12.sp, color = colors.onSurfaceVariantSummary)
+            Text(L("开始时间（HH:mm）"), fontSize = 12.sp, color = colors.onSurfaceVariantSummary)
             TextField(value = startText, onValueChange = { startText = it }, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(8.dp))
-            Text("结束时间（HH:mm，早于开始表示跨午夜）", fontSize = 12.sp, color = colors.onSurfaceVariantSummary)
+            Text(L("结束时间（HH:mm，早于开始表示跨午夜）"), fontSize = 12.sp, color = colors.onSurfaceVariantSummary)
             TextField(value = endText, onValueChange = { endText = it }, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(10.dp))
 
-            Text("生效的星期（一个都不选 = 每天）", fontSize = 12.sp, color = colors.onSurfaceVariantSummary)
+            Text(L("生效的星期（一个都不选 = 每天）"), fontSize = 12.sp, color = colors.onSurfaceVariantSummary)
             Spacer(Modifier.height(4.dp))
             Row(modifier = Modifier.fillMaxWidth()) {
                 dayLabels.forEach { (label, value) ->
@@ -118,22 +118,22 @@ internal fun ScheduleDialog(state: AppState, onDismiss: () -> Unit) {
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "离开时段就断开",
+                    L("离开时段就断开"),
                     fontSize = 14.sp,
                     modifier = Modifier.weight(1f),
                 )
                 Switch(checked = offOutside, onCheckedChange = { offOutside = it })
             }
             Text(
-                "打开后变成「只在这个时段用」：出窗口的那一刻就断开，哪怕目标应用还开着。",
+                L("打开后变成「只在这个时段用」：出窗口的那一刻就断开，哪怕目标应用还开着。"),
                 fontSize = 11.sp, color = colors.onSurfaceVariantSummary,
             )
             Spacer(Modifier.height(14.dp))
 
             Row(modifier = Modifier.fillMaxWidth()) {
-                AppButton(text = "取消", onClick = onDismiss, modifier = Modifier.weight(1f))
+                AppButton(text = L("取消"), onClick = onDismiss, modifier = Modifier.weight(1f))
                 Spacer(Modifier.height(0.dp))
-                AppButton(text = "保存", onClick = { save() }, modifier = Modifier.weight(1f))
+                AppButton(text = L("保存"), onClick = { save() }, modifier = Modifier.weight(1f))
             }
         }
     }
@@ -174,24 +174,24 @@ internal fun BatteryDialog(state: AppState, onDismiss: () -> Unit) {
                 .background(colors.surface)
                 .padding(horizontal = 20.dp, vertical = 18.dp),
         ) {
-            Text("低电量自动断开", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(L("低电量自动断开"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             Text(
-                "电量偏低且没在充电时自动断开 VPN，帮你省电。电量回升或插上充电器后恢复。",
+                L("电量偏低且没在充电时自动断开 VPN，帮你省电。电量回升或插上充电器后恢复。"),
                 fontSize = 12.sp, color = colors.onSurfaceVariantSummary,
             )
             Spacer(Modifier.height(12.dp))
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("启用低电量保护", fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text(L("启用低电量保护"), fontSize = 14.sp, modifier = Modifier.weight(1f))
                 Switch(checked = enabled, onCheckedChange = { enabled = it })
             }
             Spacer(Modifier.height(14.dp))
 
-            Text("触发电量：≤ $threshold%", fontSize = 14.sp)
+            Text(Lf("触发电量：≤ %s%%", threshold), fontSize = 14.sp)
             Spacer(Modifier.height(4.dp))
             Text(
-                "电量降到这个数值以下就断开；回升到 ${threshold + 5}% 以上才恢复，避免在临界点反复开关。",
+                Lf("电量降到这个数值以下就断开；回升到 %s%% 以上才恢复，避免在临界点反复开关。", threshold + 5),
                 fontSize = 11.sp, color = colors.onSurfaceVariantSummary,
             )
             Spacer(Modifier.height(8.dp))
@@ -211,9 +211,9 @@ internal fun BatteryDialog(state: AppState, onDismiss: () -> Unit) {
             Spacer(Modifier.height(16.dp))
 
             Row(modifier = Modifier.fillMaxWidth()) {
-                AppButton(text = "取消", onClick = onDismiss, modifier = Modifier.weight(1f))
+                AppButton(text = L("取消"), onClick = onDismiss, modifier = Modifier.weight(1f))
                 Spacer(Modifier.height(0.dp))
-                AppButton(text = "保存", onClick = { save() }, modifier = Modifier.weight(1f))
+                AppButton(text = L("保存"), onClick = { save() }, modifier = Modifier.weight(1f))
             }
         }
     }
@@ -241,30 +241,30 @@ internal fun ExternalControlDialog(state: AppState, onDismiss: () -> Unit) {
                 .background(colors.surface)
                 .padding(horizontal = 20.dp, vertical = 18.dp),
         ) {
-            Text("Tasker 外部控制", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(L("Tasker 外部控制"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             Text(
-                "设置一个口令后，Tasker / MacroDroid 发送广播即可开关 VPN。" +
-                    "留空表示关闭，任何外部广播都不会被接受。",
+                L("设置一个口令后，Tasker / MacroDroid 发送广播即可开关 VPN。") +
+                    L("留空表示关闭，任何外部广播都不会被接受。"),
                 fontSize = 12.sp, color = colors.onSurfaceVariantSummary,
             )
             Spacer(Modifier.height(12.dp))
             TextField(value = token, onValueChange = { token = it }, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(8.dp))
             Text(
-                "广播：com.vpnautoswitch.module.action.EXTERNAL_ON / EXTERNAL_OFF\n" +
-                    "extra：external_token = <上方口令>\n" +
-                    "状态变化会发 com.vpnautoswitch.action.VPN_STATE_CHANGED（state_on / state_rule）。",
+                L("广播：com.vpnautoswitch.module.action.EXTERNAL_ON / EXTERNAL_OFF\n") +
+                    L("extra：external_token = <上方口令>\n") +
+                    L("状态变化会发 com.vpnautoswitch.action.VPN_STATE_CHANGED（state_on / state_rule）。"),
                 fontSize = 11.sp, color = colors.onSurfaceVariantSummary,
             )
             Spacer(Modifier.height(14.dp))
             Row(modifier = Modifier.fillMaxWidth()) {
-                AppButton(text = "取消", onClick = onDismiss, modifier = Modifier.weight(1f))
+                AppButton(text = L("取消"), onClick = onDismiss, modifier = Modifier.weight(1f))
                 AppButton(
-                    text = "保存",
+                    text = L("保存"),
                     onClick = {
                         state.save(state.config.copy(externalToken = token.trim()))
-                        Toast.makeText(context, "已保存", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, L("已保存"), Toast.LENGTH_SHORT).show()
                         onDismiss()
                     },
                     modifier = Modifier.weight(1f),
@@ -302,26 +302,26 @@ internal fun ProbeDialog(state: AppState, onDismiss: () -> Unit) {
                 .background(colors.surface)
                 .padding(horizontal = 20.dp, vertical = 18.dp),
         ) {
-            Text("探测客户端启动方式", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(L("探测客户端启动方式"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             Text(
-                "有些客户端的启动入口不是默认的 START_CLASH。点开始探测后，切到客户端手动连接一次，再回来读结果。",
+                L("有些客户端的启动入口不是默认的 START_CLASH。点开始探测后，切到客户端手动连接一次，再回来读结果。"),
                 fontSize = 12.sp, color = colors.onSurfaceVariantSummary,
             )
             Spacer(Modifier.height(12.dp))
             Row(modifier = Modifier.fillMaxWidth()) {
                 AppButton(
-                    text = if (probing) "重新探测" else "开始探测",
+                    text = if (probing) L("重新探测") else L("开始探测"),
                     onClick = {
                         state.startProbe(pkg)
                         probing = true
-                        Toast.makeText(context, "已开始探测，请切到客户端手动连接一次", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, L("已开始探测，请切到客户端手动连接一次"), Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.weight(1f),
                     enabled = pkg.isNotEmpty(),
                 )
                 AppButton(
-                    text = "读取结果",
+                    text = L("读取结果"),
                     onClick = { result = state.readProbeResult(pkg) },
                     modifier = Modifier.weight(1f),
                 )
@@ -330,16 +330,16 @@ internal fun ProbeDialog(state: AppState, onDismiss: () -> Unit) {
             val suffix = result?.let { LaunchProbeRecord.startSuffixOf(it) }
             Text(
                 when {
-                    result == null -> "还没有探测结果"
-                    suffix != null -> "探测到的启动入口：${result!!.action}\n可用后缀：$suffix"
-                    else -> "探测到 ${result!!.action}，但它不属于当前客户端，无法作为启动入口"
+                    result == null -> L("还没有探测结果")
+                    suffix != null -> Lf("探测到的启动入口：%s\n可用后缀：%s", result!!.action, suffix)
+                    else -> Lf("探测到 %s，但它不属于当前客户端，无法作为启动入口", result!!.action)
                 },
                 fontSize = 12.sp, color = colors.onSurfaceVariantSummary,
             )
             Spacer(Modifier.height(14.dp))
             Row(modifier = Modifier.fillMaxWidth()) {
                 AppButton(
-                    text = "关闭",
+                    text = L("关闭"),
                     onClick = {
                         state.stopProbe()
                         onDismiss()
@@ -347,10 +347,10 @@ internal fun ProbeDialog(state: AppState, onDismiss: () -> Unit) {
                     modifier = Modifier.weight(1f),
                 )
                 AppButton(
-                    text = "完成",
+                    text = L("完成"),
                     onClick = {
                         // 探测结果由模块侧 ExternalControl 直接读取，无需改写配置
-                        Toast.makeText(context, "下次自动连接会优先用探测到的入口", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, L("下次自动连接会优先用探测到的入口"), Toast.LENGTH_SHORT).show()
                         state.stopProbe()
                         onDismiss()
                     },

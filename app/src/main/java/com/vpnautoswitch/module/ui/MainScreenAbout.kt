@@ -89,50 +89,50 @@ import top.yukonga.miuix.kmp.utils.overScrollVertical
 private const val REPO_URL = "https://github.com/yaoiwi/VpnAutoSwitch"
 private const val DEV_URL = "https://github.com/yaoiwi"
 
-private const val CHANGELOG_TIPS =
-    "2.0.0：退出后自动断开改成「全局总开关 + 生效应用名单」——设置页独立分类里打开总开关，再到「生效应用」列表勾选目标应用，只有勾选的应用退出后才断；未勾选（含从未设置过）的应用默认不生效，总开关关闭时一律不生效。旧版单应用覆盖里的开启项会自动迁入名单。注意这仍是实验性功能，依赖各 ROM 的进程分级实现，可能有误断、漏断等 bug，没有需要的用户最好不要开启。关于页环境光着色器改为独立实现，第三方许可全文见「关于 → 第三方许可全文」。\\n" +
-    "1.13.0：新增实验性「退出后自动断开」——目标应用退到后台、进程还活着时 10 秒后断开 VPN，分屏、小窗、画中画、前台服务仍算在场，切回来会取消；默认关闭，在「设置 → 退出后自动断开」开启并勾选生效应用。\\n" +
-    "1.12.3：修三处——VPN 已连但 always_on 为空时认不出当前客户端（每 30 秒刷「client is unknown」）；保持关闭期间客户端后台自动重连绕过 stay-off 白挂 83 分钟；目标刚回前台仍在启动宽限内被看门狗按「进程没了」误关。"
+private val CHANGELOG_TIPS =
+    L("2.0.0：退出后自动断开改成「全局总开关 + 生效应用名单」——设置页独立分类里打开总开关，再到「生效应用」列表勾选目标应用，只有勾选的应用退出后才断；未勾选（含从未设置过）的应用默认不生效，总开关关闭时一律不生效。旧版单应用覆盖里的开启项会自动迁入名单。注意这仍是实验性功能，依赖各 ROM 的进程分级实现，可能有误断、漏断等 bug，没有需要的用户最好不要开启。关于页环境光着色器改为独立实现，第三方许可全文见「关于 → 第三方许可全文」。\\n") +
+    L("1.13.0：新增实验性「退出后自动断开」——目标应用退到后台、进程还活着时 10 秒后断开 VPN，分屏、小窗、画中画、前台服务仍算在场，切回来会取消；默认关闭，在「设置 → 退出后自动断开」开启并勾选生效应用。\\n") +
+    L("1.12.3：修三处——VPN 已连但 always_on 为空时认不出当前客户端（每 30 秒刷「client is unknown」）；保持关闭期间客户端后台自动重连绕过 stay-off 白挂 83 分钟；目标刚回前台仍在启动宽限内被看门狗按「进程没了」误关。")
 
-private const val ACK_TIPS =
-    "本模块的实现离不开这些开源项目，在此致谢：\n\n" +
+private val ACK_TIPS =
+    L("本模块的实现离不开这些开源项目，在此致谢：\n\n") +
         "HyperIsland\nMIT License · © 2026 1812z\n" +
-        "液态玻璃导航栏、Lens 折射着色器、模糊顶栏与页面骨架参考 / 移植自 3.2.1（MIT 时期版本）；" +
-        "该项目后续版本改为 GPL-3.0，未再复用。\n" +
+        L("液态玻璃导航栏、Lens 折射着色器、模糊顶栏与页面骨架参考 / 移植自 3.2.1（MIT 时期版本）；") +
+        L("该项目后续版本改为 GPL-3.0，未再复用。\n") +
         "github.com/1812z/HyperIsland\n\n" +
         "Miuix\nApache License 2.0 · © compose-miuix-ui\n" +
-        "界面组件库（Card / TopAppBar / Switch / 图标 / 模糊与着色器）。\n" +
+        L("界面组件库（Card / TopAppBar / Switch / 图标 / 模糊与着色器）。\n") +
         "github.com/compose-miuix-ui/miuix\n\n" +
-        "关于页环境光着色器为本项目独立实现，未使用第三方无许可证代码。\n\n" +
+        L("关于页环境光着色器为本项目独立实现，未使用第三方无许可证代码。\n\n") +
         "Jetpack Compose · AndroidX\nApache License 2.0 · © The Android Open Source Project\n" +
-        "UI 运行时、Activity Compose、Pager 与 Lifecycle。\n" +
+        L("UI 运行时、Activity Compose、Pager 与 Lifecycle。\n") +
         "developer.android.com/jetpack/androidx\n\n" +
         "Kotlin · kotlinx.coroutines\nApache License 2.0 · © JetBrains s.r.o.\n" +
-        "开发语言与协程调度。\n" +
+        L("开发语言与协程调度。\n") +
         "kotlinlang.org\n\n" +
         "Xposed API\nApache License 2.0\n" +
-        "模块注入接口（编译期依赖，运行时由 LSPosed 提供）。\n" +
+        L("模块注入接口（编译期依赖，运行时由 LSPosed 提供）。\n") +
         "github.com/LSPosed/LSPosed\n\n" +
         "Android Open Source Project\nApache License 2.0 · © Google\n" +
-        "Settings.Secure、ActivityManager、PackageManager 等系统接口。\n" +
+        L("Settings.Secure、ActivityManager、PackageManager 等系统接口。\n") +
         "source.android.com"
 
-private const val PRIVACY_TIPS =
-    "本模块完全离线运行：不联网、不收集、不上传任何数据。\n" +
-        "配置只保存在本机（SharedPreferences）；运行日志、心跳和状态快照只写入系统 Settings.Secure，" +
-        "用于你在应用内排查问题，可随时一键清空日志。"
+private val PRIVACY_TIPS =
+    L("本模块完全离线运行：不联网、不收集、不上传任何数据。\n") +
+        L("配置只保存在本机（SharedPreferences）；运行日志、心跳和状态快照只写入系统 Settings.Secure，") +
+        L("用于你在应用内排查问题，可随时一键清空日志。")
 
-private const val USAGE_TIPS =
-    "1. 在 LSPosed 中启用本模块，作用域只勾选「系统框架」，然后重启手机。\n" +
-        "2. 在「应用」页选择目标应用、默认 VPN 客户端；需要反向联动时再选「打开时关闭 VPN」的列表。\n" +
-        "3. 打开目标应用 → 自动连接 VPN；从最近任务里划掉它 → 自动断开（默认即使进程还在）。\n" +
-        "   同时选了多个目标时，划掉后何时断可以在「设置 → 高级 → 关闭与断开」里选：" +
-        "只断当前在用的那个、划掉任意一个就断（默认），或者全部退出后才断。\n\n" +
-        "工作原理：模块只注入 system_server，监听目标应用的界面显示（activityResumed）、" +
-        "最近任务移除与进程结束事件，" +
-        "通过改写系统的「始终开启的 VPN」（always_on_vpn_app）驱动连接 / 断开。\n" +
-        "客户端不响应常驻 VPN 时，依次尝试它自己的外部控制广播、快捷设置磁贴、以及重启它的 VpnService，" +
-        "全程在后台完成，不会把 VPN 客户端界面弹到前台。"
+private val USAGE_TIPS =
+    L("1. 在 LSPosed 中启用本模块，作用域只勾选「系统框架」，然后重启手机。\n") +
+        L("2. 在「应用」页选择目标应用、默认 VPN 客户端；需要反向联动时再选「打开时关闭 VPN」的列表。\n") +
+        L("3. 打开目标应用 → 自动连接 VPN；从最近任务里划掉它 → 自动断开（默认即使进程还在）。\n") +
+        L("   同时选了多个目标时，划掉后何时断可以在「设置 → 高级 → 关闭与断开」里选：") +
+        L("只断当前在用的那个、划掉任意一个就断（默认），或者全部退出后才断。\n\n") +
+        L("工作原理：模块只注入 system_server，监听目标应用的界面显示（activityResumed）、") +
+        L("最近任务移除与进程结束事件，") +
+        L("通过改写系统的「始终开启的 VPN」（always_on_vpn_app）驱动连接 / 断开。\n") +
+        L("客户端不响应常驻 VPN 时，依次尝试它自己的外部控制广播、快捷设置磁贴、以及重启它的 VpnService，") +
+        L("全程在后台完成，不会把 VPN 客户端界面弹到前台。")
 
 // ---------------------------------------------------------------- 关于（HyperIsland 风格）
 
@@ -214,7 +214,7 @@ internal fun AboutPage(
                             .padding(top = 4.dp, bottom = 2.dp),
                     ) {
                         Text(
-                            text = "VPN 自动开关",
+                            text = L("VPN 自动开关"),
                             fontSize = 18.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -248,52 +248,52 @@ internal fun AboutPage(
                         endIconSize = 26.dp,
                     ) { haptic(); openUrl(context, DEV_URL) }
                     SettingsAction(
-                        title = "项目主页",
+                        title = L("项目主页"),
                         icon = MiuixIcons.Home,
                         summary = "github.com/yaoiwi/VpnAutoSwitch",
                         endIcon = MiuixIcons.Link,
                         endIconSize = 26.dp,
                     ) { haptic(); openUrl(context, REPO_URL) }
                     SettingsAction(
-                        title = "问题反馈",
+                        title = L("问题反馈"),
                         icon = MiuixIcons.Messages,
-                        summary = "提交 Issue，或查看已知问题",
+                        summary = L("提交 Issue，或查看已知问题"),
                         endIcon = MiuixIcons.Link,
                         endIconSize = 26.dp,
                     ) { haptic(); openUrl(context, "$REPO_URL/issues") }
                     SettingsAction(
-                        title = "开源项目与许可",
+                        title = L("开源项目与许可"),
                         icon = MiuixIcons.Favorites,
                         summary = "HyperIsland · Miuix · Compose · Kotlin",
                         endIcon = MiuixIcons.Link,
                         endIconSize = 26.dp,
-                    ) { show("致谢 · 开源项目", ACK_TIPS) }
+                    ) { show(L("致谢 · 开源项目"), ACK_TIPS) }
                     SettingsAction(
-                        title = "第三方许可全文",
+                        title = L("第三方许可全文"),
                         icon = MiuixIcons.Info,
-                        summary = "MIT / Apache-2.0 许可文本与版权声明",
+                        summary = L("MIT / Apache-2.0 许可文本与版权声明"),
                         endIcon = MiuixIcons.Link,
                         endIconSize = 26.dp,
                     ) { haptic(); showNotices = true }
                     SettingsAction(
-                        title = "使用说明与工作原理",
+                        title = L("使用说明与工作原理"),
                         icon = MiuixIcons.Info,
-                        summary = "触发条件、配置步骤与实现方式",
+                        summary = L("触发条件、配置步骤与实现方式"),
                         endIcon = MiuixIcons.Link,
                         endIconSize = 26.dp,
-                    ) { show("使用说明与工作原理", USAGE_TIPS) }
+                    ) { show(L("使用说明与工作原理"), USAGE_TIPS) }
                     SettingsAction(
-                        title = "更新日志",
+                        title = L("更新日志"),
                         icon = MiuixIcons.Notes,
                         endIcon = MiuixIcons.Link,
                         endIconSize = 26.dp,
                     ) { haptic(); showChangelog = true }
                     SettingsAction(
-                        title = "隐私政策",
+                        title = L("隐私政策"),
                         icon = MiuixIcons.Info,
                         endIcon = MiuixIcons.Link,
                         endIconSize = 26.dp,
-                    ) { show("隐私政策", PRIVACY_TIPS) }
+                    ) { show(L("隐私政策"), PRIVACY_TIPS) }
                 }
             }
         }
@@ -329,7 +329,7 @@ internal fun AboutPage(
                     )
                     Spacer(modifier = Modifier.height(20.dp))
                     Text(
-                        text = "VPN 自动开关",
+                        text = L("VPN 自动开关"),
                         fontSize = 28.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -353,7 +353,7 @@ internal fun AboutPage(
             onDismissRequest = { dialogTitle = null },
         ) {
             Row(modifier = Modifier.padding(top = 12.dp)) {
-                AppButton(text = "知道了", onClick = { dialogTitle = null })
+                AppButton(text = L("知道了"), onClick = { dialogTitle = null })
             }
         }
     }
@@ -386,14 +386,14 @@ internal fun AboutPage(
     }
     if (showChangelog) {
         ScrollableTextDialog(
-            title = "更新日志",
+            title = L("更新日志"),
             body = CHANGELOG_TIPS.lines().filter { it.isNotBlank() }.joinToString("\n"),
             onDismiss = { showChangelog = false },
         )
     }
     if (showNotices) {
         ScrollableTextDialog(
-            title = "第三方许可全文",
+            title = L("第三方许可全文"),
             body = readThirdPartyNotices(context),
             onDismiss = { showNotices = false },
         )
@@ -439,7 +439,7 @@ private fun ScrollableTextDialog(title: String, body: String, onDismiss: () -> U
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                 horizontalArrangement = Arrangement.End,
             ) {
-                AppButton(text = "关闭", onClick = onDismiss)
+                AppButton(text = L("关闭"), onClick = onDismiss)
             }
         }
     }
@@ -458,7 +458,7 @@ private fun openUrl(context: Context, url: String) {
             Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
     } catch (t: Throwable) {
-        Toast.makeText(context, "没有可以打开网页的应用", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, L("没有可以打开网页的应用"), Toast.LENGTH_SHORT).show()
     }
 }
 

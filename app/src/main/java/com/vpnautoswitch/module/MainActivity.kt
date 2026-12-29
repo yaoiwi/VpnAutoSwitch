@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import com.vpnautoswitch.module.ui.App
 import com.vpnautoswitch.module.ui.AppState
+import com.vpnautoswitch.module.ui.L10n
 import com.vpnautoswitch.module.ui.Diagnostics
 import com.vpnautoswitch.module.ui.Screen
 import com.vpnautoswitch.module.ui.isDarkTheme
@@ -30,6 +31,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        L10n.init(this)
         enableEdgeToEdge()
         // 模块可能在 App 没运行时更新过状态，广播收不到就只剩这一份记录，进门先补一次。
         // 开关已经关掉的情况不能照着旧快照发，那会让「关掉通知」看起来没生效。

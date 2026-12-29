@@ -67,7 +67,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 // 页面骨架与首页：分页容器、顶栏、首页概览卡片
 private const val PAGE_COUNT = 4
 
-private val PAGE_TITLES = listOf("首页", "应用", "设置", "关于")
+private val PAGE_TITLES = listOf(L("首页"), L("应用"), L("设置"), L("关于"))
 
 @Composable
 fun MainScreen(state: AppState) {
@@ -128,7 +128,7 @@ fun MainScreen(state: AppState) {
     ) { uri ->
         if (uri != null) {
             val ok = state.exportConfig(uri)
-            Toast.makeText(context, if (ok) "配置已导出" else "导出失败", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, if (ok) L("配置已导出") else L("导出失败"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -139,7 +139,7 @@ fun MainScreen(state: AppState) {
             val ok = state.importConfig(uri)
             Toast.makeText(
                 context,
-                if (ok) "配置已导入" else "导入失败：不是有效的配置文件",
+                if (ok) L("配置已导入") else L("导入失败：不是有效的配置文件"),
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -147,10 +147,10 @@ fun MainScreen(state: AppState) {
 
     val scrollBehavior = MiuixScrollBehavior()
     val navItems = listOf(
-        LiquidGlassNavigationItem(MiuixIcons.Home, "首页"),
-        LiquidGlassNavigationItem(MiuixIcons.GridView, "应用"),
-        LiquidGlassNavigationItem(MiuixIcons.Settings, "设置"),
-        LiquidGlassNavigationItem(MiuixIcons.Info, "关于"),
+        LiquidGlassNavigationItem(MiuixIcons.Home, L("首页")),
+        LiquidGlassNavigationItem(MiuixIcons.GridView, L("应用")),
+        LiquidGlassNavigationItem(MiuixIcons.Settings, L("设置")),
+        LiquidGlassNavigationItem(MiuixIcons.Info, L("关于")),
     )
 
     // 悬浮底栏由当前风格自己的开关决定：M3 也能开。开了就需要模糊与液态玻璃，
@@ -231,7 +231,7 @@ fun MainScreen(state: AppState) {
                                     if (!state.openLsposed()) {
                                         Toast.makeText(
                                             context,
-                                            "打不开框架管理器（LSPosed / Vector），可能没安装或已被冻结",
+                                            L("打不开框架管理器（LSPosed / Vector），可能没安装或已被冻结"),
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     }
@@ -361,25 +361,25 @@ private fun LazyListScope.overviewItems(
     }
 
     item {
-        SectionTitle("快捷开关")
+        SectionTitle(L("快捷开关"))
         AppCard(modifier = Modifier.fillMaxWidth()) {
             SettingsSwitch(
-                title = "启用模块",
-                summary = "关闭后不再自动操作 VPN",
+                title = L("启用模块"),
+                summary = L("关闭后不再自动操作 VPN"),
                 icon = MiuixIcons.Tune,
                 checked = state.config.enabled,
                 onCheckedChange = { state.save(state.config.copy(enabled = it)) },
             )
             SettingsSwitch(
-                title = "Wi-Fi 网络下生效",
-                summary = "连接 Wi-Fi 时才自动开关 VPN",
+                title = L("Wi-Fi 网络下生效"),
+                summary = L("连接 Wi-Fi 时才自动开关 VPN"),
                 icon = MiuixIcons.Share,
                 checked = state.config.allowWifi,
                 onCheckedChange = { state.save(state.config.copy(allowWifi = it)) },
             )
             SettingsSwitch(
-                title = "移动数据网络下生效",
-                summary = "使用移动数据时才自动开关 VPN",
+                title = L("移动数据网络下生效"),
+                summary = L("使用移动数据时才自动开关 VPN"),
                 icon = MiuixIcons.Carrier,
                 checked = state.config.allowMobile,
                 onCheckedChange = { state.save(state.config.copy(allowMobile = it)) },
@@ -388,45 +388,45 @@ private fun LazyListScope.overviewItems(
     }
 
     item {
-        SectionTitle("联动")
+        SectionTitle(L("联动"))
         AppCard(modifier = Modifier.fillMaxWidth()) {
             SettingsActionWithArrow(
-                title = "目标应用",
+                title = L("目标应用"),
                 icon = MiuixIcons.GridView,
                 summary = if (state.config.targets.isEmpty()) {
-                    "未选择 · 打开这些应用时自动连接 VPN"
+                    L("未选择 · 打开这些应用时自动连接 VPN")
                 } else {
-                    "已选 ${state.config.targets.size} 个 · ${state.config.targets.take(3).map { state.labelOf(it) }.joinToString("、")}" +
-                        if (state.config.targets.size > 3) " 等" else ""
+                    Lf("已选 %s 个 · %s", state.config.targets.size, state.config.targets.take(3).map { state.labelOf(it) }.joinToString("、")) +
+                        if (state.config.targets.size > 3) L(" 等") else ""
                 },
                 onClick = onOpenApps,
             )
             SettingsActionWithArrow(
-                title = "打开时关闭 VPN",
+                title = L("打开时关闭 VPN"),
                 icon = MiuixIcons.Hide,
                 summary = if (state.config.offTargets.isEmpty()) {
-                    "未选择 · 打开这些应用时自动断开 VPN"
+                    L("未选择 · 打开这些应用时自动断开 VPN")
                 } else {
-                    "已选 ${state.config.offTargets.size} 个 · ${state.config.offTargets.take(3).map { state.labelOf(it) }.joinToString("、")}" +
-                        if (state.config.offTargets.size > 3) " 等" else ""
+                    Lf("已选 %s 个 · %s", state.config.offTargets.size, state.config.offTargets.take(3).map { state.labelOf(it) }.joinToString("、")) +
+                        if (state.config.offTargets.size > 3) L(" 等") else ""
                 },
                 onClick = onOpenApps,
             )
             SettingsActionWithArrow(
-                title = "默认 VPN",
+                title = L("默认 VPN"),
                 icon = MiuixIcons.Pin,
                 summary = vpnSummary(state),
                 onClick = onOpenApps,
             )
             SettingsActionWithArrow(
-                title = "客户端适配",
+                title = L("客户端适配"),
                 icon = MiuixIcons.Link,
                 summary = if (state.config.vpnPackage.isEmpty() &&
                     state.config.rules.none { it.enabled && it.vpnPackage.isNotEmpty() }
                 ) {
-                    "先选择默认 VPN 客户端，再检测启动方式"
+                    L("先选择默认 VPN 客户端，再检测启动方式")
                 } else {
-                    "检测 VpnService / 外部控制，可按组测试并记住可用方式"
+                    L("检测 VpnService / 外部控制，可按组测试并记住可用方式")
                 },
                 onClick = onOpenClientAdapter,
             )
@@ -471,20 +471,20 @@ private fun HeroStatusCard(state: AppState) {
                 color = colors.onSurfaceVariantSummary,
             )
             Spacer(modifier = Modifier.height(14.dp))
-            StatusRow(label = "前台应用", value = summary.foreground)
-            StatusRow(label = "命中规则", value = summary.rule)
-            StatusRow(label = "实际状态", value = summary.actual, tone = summary.actualTone)
+            StatusRow(label = L("前台应用"), value = summary.foreground)
+            StatusRow(label = L("命中规则"), value = summary.rule)
+            StatusRow(label = L("实际状态"), value = summary.actual, tone = summary.actualTone)
             // 规则命中但没连上时，最容易困惑的就是「为什么」。这一行只说卡点，
             // 有就显示、没有就不占位置
             if (summary.blocked.isNotEmpty()) {
-                StatusRow(label = "卡在", value = summary.blocked, tone = summary.blockedTone)
+                StatusRow(label = L("卡在"), value = summary.blocked, tone = summary.blockedTone)
             }
-            StatusRow(label = "上次动作", value = summary.lastAction, tone = DiagnosticsPolicy.Tone.MUTED)
+            StatusRow(label = L("上次动作"), value = summary.lastAction, tone = DiagnosticsPolicy.Tone.MUTED)
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "目标应用 ${state.config.targets.size} · " +
-                    "打开即关闭 ${state.config.offTargets.size} · " +
-                    if (state.diagnostics.takenByModule) "常驻 VPN 已接管" else "常驻 VPN 未接管",
+                text = Lf("目标应用 %s · ", state.config.targets.size) +
+                    Lf("打开即关闭 %s · ", state.config.offTargets.size) +
+                    if (state.diagnostics.takenByModule) L("常驻 VPN 已接管") else L("常驻 VPN 未接管"),
                 fontSize = 11.sp,
                 color = colors.onSurfaceVariantSummary,
             )
@@ -497,14 +497,14 @@ private fun HeroStatusCard(state: AppState) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 AppButton(
-                    text = "打开 LSPosed",
+                    text = L("打开 LSPosed"),
                     onClick = {
                         // 以前这里不处理返回值：管理器被冻结时按钮毫无反应，
                         // 用户只能怀疑是自己点错了
                         if (!state.openLsposed()) {
                             Toast.makeText(
                                 context,
-                                "打不开框架管理器（LSPosed / Vector），可能没安装或已被冻结",
+                                L("打不开框架管理器（LSPosed / Vector），可能没安装或已被冻结"),
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -512,7 +512,7 @@ private fun HeroStatusCard(state: AppState) {
                     modifier = Modifier.weight(1f),
                 )
                 AppButton(
-                    text = "刷新",
+                    text = L("刷新"),
                     onClick = { state.refreshDiagnostics() },
                     modifier = Modifier.weight(1f),
                 )
@@ -524,7 +524,7 @@ private fun HeroStatusCard(state: AppState) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     AppButton(
-                        text = "恢复联动",
+                        text = L("恢复联动"),
                         onClick = { state.togglePause() },
                         modifier = Modifier.weight(1f),
                     )
@@ -551,13 +551,13 @@ private fun FirstRunCard(
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
             Text(
-                text = "还差 $left 步就能自动开关 VPN",
+                text = Lf("还差 %s 步就能自动开关 VPN", left),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "按顺序做完，首页就会显示真实的连接状态",
+                text = L("按顺序做完，首页就会显示真实的连接状态"),
                 fontSize = 11.sp,
                 color = colors.onSurfaceVariantSummary,
             )
