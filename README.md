@@ -101,6 +101,7 @@
 ## 📄 许可证
 
 本项目基于 [Apache License 2.0](LICENSE) 开源，欢迎提交 Issue 与 Pull Request。
+第三方组件的版权与许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)（随 APK 与 Release 一并分发，应用内可在「关于 → 第三方许可全文」查看）。
 
 <p align="center">Made with ❤️ for Android users</p>
 

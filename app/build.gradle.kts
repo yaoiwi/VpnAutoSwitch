@@ -148,6 +148,12 @@ val checkVersionDocs = tasks.register("checkVersionDocs") {
         if (uiDir.listFiles { f -> f.extension == "kt" }.orEmpty().none { "\"$name：" in text(it) }) {
             problems += "关于页的 CHANGELOG_TIPS 首条不是 \"$name：…\""
         }
+        // 随 APK 打包的第三方许可声明必须和根目录一致，否则应用内看到的会是旧版
+        val notices = rootProject.file("THIRD-PARTY-NOTICES.md")
+        val bundledNotices = file("src/main/assets/THIRD-PARTY-NOTICES.md")
+        if (text(notices) != text(bundledNotices)) {
+            problems += "app/src/main/assets/THIRD-PARTY-NOTICES.md 与根目录不一致，请复制同步"
+        }
 
         if (problems.isNotEmpty()) {
             throw GradleException(

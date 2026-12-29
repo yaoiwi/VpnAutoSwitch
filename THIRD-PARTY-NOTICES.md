@@ -15,9 +15,14 @@
 ## 说明
 
 - 本项目**不分发** LSPosed 本体（GPL-3.0），仅在运行时依赖其提供的框架与 Xposed API。
-- HyperIsland 为 MIT 许可，与本项目的 Apache-2.0 **兼容**；相关文件在移植时已做修改，
-  修改内容包括：包名、颜色令牌改为 Miuix 主题色、移除与本项目无关的页面与资源。
+- 本项目只使用 **HyperIsland 3.2.1**（MIT 许可时期版本）的界面代码，与 Apache-2.0 **兼容**；
+  相关文件在移植时已做修改，修改内容包括：包名、颜色令牌改为 Miuix 主题色、移除与本项目无关的页面与资源。
+  HyperIsland 自 2026-12-05 起改为 GPL-3.0，**后续版本的代码一概不复用**，以免引入 GPL 传染。
+- 关于页的环境光着色器（`ui/effect/AmbientGlowBackground.kt`）为本项目独立编写，
+  不再包含任何来自 `zeroedx/AppMarket`（无开源许可证）的着色器代码或配色参数。
 - Miuix、Compose、AndroidX、Kotlin 均为 Apache-2.0，与本项目许可一致。
+- 本文件随 APK 打包在 `assets/THIRD-PARTY-NOTICES.md`（应用内「关于 → 第三方许可全文」可查看），
+  并随 GitHub Release 一同分发。
 
 ## MIT License（HyperIsland）
 

@@ -93,6 +93,7 @@ Output: `app/build/outputs/apk/release/app-release.apk`
 ## 📄 License
 
 Licensed under the [Apache License 2.0](LICENSE). Issues and pull requests are welcome.
+Third-party copyrights and licenses are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), bundled with the APK and each Release (also viewable in-app under About → Third-party licenses).
 
 <p align="center">Made with ❤️ for Android users</p>
 

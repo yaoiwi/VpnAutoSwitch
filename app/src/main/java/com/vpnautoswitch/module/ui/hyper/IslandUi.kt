@@ -1,4 +1,4 @@
-// 页面骨架 / 行组件，样式取自 HyperIsland 3.2.1（Apache-2.0）的 MiuixComponents + PreferenceComponents
+// 页面骨架 / 行组件，样式取自 HyperIsland 3.2.1（MIT，后续版本已改为 GPL-3.0，不复用）的 MiuixComponents + PreferenceComponents
 package com.vpnautoswitch.module.ui.hyper
 
 import androidx.compose.foundation.layout.Arrangement

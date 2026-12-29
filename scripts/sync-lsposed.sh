@@ -258,4 +258,16 @@ if [[ "$(json_get "$up" state)" != "uploaded" ]]; then
     exit 1
 fi
 
+if [[ -f THIRD-PARTY-NOTICES.md ]]; then
+    notices=$(curl -sS -m 120 -X POST \
+        -H "Authorization: Bearer $TOKEN" \
+        -H "Accept: application/vnd.github+json" \
+        -H "Content-Type: text/markdown" \
+        --data-binary @"THIRD-PARTY-NOTICES.md" \
+        "https://uploads.github.com/repos/$MODULE_REPO/releases/$rel_id/assets?name=THIRD-PARTY-NOTICES.md" || true)
+    if [[ "$(json_get "$notices" state)" != "uploaded" ]]; then
+        echo "警告：第三方许可声明上传失败：$notices" >&2
+    fi
+fi
+
 echo "✔ $TAG 已同步（$(json_get "$up" size) 字节），模块库会在 5-60 分钟内刷新"

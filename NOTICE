@@ -19,5 +19,10 @@ This product includes or is derived from the following third-party software:
     Copyright compose-miuix-ui contributors
     Licensed under the Apache License, Version 2.0.
 
+Note: only HyperIsland 3.2.1 (MIT-licensed) is used; later GPL-3.0 versions
+of HyperIsland are not reused. The ambient glow shader in
+ui/effect/AmbientGlowBackground.kt is an independent implementation.
+
 Full license texts and the complete dependency list are available in
-THIRD-PARTY-NOTICES.md.
+THIRD-PARTY-NOTICES.md, which is also bundled in the APK and attached to
+each Release.

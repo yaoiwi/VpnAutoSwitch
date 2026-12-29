@@ -64,7 +64,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.vpnautoswitch.module.BuildConfig
 import com.vpnautoswitch.module.R
-import com.vpnautoswitch.module.ui.effect.BgEffectBackground
+import com.vpnautoswitch.module.ui.effect.AmbientGlowBackground
 import com.vpnautoswitch.module.ui.hyper.SettingsAction
 import kotlin.math.cos
 import kotlin.math.sin
@@ -90,21 +90,20 @@ private const val REPO_URL = "https://github.com/yaoiwi/VpnAutoSwitch"
 private const val DEV_URL = "https://github.com/yaoiwi"
 
 private const val CHANGELOG_TIPS =
-    "2.0.0：退出后自动断开改成「全局总开关 + 生效应用名单」——设置页独立分类里打开总开关，再到「生效应用」列表勾选目标应用，只有勾选的应用退出后才断；未勾选（含从未设置过）的应用默认不生效，总开关关闭时一律不生效。旧版单应用覆盖里的开启项会自动迁入名单。注意这仍是实验性功能，依赖各 ROM 的进程分级实现，可能有误断、漏断等 bug，没有需要的用户最好不要开启。\\n" +
+    "2.0.0：退出后自动断开改成「全局总开关 + 生效应用名单」——设置页独立分类里打开总开关，再到「生效应用」列表勾选目标应用，只有勾选的应用退出后才断；未勾选（含从未设置过）的应用默认不生效，总开关关闭时一律不生效。旧版单应用覆盖里的开启项会自动迁入名单。注意这仍是实验性功能，依赖各 ROM 的进程分级实现，可能有误断、漏断等 bug，没有需要的用户最好不要开启。关于页环境光着色器改为独立实现，第三方许可全文见「关于 → 第三方许可全文」。\\n" +
     "1.13.0：新增实验性「退出后自动断开」——目标应用退到后台、进程还活着时 10 秒后断开 VPN，分屏、小窗、画中画、前台服务仍算在场，切回来会取消；默认关闭，在「设置 → 退出后自动断开」开启并勾选生效应用。\\n" +
     "1.12.3：修三处——VPN 已连但 always_on 为空时认不出当前客户端（每 30 秒刷「client is unknown」）；保持关闭期间客户端后台自动重连绕过 stay-off 白挂 83 分钟；目标刚回前台仍在启动宽限内被看门狗按「进程没了」误关。"
 
 private const val ACK_TIPS =
     "本模块的实现离不开这些开源项目，在此致谢：\n\n" +
         "HyperIsland\nMIT License · © 2026 1812z\n" +
-        "液态玻璃导航栏、Lens 折射着色器、模糊顶栏与页面骨架参考 / 移植自该项目。\n" +
+        "液态玻璃导航栏、Lens 折射着色器、模糊顶栏与页面骨架参考 / 移植自 3.2.1（MIT 时期版本）；" +
+        "该项目后续版本改为 GPL-3.0，未再复用。\n" +
         "github.com/1812z/HyperIsland\n\n" +
         "Miuix\nApache License 2.0 · © compose-miuix-ui\n" +
         "界面组件库（Card / TopAppBar / Switch / 图标 / 模糊与着色器）。\n" +
         "github.com/compose-miuix-ui/miuix\n\n" +
-        "AppMarket\n© zeroedx\n" +
-        "关于页的版式与四周环境光着色器参考自该项目。\n" +
-        "github.com/zeroedx/AppMarket\n\n" +
+        "关于页环境光着色器为本项目独立实现，未使用第三方无许可证代码。\n\n" +
         "Jetpack Compose · AndroidX\nApache License 2.0 · © The Android Open Source Project\n" +
         "UI 运行时、Activity Compose、Pager 与 Lifecycle。\n" +
         "developer.android.com/jetpack/androidx\n\n" +
@@ -181,6 +180,7 @@ internal fun AboutPage(
     var dialogTitle by remember { mutableStateOf<String?>(null) }
     var dialogBody by remember { mutableStateOf("") }
     var showChangelog by remember { mutableStateOf(false) }
+    var showNotices by remember { mutableStateOf(false) }
     fun show(title: String, body: String) {
         haptic()
         dialogTitle = title
@@ -264,10 +264,17 @@ internal fun AboutPage(
                     SettingsAction(
                         title = "开源项目与许可",
                         icon = MiuixIcons.Favorites,
-                        summary = "HyperIsland · Miuix · AppMarket · Compose · Kotlin",
+                        summary = "HyperIsland · Miuix · Compose · Kotlin",
                         endIcon = MiuixIcons.Link,
                         endIconSize = 26.dp,
                     ) { show("致谢 · 开源项目", ACK_TIPS) }
+                    SettingsAction(
+                        title = "第三方许可全文",
+                        icon = MiuixIcons.Info,
+                        summary = "MIT / Apache-2.0 许可文本与版权声明",
+                        endIcon = MiuixIcons.Link,
+                        endIconSize = 26.dp,
+                    ) { haptic(); showNotices = true }
                     SettingsAction(
                         title = "使用说明与工作原理",
                         icon = MiuixIcons.Info,
@@ -361,7 +368,7 @@ internal fun AboutPage(
             pageContent()
         }
     } else {
-        BgEffectBackground(
+        AmbientGlowBackground(
             modifier = Modifier.fillMaxSize(),
             alpha = { backgroundAlpha },
             // 老系统没有 AGSL，退回原来的径向渐变，至少不会白一块
@@ -378,18 +385,29 @@ internal fun AboutPage(
         }
     }
     if (showChangelog) {
-        ChangelogDialog(onDismiss = { showChangelog = false })
+        ScrollableTextDialog(
+            title = "更新日志",
+            body = CHANGELOG_TIPS.lines().filter { it.isNotBlank() }.joinToString("\n"),
+            onDismiss = { showChangelog = false },
+        )
+    }
+    if (showNotices) {
+        ScrollableTextDialog(
+            title = "第三方许可全文",
+            body = readThirdPartyNotices(context),
+            onDismiss = { showNotices = false },
+        )
     }
 }
 
 /**
- * 更新日志弹窗。
+ * 可滚动的长文本弹窗（更新日志、第三方许可全文）。
  *
  * 用自绘的 Dialog + LazyColumn：Miuix 的 OverlayDialog 会把 summary 截断成几行，
- * 之前只能看到最近 3 个版本。
+ * 放不下完整许可文本和全部版本记录。
  */
 @Composable
-private fun ChangelogDialog(onDismiss: () -> Unit) {
+private fun ScrollableTextDialog(title: String, body: String, onDismiss: () -> Unit) {
     val colors = MiuixTheme.colorScheme
     Dialog(
         onDismissRequest = onDismiss,
@@ -403,9 +421,9 @@ private fun ChangelogDialog(onDismiss: () -> Unit) {
                 .background(colors.surface)
                 .padding(horizontal = 20.dp, vertical = 18.dp),
         ) {
-            Text(text = "更新日志", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(text = title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(modifier = Modifier.height(12.dp))
-            val lines = remember { CHANGELOG_TIPS.lines().filter { it.isNotBlank() } }
+            val lines = remember(body) { body.lines().filter { it.isNotBlank() } }
             LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
                 items(count = lines.size) { index ->
                     Text(
@@ -427,6 +445,12 @@ private fun ChangelogDialog(onDismiss: () -> Unit) {
     }
 }
 
+/** 读取随 APK 打包的完整第三方许可声明；读取失败时退回应用内致谢文案 */
+private fun readThirdPartyNotices(context: Context): String =
+    runCatching {
+        context.assets.open("THIRD-PARTY-NOTICES.md").bufferedReader().use { it.readText() }
+    }.getOrDefault(ACK_TIPS)
+
 /** 用系统浏览器打开网页 */
 private fun openUrl(context: Context, url: String) {
     try {
@@ -438,7 +462,7 @@ private fun openUrl(context: Context, url: String) {
     }
 }
 
-/** 缓慢流动的环境光背景，对应 HyperIsland 关于页的动态渐变 */
+/** 老系统没有 AGSL 时的静态渐变替身：四团光缓慢漂移，不做噪声调制 */
 @Composable
 private fun AboutBackground(modifier: Modifier = Modifier) {
     val colors = MiuixTheme.colorScheme
@@ -458,8 +482,7 @@ private fun AboutBackground(modifier: Modifier = Modifier) {
         label = "phase",
     )
 
-    // 四团环境光：以应用主题色为基准，往紫 / 青 / 绿各偏一点，
-    // 位置与运动节奏照 HyperIsland 的关于页（四角缓慢漂移）。
+    // 四团环境光：以应用主题色为基准，往紫 / 青 / 绿各偏一点，四角缓慢漂移。
     val c1 = primary
     val c2 = lerp(primary, Color(0xFF7C5CFF), 0.55f)
     val c3 = lerp(primary, Color(0xFF35C1F1), 0.55f)

@@ -177,6 +177,7 @@ jobs:
           path: |
             app/build/outputs/apk/release/*.apk
             app/build/outputs/apk/release/apk-sha256.txt
+            THIRD-PARTY-NOTICES.md
           if-no-files-found: error
 
       # generate_release_notes 只对带 PR 的推送有用。tag 是直接推上去的，
@@ -196,6 +197,7 @@ jobs:
           files: |
             app/build/outputs/apk/release/*.apk
             app/build/outputs/apk/release/apk-sha256.txt
+            THIRD-PARTY-NOTICES.md
           body_path: ${{ runner.temp }}/release-notes.md
 
       # 模块库的 release 和主仓库是两套 tag（134-1.9.12 vs v1.9.12），
