@@ -23,12 +23,25 @@ internal object LogFilter {
     )
 
     /** 日志区顶部的类别标签；[tag] 空表示不过滤 */
-    enum class Tab(val label: String, val tag: String) {
+    enum class Tab(private val labelZh: String, val tag: String) {
         ALL("全部", ""),
         START("启动", "启动"),
         STOP("关闭", "关闭"),
         NET("网络", "网络"),
-        DIAG("诊断", "诊断"),
+        DIAG("诊断", "诊断");
+
+        val label: String
+            get() = if (!L10n.usesEnglish()) {
+                labelZh
+            } else {
+                when (this) {
+                    ALL -> "All"
+                    START -> "Start"
+                    STOP -> "Stop"
+                    NET -> "Network"
+                    DIAG -> "Diagnostics"
+                }
+            }
     }
 
     fun isAbnormal(line: String): Boolean = KEYWORDS.any { line.contains(it, ignoreCase = true) }

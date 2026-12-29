@@ -9,7 +9,7 @@ import java.util.Locale
  *
  * 译文以中文原文为键，查不到时自动回退中文，漏译不会让界面空掉。
  * 语言默认跟随系统；也可在设置里手动指定，切换后重建 Activity 生效。
- * 诊断报告、运行日志保持中文，便于排查问题时对照日志关键词。
+ * 自检与诊断报告同样随语言切换；模块写入的运行日志保持中文，便于对照排查。
  */
 object L10n {
     private const val PREFS = "ui_prefs"
@@ -46,7 +46,8 @@ object L10n {
         else -> Locale.getDefault().language.startsWith("en")
     }
 
-    fun text(zh: String): String = if (usesEnglish()) EN[zh] ?: zh else zh
+    fun text(zh: String): String =
+        if (usesEnglish()) EN[zh] ?: DIAG_EN[zh] ?: zh else zh
 
     fun format(zh: String, vararg args: Any?): String {
         val tpl = text(zh)
@@ -77,6 +78,7 @@ object L10n {
         "1.13.0：新增实验性「退出后自动断开」——目标应用退到后台、进程还活着时 10 秒后断开 VPN，分屏、小窗、画中画、前台服务仍算在场，切回来会取消；默认关闭，在「设置 → 退出后自动断开」开启并勾选生效应用。\\n" to "1.13.0: added experimental \"Disconnect after leaving\" — when a target app goes to the background while its process stays alive, the VPN disconnects after 10 s; split screen, floating windows and picture-in-picture still count as in use, foreground services keep counting as present, and returning cancels it; off by default, enable under Settings → Disconnect after leaving and tick active apps.",
         "2. 在「应用」页选择目标应用、默认 VPN 客户端；需要反向联动时再选「打开时关闭 VPN」的列表。\n" to "2. Select target apps and the default VPN client in Apps; add an Off-when-opened list for reverse linkage if needed.\n",
         "2.0.0：退出后自动断开改成「全局总开关 + 生效应用名单」——设置页独立分类里打开总开关，再到「生效应用」列表勾选目标应用，只有勾选的应用退出后才断；未勾选（含从未设置过）的应用默认不生效，总开关关闭时一律不生效。旧版单应用覆盖里的开启项会自动迁入名单。注意这仍是实验性功能，依赖各 ROM 的进程分级实现，可能有误断、漏断等 bug，没有需要的用户最好不要开启。关于页环境光着色器改为独立实现，第三方许可全文见「关于 → 第三方许可全文」。\\n" to "2.0.0: \"Disconnect after leaving\" now uses a global master switch plus an active-app list — turn on the switch in its own settings section, then tick target apps under Active apps; only ticked apps disconnect after leaving. Unticked apps (including never-configured ones) do nothing by default, and nothing works while the master switch is off. Enabled items from the old per-app override migrate into the list automatically. Note this is still experimental and depends on each ROM's process classification, so false or missed disconnects are possible; users without a real need should leave it off. The About-page ambient glow shader is now an independent implementation; see About → Third-party licenses for the full notices.",
+        "2.0.1：英文界面补全「一键自检」与诊断报告——检查项、一句话结论、规则说明、卡点、失败归因、首页状态卡和日志分类标签都会随语言切换；模块写入的运行日志仍保持中文，便于对照排查。\\n" to "2.0.1: English UI now covers Self-check and the diagnostics report — check items, verdicts, rule details, blockers, failure causes, the Home status card and log category tabs all follow the language; runtime logs written by the module stay in Chinese for troubleshooting.\\n",
         "3. 打开目标应用 → 自动连接 VPN；从最近任务里划掉它 → 自动断开（默认即使进程还在）。\n" to "3. Open a target app → VPN connects; swipe it from recents → VPN disconnects (by default even if the process is alive).\n",
         "MIT / Apache-2.0 许可文本与版权声明" to "MIT / Apache-2.0 license texts and copyright notices",
         "Material 3 界面" to "Material 3 interface",

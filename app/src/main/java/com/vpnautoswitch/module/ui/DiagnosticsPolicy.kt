@@ -67,16 +67,16 @@ object DiagnosticsPolicy {
 
     /** 规则 key 转成一句人能读懂的话 */
     fun ruleLabel(rule: String): String = when (rule) {
-        "target" -> "目标应用 → 应连接"
-        "wifiOn" -> "Wi-Fi 规则 → 应连接"
-        "offTarget" -> "打开即关闭 → 应断开"
-        "wifiOff" -> "Wi-Fi 规则 → 应断开"
-        "networkDisabled" -> "当前网络已停用自动开关"
-        "userOff" -> "手动断开 → 等待重新打开"
-        "paused" -> "已暂停 → 不干预"
-        "disabled" -> "未启用或未选客户端"
-        "idle" -> "没有触发条件"
-        "" -> "尚未收到规则"
+        "target" -> L("目标应用 → 应连接")
+        "wifiOn" -> L("Wi-Fi 规则 → 应连接")
+        "offTarget" -> L("打开即关闭 → 应断开")
+        "wifiOff" -> L("Wi-Fi 规则 → 应断开")
+        "networkDisabled" -> L("当前网络已停用自动开关")
+        "userOff" -> L("手动断开 → 等待重新打开")
+        "paused" -> L("已暂停 → 不干预")
+        "disabled" -> L("未启用或未选客户端")
+        "idle" -> L("没有触发条件")
+        "" -> L("尚未收到规则")
         else -> rule
     }
 
@@ -256,21 +256,21 @@ object DiagnosticsPolicy {
         val age = heartbeatAge(heartbeat, now)
 
         val headline = when {
-            !fresh && heartbeat == 0L -> "等待注入"
-            !fresh -> "模块未运行"
-            state == ModuleState.OLD_CODE -> "运行中（旧代码）"
-            paused -> "已暂停"
-            else -> "运行中"
+            !fresh && heartbeat == 0L -> L("等待注入")
+            !fresh -> L("模块未运行")
+            state == ModuleState.OLD_CODE -> L("运行中（旧代码）")
+            paused -> L("已暂停")
+            else -> L("运行中")
         }
 
         val subtitle = when {
             !fresh && heartbeat == 0L ->
-                "超过 90 秒没有收到系统框架心跳，去 LSPosed 里检查作用域并重启"
-            !fresh -> "心跳已中断，最后一次是 ${formatAge(age)}前"
+                L("超过 90 秒没有收到系统框架心跳，去 LSPosed 里检查作用域并重启")
+            !fresh -> Lf("心跳已中断，最后一次是 %s前", formatAge(age))
             state == ModuleState.OLD_CODE ->
-                "App 是 v$appVersion，系统框架仍是 v$moduleVersion，重启手机后生效"
-            paused -> "快捷磁贴暂停了自动联动，点「恢复联动」或磁贴恢复"
-            else -> "心跳 ${formatAge(age)}前 · 当前网络 $network"
+                Lf("App 是 v%s，系统框架仍是 v%s，重启手机后生效", appVersion, moduleVersion)
+            paused -> L("快捷磁贴暂停了自动联动，点「恢复联动」或磁贴恢复")
+            else -> Lf("心跳 %s前 · 当前网络 %s", formatAge(age), network)
         }
 
         val hasForeground = foreground.isNotBlank()
@@ -282,19 +282,19 @@ object DiagnosticsPolicy {
             subtitle = subtitle,
             foreground = when {
                 // 模块没在跑时，残留的前台包名不可信
-                !fresh -> "未知"
+                !fresh -> L("未知")
                 hasForeground -> foreground
-                else -> "无（当前没有目标应用在前台）"
+                else -> L("无（当前没有目标应用在前台）")
             },
             rule = when {
-                !fresh -> "未知"
-                ruleDetail.isNotBlank() -> ruleLabel(activeRule) + " · " + ruleDetail
+                !fresh -> L("未知")
+                ruleDetail.isNotBlank() -> ruleLabel(activeRule) + " · " + diagText(ruleDetail)
                 else -> ruleLabel(activeRule)
             },
             actual = when {
-                !fresh -> "未知"
-                vpnConnected -> "已连接"
-                else -> "未连接"
+                !fresh -> L("未知")
+                vpnConnected -> L("已连接")
+                else -> L("未连接")
             },
             actualTone = when {
                 !fresh -> Tone.MUTED
@@ -302,14 +302,16 @@ object DiagnosticsPolicy {
                 vpnConnected && wantsVpn -> Tone.NORMAL
                 else -> Tone.MUTED
             },
-            lastAction = lastEvent(log).ifBlank { "暂无记录" },
+            lastAction = lastEvent(log).ifBlank { L("暂无记录") },
             // 「命中规则 + 未连接」时补一句卡在哪：模块自己报的优先，
             // 老版本模块不上报这一项，就退回用客户端就绪状态兜一句
-            blocked = when {
-                !fresh || vpnConnected -> ""
-                blocked.isNotBlank() -> blocked
-                else -> readinessAdvice(readiness)
-            },
+            blocked = diagText(
+                when {
+                    !fresh || vpnConnected -> ""
+                    blocked.isNotBlank() -> blocked
+                    else -> readinessAdvice(readiness)
+                }
+            ),
             blockedTone = when {
                 !fresh || vpnConnected -> Tone.MUTED
                 blockNeedsUser -> Tone.WARN
@@ -328,14 +330,14 @@ object DiagnosticsPolicy {
             .firstOrNull { it.name == name } ?: return ""
         // STOPPED 模块每次启动前都会自己清掉，不算卡住；UNKNOWN 说不清，都不占这一行
         if (!policy.needsUser(state)) return ""
-        return policy.advice(state)
+        return diagText(policy.advice(state))
     }
 
     private fun formatAge(ms: Long): String = when {
-        ms < 1_000L -> "刚刚"
-        ms < 60_000L -> "${ms / 1_000L} 秒"
-        ms < 3_600_000L -> "${ms / 60_000L} 分钟"
-        else -> "${ms / 3_600_000L} 小时"
+        ms < 1_000L -> L("刚刚")
+        ms < 60_000L -> Lf("%s 秒", ms / 1_000L)
+        ms < 3_600_000L -> Lf("%s 分钟", ms / 60_000L)
+        else -> Lf("%s 小时", ms / 3_600_000L)
     }
 
     // ------------------------------------------------------------ 一句话结论
@@ -381,21 +383,21 @@ object DiagnosticsPolicy {
         val recentFailure = streak > 0 && failureIsRecent(input.failureAgeMs)
         return when {
             input.moduleState == ModuleState.NEVER ->
-                "模块还没运行过。在 LSPosed 里只勾「系统框架」，然后重启手机。"
+                L("模块还没运行过。在 LSPosed 里只勾「系统框架」，然后重启手机。")
             input.moduleState == ModuleState.OLD_CODE ->
-                "系统里跑的还是旧版本模块。重启手机让新版本生效。"
+                L("系统里跑的还是旧版本模块。重启手机让新版本生效。")
             input.moduleState == ModuleState.STALE ->
-                "模块心跳停了，可能被系统回收。重启手机；反复出现的话把这份报告发出来。"
+                L("模块心跳停了，可能被系统回收。重启手机；反复出现的话把这份报告发出来。")
             input.hookHealth == HookHealth.BROKEN ->
-                "模块在跑，但关键 hook 没挂上，自动开关会失效。重启手机；还不行就检查 LSPosed 作用域是不是只有「系统框架」。"
+                L("模块在跑，但关键 hook 没挂上，自动开关会失效。重启手机；还不行就检查 LSPosed 作用域是不是只有「系统框架」。")
             input.hookHealth == HookHealth.DEGRADED ->
-                "进程死亡检测正常，但「划掉最近任务」那条 hook 没挂上：上滑清理不会触发断开，按返回键退出仍然有效。"
+                L("进程死亡检测正常，但「划掉最近任务」那条 hook 没挂上：上滑清理不会触发断开，按返回键退出仍然有效。")
             input.vpnInstalled == false ->
-                "选的 VPN 客户端没装。去设置里重新选一个。"
+                L("选的 VPN 客户端没装。去设置里重新选一个。")
             input.vpnHasService == false ->
-                "这个客户端没有声明 VpnService，模块拉不起来。换一个客户端。"
+                L("这个客户端没有声明 VpnService，模块拉不起来。换一个客户端。")
             input.paused ->
-                "自动联动被快捷开关暂停了，恢复后才会自动开关。"
+                L("自动联动被快捷开关暂停了，恢复后才会自动开关。")
             // 排在「连续 N 次拉不起客户端」之前：固定成 service 时失败原因不是
             // 自启或电池优化，而是这条路本身走不通，给的下一步也不一样
             serviceCannotTunnel(
@@ -407,36 +409,35 @@ object DiagnosticsPolicy {
                 expectsOn = input.expectsOn && !input.ruleIdle,
                 recentFailure = recentFailure,
             ) ->
-                "启动方式被固定成 VpnService，隧道一直没建立。这个客户端可能只认自己的启动广播" +
-                    "——到「客户端适配」测一次外部控制，成功后模块会自动改用这种方式。"
+                L("启动方式被固定成 VpnService，隧道一直没建立。这个客户端可能只认自己的启动广播——到「客户端适配」测一次外部控制，成功后模块会自动改用这种方式。")
             recentFailure && streak >= 2 && input.expectsOn && !input.vpnConnected &&
                 input.failureStage == "enable" ->
-                "连续 $streak 次拉不起客户端。看日志里「拉起前包状态」：被强停就要放自启，后台受限就要关电池优化。"
+                Lf("连续 %s 次拉不起客户端。看日志里「拉起前包状态」：被强停就要放自启，后台受限就要关电池优化。", streak)
             recentFailure && !input.expectsOn && !input.ruleIdle && input.vpnConnected &&
                 input.failureStage == "stop" ->
-                "规则要求断开，但最近 $streak 次都没关掉。到「客户端适配」测一次外部控制，成功后模块会改走这条路关。"
+                Lf("规则要求断开，但最近 %s 次都没关掉。到「客户端适配」测一次外部控制，成功后模块会改走这条路关。", streak)
             recentFailure && streak >= 2 && input.expectsOn && !input.vpnConnected ->
-                "最近 $streak 次切换失败（${failureStageLabel(input.failureStage)}）。看日志确认卡在哪一步。"
+                Lf("最近 %s 次切换失败（%s）。看日志确认卡在哪一步。", streak, failureStageLabel(input.failureStage))
             input.expectsOn && !input.ruleIdle && !input.vpnConnected &&
                 input.vpnPackage.isNotEmpty() && input.alwaysOnApp == input.vpnPackage ->
-                "系统常驻 VPN 已经指向客户端，但隧道没建立。可能还在连；一直这样就在客户端里点一次连接，先确认它自己能连上。"
+                L("系统常驻 VPN 已经指向客户端，但隧道没建立。可能还在连；一直这样就在客户端里点一次连接，先确认它自己能连上。")
             !input.expectsOn && !input.ruleIdle && input.vpnConnected ->
-                "规则要求断开，系统里仍有 VPN 隧道。可能是别的 VPN，也可能关闭还没完成。"
+                L("规则要求断开，系统里仍有 VPN 隧道。可能是别的 VPN，也可能关闭还没完成。")
             input.ruleIdle && !input.vpnConnected ->
-                "当前没有目标应用或触发条件，VPN 保持断开属于正常；如果正在打开目标应用，可能还在启动中，过两秒再刷新。"
+                L("当前没有目标应用或触发条件，VPN 保持断开属于正常；如果正在打开目标应用，可能还在启动中，过两秒再刷新。")
             input.ruleIdle ->
-                "当前没有目标应用或触发条件，VPN 仍连着：可能正在关闭，或这是手动连上的隧道。"
+                L("当前没有目标应用或触发条件，VPN 仍连着：可能正在关闭，或这是手动连上的隧道。")
             input.expectsOn && !input.vpnConnected ->
-                "规则要求开启，系统还没指向客户端。模块正在切换，过几秒刷新看看。"
-            else -> "各项正常。"
+                L("规则要求开启，系统还没指向客户端。模块正在切换，过几秒刷新看看。")
+            else -> L("各项正常。")
         }
     }
 
     private fun failureStageLabel(stage: String): String = when (stage) {
-        "enable" -> "拉起客户端"
-        "stop" -> "关闭 VPN"
-        "forceStop" -> "强制停止客户端"
-        else -> "开关 VPN"
+        "enable" -> L("拉起客户端")
+        "stop" -> L("关闭 VPN")
+        "forceStop" -> L("强制停止客户端")
+        else -> L("开关 VPN")
     }
 
     /**
@@ -451,17 +452,17 @@ object DiagnosticsPolicy {
         if (reason.isEmpty()) return ""
         return when {
             reason.endsWith(TASK_REMOVED) ->
-                "划掉任务（${reason.removeSuffix(TASK_REMOVED)}）"
+                Lf("划掉任务（%s）", reason.removeSuffix(TASK_REMOVED))
             reason.startsWith("opened ") ->
-                "打开即关闭（${reason.removePrefix("opened ")}）"
+                Lf("打开即关闭（%s）", reason.removePrefix("opened "))
             reason.startsWith("wifi off:") ->
-                "Wi-Fi 关闭：${reason.removePrefix("wifi off:").trim()}"
-            reason == "wifi off" -> "Wi-Fi 关闭"
-            reason == "network type disabled" -> "当前网络类型不允许"
-            reason == "screen off" -> "息屏"
-            reason == "module disabled" -> "模块被停用"
-            reason == "automation resumed without target" -> "恢复自动化时没有目标应用"
-            reason == "disable" -> "手动关闭"
+                Lf("Wi-Fi 关闭：%s", reason.removePrefix("wifi off:").trim())
+            reason == "wifi off" -> L("Wi-Fi 关闭")
+            reason == "network type disabled" -> L("当前网络类型不允许")
+            reason == "screen off" -> L("息屏")
+            reason == "module disabled" -> L("模块被停用")
+            reason == "automation resumed without target" -> L("恢复自动化时没有目标应用")
+            reason == "disable" -> L("手动关闭")
             else -> reason
         }
     }
