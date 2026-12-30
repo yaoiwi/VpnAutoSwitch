@@ -1,5 +1,6 @@
 package com.vpnautoswitch.module
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -137,6 +138,7 @@ class VpnTileService : TileService() {
         return heartbeat > 0L && now >= heartbeat && now - heartbeat <= 60_000L
     }
 
+    @SuppressLint("StartActivityAndCollapseDeprecated")
     private fun openApp() {
         val intent = Intent(this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

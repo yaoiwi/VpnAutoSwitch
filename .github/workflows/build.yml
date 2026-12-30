@@ -134,7 +134,13 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:test --no-daemon
 
+      - name: Android Lint
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:lintDebug --no-daemon
+
       - name: Build release
+        if: ${{ github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' }}
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -142,6 +148,7 @@ jobs:
         run: ./gradlew assembleRelease --no-daemon
 
       - name: Verify APK signature
+        if: ${{ github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' }}
         run: |
           set -euo pipefail
           SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
@@ -157,6 +164,7 @@ jobs:
           done
 
       - name: Name the APK with its version
+        if: ${{ github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' }}
         run: |
           set -euo pipefail
           VERSION="$(./gradlew -q :app:printVersionName | tail -n 1 | tr -d '[:space:]')"
@@ -165,12 +173,14 @@ jobs:
           ls -l
 
       - name: Write APK checksum
+        if: ${{ github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' }}
         run: |
           cd app/build/outputs/apk/release
           sha256sum *.apk > apk-sha256.txt
           cat apk-sha256.txt
 
       - name: Upload APK
+        if: ${{ github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' }}
         uses: actions/upload-artifact@v4
         with:
           name: VpnAutoSwitch-apk

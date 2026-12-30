@@ -12,6 +12,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Process
 import android.provider.Settings
+import com.vpnautoswitch.module.ui.L
+import com.vpnautoswitch.module.ui.L10n
+import com.vpnautoswitch.module.ui.diagText
 import org.json.JSONObject
 
 /**
@@ -62,8 +65,10 @@ class StatusNotifyReceiver : BroadcastReceiver() {
          * 读模块留下的那份内容，补一次通知。
          *
          * 只在 App 真正启动时调：用户打开应用，看到的第一眼就该是当前状态。
+         * [force] 用于切换语言后按新语言重绘已在通知栏里的那条：跳过「十分钟保鲜」
+         * 判断，否则状态长期不变时不会重画、语言一直停在旧的。
          */
-        fun replay(context: Context) {
+        fun replay(context: Context, force: Boolean = false) {
             val raw = try {
                 Settings.Secure.getString(
                     context.contentResolver,
@@ -84,7 +89,7 @@ class StatusNotifyReceiver : BroadcastReceiver() {
                 return
             }
             val at = json.optLong("at", 0L)
-            if (at <= 0L || System.currentTimeMillis() - at > REPLAY_MAX_AGE_MS) return
+            if (at <= 0L || (!force && System.currentTimeMillis() - at > REPLAY_MAX_AGE_MS)) return
 
             render(
                 context,
@@ -114,6 +119,12 @@ class StatusNotifyReceiver : BroadcastReceiver() {
             paused: Boolean,
         ) {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            // 通知内容由 App 进程渲染，语言偏好以 ui_prefs 为准；Receiver 起来时可能
+            // 还没经过 MainActivity，先初始化一次，避免手动语言被当成「跟随系统」
+            L10n.init(context)
+            // 模块写入的标题/正文是中文原文：标题查固定表，正文按句式翻（含规则说明等动态部分）
+            val shownTitle = L(title)
+            val shownText = diagText(text)
 
             // Android 13 起没有运行时授权时 notify 会被静默丢弃，提前返回省得白跑
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -127,8 +138,8 @@ class StatusNotifyReceiver : BroadcastReceiver() {
                 ensureChannel(manager)
                 val builder = Notification.Builder(context, CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_stat_vpn_key)
-                    .setContentTitle(title)
-                    .setContentText(text)
+                    .setContentTitle(shownTitle)
+                    .setContentText(shownText)
                     // 内容可能在锁屏上被看到，别把 Wi-Fi 名称之类的东西挂上去
                     .setVisibility(Notification.VISIBILITY_PRIVATE)
                     .setOngoing(true)
@@ -163,7 +174,7 @@ class StatusNotifyReceiver : BroadcastReceiver() {
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            val label = if (paused) "恢复联动" else "暂停联动"
+            val label = if (paused) L("恢复联动") else L("暂停联动")
             return Notification.Action.Builder(null, label, pi).build()
         }
 
@@ -171,11 +182,11 @@ class StatusNotifyReceiver : BroadcastReceiver() {
             // 只建一次；已存在时系统会忽略重复创建
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "运行状态",
+                L("运行状态"),
                 // LOW：不响、不弹横幅，只在通知栏里挂着
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = "显示 VPN 当前是否连接，以及命中的规则"
+                description = L("显示 VPN 当前是否连接，以及命中的规则")
                 setShowBadge(false)
             }
             manager.createNotificationChannel(channel)

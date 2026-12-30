@@ -1,5 +1,6 @@
 package com.vpnautoswitch.module.system
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -241,6 +242,7 @@ private fun Engine.readBssid(ctx: Context): String? = try {
     null
 }
 
+@SuppressLint("MissingPermission")
 private fun Engine.readSsid(ctx: Context): String? {
     val wm = wifiManager(ctx) ?: return null
     val info = try {

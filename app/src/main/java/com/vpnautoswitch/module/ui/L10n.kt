@@ -2,6 +2,7 @@ package com.vpnautoswitch.module.ui
 
 import android.app.Activity
 import android.content.Context
+import com.vpnautoswitch.module.Config
 import java.util.Locale
 
 /**
@@ -14,9 +15,9 @@ import java.util.Locale
 object L10n {
     private const val PREFS = "ui_prefs"
     private const val KEY = "language"
-    const val LANG_SYSTEM = "system"
-    const val LANG_ZH = "zh"
-    const val LANG_EN = "en"
+    const val LANG_SYSTEM = Config.LANGUAGE_SYSTEM
+    const val LANG_ZH = Config.LANGUAGE_ZH
+    const val LANG_EN = Config.LANGUAGE_EN
 
     @Volatile
     private var chosen: String = LANG_SYSTEM
@@ -40,19 +41,31 @@ object L10n {
         (context as? Activity)?.recreate()
     }
 
-    fun usesEnglish(): Boolean = when (chosen) {
+    fun usesEnglish(): Boolean = englishFor(chosen)
+
+    /**
+     * 按指定语言判断是否英文，不依赖本进程的 [chosen]。
+     *
+     * 模块侧的 Toast 在 system_server 里弹出，读不到 App 的 ui_prefs，只能拿配置里
+     * 同步过来的语言值；传 [LANG_SYSTEM] 时用该进程的系统 Locale 判断。
+     */
+    fun englishFor(language: String): Boolean = when (language) {
         LANG_EN -> true
         LANG_ZH -> false
         else -> Locale.getDefault().language.startsWith("en")
     }
 
-    fun text(zh: String): String =
-        if (usesEnglish()) EN[zh] ?: DIAG_EN[zh] ?: zh else zh
+    fun textFor(language: String, zh: String): String =
+        if (englishFor(language)) EN[zh] ?: DIAG_EN[zh] ?: zh else zh
 
-    fun format(zh: String, vararg args: Any?): String {
-        val tpl = text(zh)
+    fun formatFor(language: String, zh: String, vararg args: Any?): String {
+        val tpl = textFor(language, zh)
         return if (args.isEmpty()) tpl else String.format(Locale.US, tpl, *args)
     }
+
+    fun text(zh: String): String = textFor(chosen, zh)
+
+    fun format(zh: String, vararg args: Any?): String = formatFor(chosen, zh, *args)
 
     private val EN: Map<String, String> = mapOf(
         "   同时选了多个目标时，划掉后何时断可以在「设置 → 高级 → 关闭与断开」里选：" to "   With multiple targets selected, choose when swiping disconnects in Settings → Advanced → Closing & disconnecting:",
@@ -78,6 +91,7 @@ object L10n {
         "1.13.0：新增实验性「退出后自动断开」——目标应用退到后台、进程还活着时 10 秒后断开 VPN，分屏、小窗、画中画、前台服务仍算在场，切回来会取消；默认关闭，在「设置 → 退出后自动断开」开启并勾选生效应用。\\n" to "1.13.0: added experimental \"Disconnect after leaving\" — when a target app goes to the background while its process stays alive, the VPN disconnects after 10 s; split screen, floating windows and picture-in-picture still count as in use, foreground services keep counting as present, and returning cancels it; off by default, enable under Settings → Disconnect after leaving and tick active apps.",
         "2. 在「应用」页选择目标应用、默认 VPN 客户端；需要反向联动时再选「打开时关闭 VPN」的列表。\n" to "2. Select target apps and the default VPN client in Apps; add an Off-when-opened list for reverse linkage if needed.\n",
         "2.0.0：退出后自动断开改成「全局总开关 + 生效应用名单」——设置页独立分类里打开总开关，再到「生效应用」列表勾选目标应用，只有勾选的应用退出后才断；未勾选（含从未设置过）的应用默认不生效，总开关关闭时一律不生效。旧版单应用覆盖里的开启项会自动迁入名单。注意这仍是实验性功能，依赖各 ROM 的进程分级实现，可能有误断、漏断等 bug，没有需要的用户最好不要开启。关于页环境光着色器改为独立实现，第三方许可全文见「关于 → 第三方许可全文」。\\n" to "2.0.0: \"Disconnect after leaving\" now uses a global master switch plus an active-app list — turn on the switch in its own settings section, then tick target apps under Active apps; only ticked apps disconnect after leaving. Unticked apps (including never-configured ones) do nothing by default, and nothing works while the master switch is off. Enabled items from the old per-app override migrate into the list automatically. Note this is still experimental and depends on each ROM's process classification, so false or missed disconnects are possible; users without a real need should leave it off. The About-page ambient glow shader is now an independent implementation; see About → Third-party licenses for the full notices.",
+        "2.0.2：英文界面补全常驻状态通知与模块侧提示——通知标题与正文、通知渠道、暂停/恢复按钮，以及 VPN 开关和规则组切换的 Toast 都会跟随语言；主页状态轮询改为仅前台运行，首屏与配置写入改为异步，导出配置不再包含外部控制口令。\\n" to "2.0.2: English UI now covers the ongoing status notification and module-side prompts — notification title/text, channel, Pause/Resume action, plus VPN on/off and rule-switch toasts all follow the language; the Home status poll now runs in the foreground only, first-screen loading and config writes are asynchronous, and exported configs no longer include the external control token.\\n",
         "2.0.1：英文界面补全「一键自检」与诊断报告——检查项、一句话结论、规则说明、卡点、失败归因、首页状态卡和日志分类标签都会随语言切换；模块写入的运行日志仍保持中文，便于对照排查。\\n" to "2.0.1: English UI now covers Self-check and the diagnostics report — check items, verdicts, rule details, blockers, failure causes, the Home status card and log category tabs all follow the language; runtime logs written by the module stay in Chinese for troubleshooting.\\n",
         "3. 打开目标应用 → 自动连接 VPN；从最近任务里划掉它 → 自动断开（默认即使进程还在）。\n" to "3. Open a target app → VPN connects; swipe it from recents → VPN disconnects (by default even if the process is alive).\n",
         "MIT / Apache-2.0 许可文本与版权声明" to "MIT / Apache-2.0 license texts and copyright notices",
@@ -134,7 +148,7 @@ object L10n {
         "使用说明与工作原理" to "Usage & how it works",
         "例如「内网穿透」" to "e.g. \"Intranet\"",
         "保存" to "Save",
-        "保存为 JSON 文件，方便备份或换机" to "Save to a JSON file for backup or migration",
+        "保存为 JSON 文件，方便备份或换机（不含外部控制口令）" to "Save to a JSON file for backup or migration (external control token excluded)",
         "修改桌面图标失败" to "Failed to change the home screen icon",
         "允许" to "Allow",
         "允许短暂打开 VPN 客户端界面" to "Allow briefly opening the VPN client UI",
@@ -541,6 +555,14 @@ object L10n {
         "简体中文" to "简体中文",
         "English" to "English",
         "跟随系统（当前：%s）" to "Follow system (currently: %s)",
+        "VPN 已开启" to "VPN connected",
+        "VPN 已关闭" to "VPN disconnected",
+        "正在切换到%s" to "Switching to %s",
+        "已切换到%s" to "Switched to %s",
+        "运行状态" to "Status",
+        "显示 VPN 当前是否连接，以及命中的规则" to "Shows whether the VPN is connected and which rule matched",
+        "暂停联动" to "Pause automation",
+        "运行日志正文始终为中文，便于对照排查；界面上的标签与按钮会随语言切换。" to "Runtime logs stay in Chinese for troubleshooting; labels and buttons follow the UI language.",
     )
 }
 

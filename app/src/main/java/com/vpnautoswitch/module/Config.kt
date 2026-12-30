@@ -175,11 +175,18 @@ data class Config(
      */
     val closeOnBackgroundApps: Set<String> = emptySet(),
     /**
+     * 界面语言：system（跟随系统） / zh / en。
+     *
+     * 模块运行在 system_server，读不到 App 的 ui_prefs；模块侧弹的 Toast 需要这份拷贝。
+     * 设置页切换语言时同步写入，App 启动时再以 ui_prefs 为准对齐一次。
+     */
+    val language: String = LANGUAGE_SYSTEM,
+    /**
      * Tasker / MacroDroid 外部控制口令。
      *
      * 空字符串表示不启用外部控制（默认）：ExternalCommandReceiver 会直接忽略所有广播。
      * 设置一个非空口令后，第三方广播必须带同样的 extra 才会被转发给模块。
-     * 放在 config 里随其它设置一起备份，导入导出不用单独处理。
+     * 放在 config 里随其它设置一起保存；导出备份时会剔除，避免口令跟着 JSON 外流。
      */
     val externalToken: String = "",
 ) {
@@ -329,6 +336,7 @@ data class Config(
             o.put("closeOnBgApps", JSONArray(closeOnBackgroundApps.sorted()))
         }
         if (externalToken.isNotEmpty()) o.put("extToken", externalToken)
+        o.put("lang", language)
         return o.toString()
     }
 
@@ -354,8 +362,24 @@ data class Config(
          * 10：多了退出断开的单应用生效名单（closeOnBgApps），配合全局总闸使用；
          *   未勾选的应用默认不生效。旧版 10 的覆盖对象（closeOnBgOverride）读取时
          *   会把 true 项迁进名单，旧版模块读到新字段只会忽略数组。
+         * 11：多了界面语言（lang），供 system_server 侧的 Toast 跟随 App 语言。
+         *   缺省 system，旧模块读到只会忽略这个键。
          */
-        const val SCHEMA = 10
+        const val SCHEMA = 11
+
+        /** 界面语言：跟随系统 */
+        const val LANGUAGE_SYSTEM = "system"
+
+        /** 界面语言：简体中文 */
+        const val LANGUAGE_ZH = "zh"
+
+        /** 界面语言：English */
+        const val LANGUAGE_EN = "en"
+
+        internal fun normalizeLanguage(raw: String): String = when (raw) {
+            LANGUAGE_ZH, LANGUAGE_EN -> raw
+            else -> LANGUAGE_SYSTEM
+        }
 
         /** 界面风格：HyperOS / Miuix 那套 */
         const val THEME_HYPER = "hyper"
@@ -452,6 +476,7 @@ data class Config(
                     closeOnBackground = o.optBoolean("closeOnBg", false),
                     closeOnBackgroundApps = readBackgroundApps(o),
                     externalToken = o.optString("extToken", ""),
+                    language = normalizeLanguage(o.optString("lang", LANGUAGE_SYSTEM)),
                     darkMode = when (o.optString("darkMode", "system")) {
                         "dark" -> "dark"
                         "light" -> "light"
@@ -564,10 +589,12 @@ data class Config(
         }
 
         fun save(ctx: Context, config: Config) {
+            // apply 而不是 commit：ConfigProvider 在同一进程读 SharedPreferences 内存值，
+            // 写完立刻可见；磁盘落盘交给系统调度，避免主线程改设置时同步等 IO
             ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
                 .putString(KEY_JSON, config.toJson())
-                .commit()
+                .apply()
         }
     }
 }

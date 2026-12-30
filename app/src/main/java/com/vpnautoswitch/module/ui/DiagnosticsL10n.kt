@@ -188,12 +188,8 @@ internal val DIAG_EN: Map<String, String> = mapOf(
     "心跳 %s前 · 当前网络 %s" to "Heartbeat %s ago · current network %s",
     "无（当前没有目标应用在前台）" to "None (no target app in foreground)",
     "已连接" to "Connected",
-    "未连接" to "Not connected",
     "刚刚" to "just now",
     "%s 秒" to "%s s",
-    "%s 分钟" to "%s min",
-    "%s 小时" to "%s h",
-    "未知" to "Unknown",
 
     // ---- DiagnosticsPolicy.conclusion ----
     "模块还没运行过。在 LSPosed 里只勾「系统框架」，然后重启手机。" to
@@ -431,8 +427,6 @@ internal val DIAG_EN: Map<String, String> = mapOf(
     "模块尚未上报" to "Not reported by module",
     "目标应用：%s · 打开即关闭：%s · Wi-Fi 开/关：%s/%s" to
         "Target apps: %s · Off when opened: %s · Wi-Fi on/off: %s/%s",
-    " · 离开即断开" to " · disconnect on leave",
-    " · 离开即恢复" to " · reconnect on leave",
     " · Wi-Fi %s 个" to " · %s Wi-Fi",
     " · 已停用" to " · disabled",
     "规则组「%s」：%s · %s 个应用%s%s" to "Rule group \"%s\": %s · %s apps%s%s",

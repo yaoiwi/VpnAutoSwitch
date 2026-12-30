@@ -477,14 +477,6 @@ internal object Engine {
     /** 主链结束后要接力的守卫请求；主链没跑完之前先存着，别提前开窗 */
     internal var pendingGuard: GuardRequest? = null
 
-    internal data class GuardRequest(
-        val vpnPackage: String,
-        val generation: Int,
-        val tookOwnership: Boolean,
-        val wasActive: Boolean,
-        val wasUserOff: Boolean,
-    )
-
     /**
      * 主链和守卫都收尾后再预热客户端进程；在那之前只记着这个请求。
      *
@@ -493,12 +485,6 @@ internal object Engine {
      * 结果正常关闭也要等半分钟才变热，等于白开这个开关。
      */
     internal var pendingPrewarm: PrewarmRequest? = null
-
-    internal data class PrewarmRequest(
-        val vpnPackage: String,
-        /** 最早动手的时刻：给客户端一点时间把隧道拆干净 */
-        val notBefore: Long,
-    )
 
     /** 锁屏已到点、正在保持断开：期间不自动重连，直到用户解锁 */
     internal var screenOffActive = false
@@ -768,12 +754,6 @@ internal object Engine {
     internal var automationPaused = false
 
     /** 初始化还没完成时按顺序缓存事件，避免先操作 VPN、随后又被 boot 清理掉 */
-    internal sealed interface PendingEvent {
-        data class Foreground(val packageName: String) : PendingEvent
-        data class Died(val packageName: String, val detail: String? = null) : PendingEvent
-        data class TaskRemoved(val packageName: String) : PendingEvent
-    }
-
     internal val pendingEvents = ArrayDeque<PendingEvent>()
 
     /** 本轮是通过哪种外部方式发起启动的，连上后据此记住该客户端 */
@@ -789,16 +769,6 @@ internal object Engine {
      */
     internal var pendingExternalModeAt = 0L
 
-    /**
-     * 记下「这一刀是谁发的」，并记时刻。
-     *
-     * 统一入口，避免再出现只在某几处写模式、不写时刻的漏网。
-     */
-    internal fun markPendingExternalMode(mode: String?) {
-        pendingExternalMode = mode
-        pendingExternalModeAt = if (mode == null) 0L else SystemClock.elapsedRealtime()
-    }
-
     internal var failureStreak = 0
     internal var failureLogged = false
 
@@ -813,19 +783,6 @@ internal object Engine {
 
     /** 观察结果的有效期：超过十秒就是上一轮的事了，不能拿来解释现在这次失败 */
     internal const val START_OUTCOME_TTL_MS = 10_000L
-
-    internal fun noteStartOutcome(outcome: String) {
-        lastStartOutcome = outcome
-        lastStartOutcomeAt = SystemClock.elapsedRealtime()
-    }
-
-    /** 十秒内的观察结果才算数；过时或没观察过返回空串 */
-    internal fun freshStartOutcome(now: Long): String =
-        if (lastStartOutcomeAt != 0L && now - lastStartOutcomeAt <= START_OUTCOME_TTL_MS) {
-            lastStartOutcome
-        } else {
-            ""
-        }
 
     /** 当前连着的 Wi-Fi 名称（不带引号）；非 Wi-Fi 时为 null */
     internal var currentSsid: String? = null
@@ -906,21 +863,4 @@ internal object Engine {
     /** 时段边界到点时重评估；具体逻辑在 EngineSchedule.kt */
     internal val scheduleTick = Runnable { onScheduleBoundary() }
 
-    // ---------------------------------------------------------------- 工具
-
-    internal fun context(): Context? {
-        appContext?.let { return it }
-        val resolved = try {
-            val cls = Class.forName("android.app.ActivityThread")
-            val current = cls.getMethod("currentActivityThread").invoke(null)
-            cls.getMethod("getSystemContext").invoke(current) as? Context
-        } catch (t: Throwable) {
-            null
-        }
-        if (resolved != null) {
-            appContext = resolved
-            XposedBridge.log("[$TAG] system context resolved lazily")
-        }
-        return resolved
-    }
 }

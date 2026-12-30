@@ -46,6 +46,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.vpnautoswitch.module.Config
 import com.vpnautoswitch.module.LauncherIcon
 import com.vpnautoswitch.module.RuleConflicts
+import com.vpnautoswitch.module.StatusNotifyReceiver
 import com.vpnautoswitch.module.system.LogPolicy
 import com.vpnautoswitch.module.ui.hyper.SectionTitle
 import com.vpnautoswitch.module.ui.hyper.SettingsAction
@@ -433,7 +434,11 @@ internal fun LazyListScope.settingsItems(
                 current = L10n.chosenLanguage(),
                 onPick = { value ->
                     showLanguage = false
+                    // 语言同时写进配置，system_server 侧弹 Toast 时才能使用同一种语言；
+                    // 切换后立刻按新语言重绘通知栏里的常驻状态通知
+                    state.save(state.config.copy(language = value))
                     L10n.setLanguage(context, value)
+                    StatusNotifyReceiver.replay(context, force = true)
                 },
                 onDismiss = { showLanguage = false },
             )
@@ -695,7 +700,7 @@ internal fun LazyListScope.settingsItems(
             SettingsActionWithArrow(
                 title = L("导出配置"),
                 icon = MiuixIcons.UploadCloud,
-                summary = L("保存为 JSON 文件，方便备份或换机"),
+                summary = L("保存为 JSON 文件，方便备份或换机（不含外部控制口令）"),
                 onClick = onExport,
             )
             SettingsActionWithArrow(

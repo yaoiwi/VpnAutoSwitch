@@ -95,7 +95,7 @@ internal fun Engine.requestSwitch(ctx: Context, rule: VpnRule, now: Long): Switc
         "switch: ${activePkg.ifEmpty { "?" }} -> ${rule.vpnPackage} (${groupTag(rule)})",
     )
     // 切换要断一两秒网，什么都不说的话用户只会觉得「VPN 坏了」
-    toast(ctx, "正在切换到${groupTag(rule)}", ConfigRepo.get(ctx).toastEnabled)
+    toast(ctx, moduleFormat(ctx, "正在切换到%s", groupTag(rule)), ConfigRepo.get(ctx).toastEnabled)
     turnOff("switch to ${groupTag(rule)}")
     return SwitchDecision.STARTED
 }
@@ -140,7 +140,7 @@ internal fun Engine.resumePendingSwitch(ctx: Context) {
     log(ctx, LogCat.START, "switch: starting ${rule.vpnPackage} (${groupTag(rule)})")
     // 连上时由 ensureVpn 取走这句话。放在这里而不是 requestSwitch：那会儿隧道刚断，
     // 「已切换」和真正连上之间还隔着一次客户端启动。
-    switchToast = "已切换到${groupTag(rule)}"
+    switchToast = moduleFormat(ctx, "已切换到%s", groupTag(rule))
     switchToastAt = now
     switchInProgress = true
     try {

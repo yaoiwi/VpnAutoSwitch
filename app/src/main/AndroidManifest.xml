@@ -19,7 +19,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- 仅用于在应用选择器里列出全部已安装应用 -->
-    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
 
     <!-- 常驻状态通知由本应用自己发（归属和图标才是本应用） -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

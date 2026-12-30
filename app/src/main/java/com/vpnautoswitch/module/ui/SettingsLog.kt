@@ -131,6 +131,16 @@ internal fun LogBody(
             ).show()
         }
     }
+    // 英文界面下日志正文仍是模块写的中文，先说明一下，免得用户以为漏翻
+    if (L10n.usesEnglish()) {
+        Text(
+            text = L("运行日志正文始终为中文，便于对照排查；界面上的标签与按钮会随语言切换。"),
+            fontSize = 11.sp,
+            lineHeight = 15.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+        )
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()

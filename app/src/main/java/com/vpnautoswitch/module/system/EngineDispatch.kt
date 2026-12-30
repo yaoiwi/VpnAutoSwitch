@@ -80,7 +80,7 @@ internal fun Engine.onTaskRemoved(packageName: String) {
 
 internal fun Engine.dispatchForeground(packageName: String) {
     if (!booted) {
-        enqueue(Engine.PendingEvent.Foreground(packageName))
+        enqueue(PendingEvent.Foreground(packageName))
         return
     }
     handleForeground(packageName)
@@ -89,7 +89,7 @@ internal fun Engine.dispatchForeground(packageName: String) {
 
 internal fun Engine.dispatchProcessDied(packageName: String, detail: String? = null) {
     if (!booted) {
-        enqueue(Engine.PendingEvent.Died(packageName, detail))
+        enqueue(PendingEvent.Died(packageName, detail))
         return
     }
     handleProcessDied(packageName, detail)
@@ -98,14 +98,14 @@ internal fun Engine.dispatchProcessDied(packageName: String, detail: String? = n
 
 internal fun Engine.dispatchTaskRemoved(packageName: String) {
     if (!booted) {
-        enqueue(Engine.PendingEvent.TaskRemoved(packageName))
+        enqueue(PendingEvent.TaskRemoved(packageName))
         return
     }
     handleTaskRemoved(packageName)
     publishRuntime(context())
 }
 
-internal fun Engine.enqueue(event: Engine.PendingEvent) {
+internal fun Engine.enqueue(event: PendingEvent) {
     if (pendingEvents.size >= MAX_PENDING_EVENTS) pendingEvents.removeFirst()
     pendingEvents.addLast(event)
 }
@@ -113,9 +113,9 @@ internal fun Engine.enqueue(event: Engine.PendingEvent) {
 internal fun Engine.replayPendingEvents() {
     while (pendingEvents.isNotEmpty()) {
         when (val event = pendingEvents.removeFirst()) {
-            is Engine.PendingEvent.Foreground -> handleForeground(event.packageName)
-            is Engine.PendingEvent.Died -> handleProcessDied(event.packageName, event.detail)
-            is Engine.PendingEvent.TaskRemoved -> handleTaskRemoved(event.packageName)
+            is PendingEvent.Foreground -> handleForeground(event.packageName)
+            is PendingEvent.Died -> handleProcessDied(event.packageName, event.detail)
+            is PendingEvent.TaskRemoved -> handleTaskRemoved(event.packageName)
         }
     }
 }

@@ -15,7 +15,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.vpnautoswitch.module.ui.App
 import com.vpnautoswitch.module.ui.AppState
 import com.vpnautoswitch.module.ui.L10n
@@ -29,9 +32,28 @@ class MainActivity : ComponentActivity() {
 
     private var appState: AppState? = null
 
+    /** 当前是否在前台；后台时停掉 15 秒兜底轮询，别让隐藏的 Activity 继续读设置和日志 */
+    private var resumed by mutableStateOf(false)
+
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+    }
+
+    override fun onPause() {
+        resumed = false
+        super.onPause()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         L10n.init(this)
+        // 语言以界面偏好（ui_prefs）为准，同时写进配置：模块跑在 system_server，
+        // 读不到 ui_prefs，只能靠配置里这份语言值决定 Toast 用中文还是英文
+        val cfg = Config.load(this)
+        if (cfg.language != L10n.chosenLanguage()) {
+            Config.save(this, cfg.copy(language = L10n.chosenLanguage()))
+        }
         enableEdgeToEdge()
         // 模块可能在 App 没运行时更新过状态，广播收不到就只剩这一份记录，进门先补一次。
         // 开关已经关掉的情况不能照着旧快照发，那会让「关掉通知」看起来没生效。
@@ -49,6 +71,8 @@ class MainActivity : ComponentActivity() {
             //  - Settings.Secure 里那几个键被写时系统会通知观察者 → 立刻刷新（事件驱动）
             //  - 15 秒的兜底只做两件不写设置的事：让「心跳 N 秒前」这个相对时间继续走，
             //    以及网络类型变化（Wi-Fi ↔ 移动数据）
+            //  - 只在 Activity 处于前台（RESUMED）时跑：退到后台后 Activity 还活着，
+            //    协程若不停，会一直读 Settings、解析日志、查 PackageManager
             // 以前是固定 5 秒整轮读一遍，一天上万次，每次都要解析日志、查 PackageManager。
             DisposableEffect(Unit) {
                 val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -81,10 +105,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            LaunchedEffect(Unit) {
+            LaunchedEffect(resumed) {
+                if (!resumed) return@LaunchedEffect
                 while (isActive) {
                     delay(15_000)
-                    if (state.screen is Screen.Main) {
+                    if (resumed && state.screen is Screen.Main) {
                         state.refreshDiagnostics()
                     }
                 }

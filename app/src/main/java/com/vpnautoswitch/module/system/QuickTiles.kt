@@ -1,5 +1,6 @@
 package com.vpnautoswitch.module.system
 
+import android.annotation.SuppressLint
 import android.app.StatusBarManager
 import android.content.ComponentName
 import android.content.Context
@@ -48,6 +49,7 @@ internal object QuickTiles {
         return false
     }
 
+    @SuppressLint("NewApi", "WrongConstant")
     private fun viaStatusBarManager(ctx: Context, c: ComponentName): Boolean {
         val sbm = try {
             ctx.getSystemService(Context.STATUS_BAR_SERVICE) as? StatusBarManager

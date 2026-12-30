@@ -1,5 +1,6 @@
 package com.vpnautoswitch.module
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -54,12 +55,24 @@ class ConfigNetworkOverrideTest {
 
     @Test
     fun `schema is bumped for the new fields`() {
-        // 10 = 退出断开的单应用生效名单（closeOnBgApps）。缺省空，和 9 完全一样；
-        // 旧版模块读到只会忽略这个数组，行为不变
-        assertEquals(10, Config.SCHEMA)
+        // 11 = 界面语言（lang），供 system_server 侧 Toast 跟随 App 语言。
+        // 缺省 system，和 10 的行为一致；旧版模块读到只会忽略这个键
+        assertEquals(11, Config.SCHEMA)
         val legacy = Config.parse("""{"app":"vpn-autoswitch","schema":8}""")
         assertFalse(legacy!!.closeOnBackground)
         assertTrue(legacy.closeOnBackgroundApps.isEmpty())
+        assertEquals(Config.LANGUAGE_SYSTEM, legacy.language)
+    }
+
+    @Test
+    fun `language survives round trip and rejects unknown values`() {
+        assertEquals("en", Config.parse("""{"app":"vpn-autoswitch","schema":11,"lang":"en"}""")!!.language)
+        assertEquals("zh", Config.parse("""{"app":"vpn-autoswitch","schema":11,"lang":"zh"}""")!!.language)
+        assertEquals(
+            Config.LANGUAGE_SYSTEM,
+            Config.parse("""{"app":"vpn-autoswitch","schema":11,"lang":"klingon"}""")!!.language,
+        )
+        assertEquals("en", JSONObject(Config(language = Config.LANGUAGE_EN).toJson()).getString("lang"))
     }
 
     @Test

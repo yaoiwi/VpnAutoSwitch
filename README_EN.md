@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
   <img src="https://img.shields.io/badge/Compose-1.12-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Compose" />
   <img src="https://img.shields.io/badge/Miuix-0.9.4-FF6B00?style=flat-square" alt="Miuix" />
-  <img src="https://img.shields.io/badge/Release-2.0.1-brightgreen?style=flat-square" alt="Release" />
+  <img src="https://img.shields.io/badge/Release-2.0.2-brightgreen?style=flat-square" alt="Release" />
   <img src="https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square" alt="License" />
 </p>
 
@@ -38,7 +38,7 @@
 
 ## 📖 Usage
 
-1. Open [Releases](https://github.com/yaoiwi/VpnAutoSwitch/releases/latest) and download `VpnAutoSwitch-2.0.1.apk` (upgrading in place keeps your settings). You can also search for it in **LSPosed Manager → Repository**, which keeps it updated automatically.
+1. Open [Releases](https://github.com/yaoiwi/VpnAutoSwitch/releases/latest) and download `VpnAutoSwitch-2.0.2.apk` (upgrading in place keeps your settings). You can also search for it in **LSPosed Manager → Repository**, which keeps it updated automatically.
 2. Open **LSPosed Manager → Modules**, enable this module, **select only the "System Framework" scope**, then reboot.
 3. Open the app:
    - Pick the apps that should turn the VPN on under **Target apps**;
@@ -48,7 +48,7 @@
 4. Verify: the VPN icon appears when a target app opens and disappears after swiping it away.
 5. Optional: open the quick settings edit page and add the **VPN Auto Switch** tile. Tap to pause or resume automation; if the module is not running, tapping opens the app.
 
-- **UI language**: follows the system by default; switch between System / 简体中文 / English in **Settings → Interface & animation → Language**. Self-check, the diagnostics report and the Home status card follow the language; runtime logs written by the module stay in Chinese so they can be matched against log keywords.
+- **UI language**: follows the system by default; switch between System / 简体中文 / English in **Settings → Interface & animation → Language**. Self-check, the diagnostics report, the Home status card, the ongoing status notification (including Pause/Resume) and module-side toasts follow the language; runtime logs written by the module stay in Chinese so they can be matched against log keywords.
 
 > If you disconnect manually from the tile or the VPN client, the module will not reconnect immediately.
 > Reopening a target app is required. Most setup issues can be diagnosed from **Settings → Diagnostics → Self-check**.

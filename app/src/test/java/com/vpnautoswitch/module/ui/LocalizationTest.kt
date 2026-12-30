@@ -47,6 +47,29 @@ class LocalizationTest {
     }
 
     @Test
+    fun `language aware helpers cover module toasts and notifications`() {
+        assertEquals("VPN connected", L10n.textFor(L10n.LANG_EN, "VPN 已开启"))
+        assertEquals("VPN disconnected", L10n.textFor(L10n.LANG_EN, "VPN 已关闭"))
+        assertEquals("VPN 已开启", L10n.textFor(L10n.LANG_ZH, "VPN 已开启"))
+        assertEquals("Switching to Home", L10n.formatFor(L10n.LANG_EN, "正在切换到%s", "Home"))
+        assertEquals("Pause automation", L10n.textFor(L10n.LANG_EN, "暂停联动"))
+        assertEquals("Resume automation", L10n.textFor(L10n.LANG_EN, "恢复联动"))
+        assertEquals("Status", L10n.textFor(L10n.LANG_EN, "运行状态"))
+        // system 按当前进程（模块侧是系统）的 Locale 判断
+        val old = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.US)
+            assertTrue(L10n.englishFor(L10n.LANG_SYSTEM))
+            assertEquals("VPN connected", L10n.textFor(L10n.LANG_SYSTEM, "VPN 已开启"))
+            java.util.Locale.setDefault(java.util.Locale.SIMPLIFIED_CHINESE)
+            assertFalse(L10n.englishFor(L10n.LANG_SYSTEM))
+            assertEquals("VPN 已开启", L10n.textFor(L10n.LANG_SYSTEM, "VPN 已开启"))
+        } finally {
+            java.util.Locale.setDefault(old)
+        }
+    }
+
+    @Test
     fun `settings search matches english keywords and keeps chinese section ids`() {
         L10n.selectForTest(L10n.LANG_EN)
         val hits = SettingsSearch.matchedTitles("battery")

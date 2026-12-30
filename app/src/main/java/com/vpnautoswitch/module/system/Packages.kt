@@ -1,5 +1,6 @@
 package com.vpnautoswitch.module.system
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
@@ -87,6 +88,7 @@ internal object Packages {
      * 和 [stateLabel] 查的是同一批东西，区别是这个返回结构化的值：诊断要拿它下结论，
      * 不能再从「未停用 / 未冻结 / 后台受限」这种给人看的字符串里反解析。
      */
+    @SuppressLint("NewApi")
     fun factsOf(ctx: Context, pkg: String): ClientFacts {
         if (pkg.isEmpty()) return ClientFacts(installed = null, enabled = null, hasVpnService = null)
         val pm = ctx.packageManager
@@ -129,6 +131,7 @@ internal object Packages {
      * 还是后台被电池策略掐了，以前全靠人和用户来回问「自启开了吗、省电策略改了吗」。
      * 查询本身不需要权限，模块在 system_server 里直接读。
      */
+    @SuppressLint("NewApi")
     fun stateLabel(ctx: Context, pkg: String): String {
         if (pkg.isEmpty()) return "包状态未知"
         val pm = ctx.packageManager

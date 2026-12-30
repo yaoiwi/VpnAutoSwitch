@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
   <img src="https://img.shields.io/badge/Compose-1.12-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Compose" />
   <img src="https://img.shields.io/badge/Miuix-0.9.4-FF6B00?style=flat-square" alt="Miuix" />
-  <img src="https://img.shields.io/badge/Release-2.0.1-brightgreen?style=flat-square" alt="Release" />
+  <img src="https://img.shields.io/badge/Release-2.0.2-brightgreen?style=flat-square" alt="Release" />
   <img src="https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square" alt="License" />
 </p>
 
@@ -38,7 +38,7 @@
 
 ## 📖 使用文档
 
-1. 打开 [Release](https://github.com/yaoiwi/VpnAutoSwitch/releases/latest)，下载 `VpnAutoSwitch-2.0.1.apk`（覆盖安装即可，配置会保留）。也可以在 **LSPosed 管理器 → 仓库** 里搜「VPN 自动开关」，装完之后能直接收到更新。
+1. 打开 [Release](https://github.com/yaoiwi/VpnAutoSwitch/releases/latest)，下载 `VpnAutoSwitch-2.0.2.apk`（覆盖安装即可，配置会保留）。也可以在 **LSPosed 管理器 → 仓库** 里搜「VPN 自动开关」，装完之后能直接收到更新。
 2. 打开 **LSPosed 管理器 → 模块**，启用本模块，**作用域只勾选「系统框架」**，然后重启手机。
 3. 打开 App：
    - 「目标应用」选择需要自动连接 VPN 的应用；
@@ -57,7 +57,7 @@
 - **低电量自动断开**：设置 → 网络条件 → 低电量自动断开。开启后，电量不高于阈值（默认 20%，可调 5%~50%）且没在充电时会自动断开 VPN；回升到阈值 +5% 或插上充电器后自动恢复。带滞回，不会在临界点反复开关。
 - **退出后自动断开（实验性）**：设置 → 退出后自动断开。默认关闭。开启总开关后，还要在「生效应用」列表里勾选目标应用——只有勾选的应用才会生效，未勾选（包括从未设置过）的应用不会自动断开。被勾选的应用退到后台、进程还活着时，10 秒后自动断开 VPN；期间切回前台会取消计时。分屏、小窗、画中画仍算在场，带前台服务的应用也会继续算在场；不同 ROM 对小窗的进程分级不一致时可能误断，先在真机上试过再长期开。**这仍是实验性功能，可能有 bug；没有实际需要的用户最好不要开启。**
 
-- **界面语言**：默认跟随系统，可在「设置 → 界面与动画 → 语言」里切换「跟随系统 / 简体中文 / English」。一键自检、诊断报告与首页状态卡会随语言切换；模块写入的运行日志保持中文，方便对照排查。
+- **界面语言**：默认跟随系统，可在「设置 → 界面与动画 → 语言」里切换「跟随系统 / 简体中文 / English」。一键自检、诊断报告、首页状态卡、常驻状态通知（含暂停/恢复按钮）与模块侧 Toast 都会随语言切换；模块写入的运行日志保持中文，方便对照排查。
 
 > 手动在磁贴或客户端里断开后，模块不会立刻重连，只有真正重新打开目标应用才会恢复（时段窗口内则由窗口边界决定）。
 > 设置页「诊断 → 一键自检」可以定位大部分不生效问题。
