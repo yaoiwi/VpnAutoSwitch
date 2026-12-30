@@ -1,5 +1,6 @@
 package com.vpnautoswitch.module.system
 
+
 /**
  * 关闭 VPN 客户端之后的一小段「不许它自己再起来」的窗口。
  *

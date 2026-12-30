@@ -1,4 +1,3 @@
-// Adapted from the compose-miuix-ui IosLiquidGlassNavigationBar example (Apache-2.0).
 package com.vpnautoswitch.module.ui.hyper
 
 import top.yukonga.miuix.kmp.blur.BackdropEffectScope

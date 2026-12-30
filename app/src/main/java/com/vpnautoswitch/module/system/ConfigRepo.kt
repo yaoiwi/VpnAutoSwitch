@@ -1,5 +1,6 @@
 package com.vpnautoswitch.module.system
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.SystemClock
 import android.provider.Settings
@@ -127,10 +128,13 @@ internal object ConfigRepo {
         return null
     }
 
+    @SuppressLint("Recycle") // cursor.use 已释放，Lint 误报
     private fun query(ctx: Context?): Config? {
         if (ctx == null) return null
         return try {
-            ctx.contentResolver.query(ConfigProvider.CONTENT_URI, null, null, null, null)?.use { c ->
+            val cursor = ctx.contentResolver.query(ConfigProvider.CONTENT_URI, null, null, null, null)
+                ?: return null
+            cursor.use { c ->
                 if (c.moveToFirst()) Config.parse(c.getString(0)) else null
             }
         } catch (t: Throwable) {
@@ -142,7 +146,7 @@ internal object ConfigRepo {
     /** 把成功读到的配置写一份到 Secure 设置，供下次 provider 不可用时兜底 */
     private fun mirror(ctx: Context?, config: Config) {
         if (ctx == null) return
-        val json = config.toJson()
+        val json = config.redactedForMirror().toJson()
         if (json == mirrored) return
         try {
             val payload = JSONObject()

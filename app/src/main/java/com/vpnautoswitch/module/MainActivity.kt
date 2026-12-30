@@ -9,10 +9,13 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,8 +24,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.vpnautoswitch.module.ui.App
 import com.vpnautoswitch.module.ui.AppState
-import com.vpnautoswitch.module.ui.L10n
 import com.vpnautoswitch.module.ui.Diagnostics
+import com.vpnautoswitch.module.ui.L
+import com.vpnautoswitch.module.ui.L10n
+import com.vpnautoswitch.module.ui.LocalNotifyPermissionRequester
 import com.vpnautoswitch.module.ui.Screen
 import com.vpnautoswitch.module.ui.isDarkTheme
 import kotlinx.coroutines.delay
@@ -34,6 +39,26 @@ class MainActivity : ComponentActivity() {
 
     /** 当前是否在前台；后台时停掉 15 秒兜底轮询，别让隐藏的 Activity 继续读设置和日志 */
     private var resumed by mutableStateOf(false)
+
+    /** 通知权限申请：拒绝时把开关回弹并提示，避免「开关是开的、通知栏却空的」 */
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            StatusNotifyReceiver.replay(this)
+        } else {
+            appState?.let { state ->
+                if (state.config.statusNotification) {
+                    state.save(state.config.copy(statusNotification = false))
+                }
+            }
+            Toast.makeText(
+                this,
+                L("未获得通知权限，常驻状态通知已保持关闭"),
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
 
     override fun onResume() {
         super.onResume()
@@ -49,10 +74,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         L10n.init(this)
         // 语言以界面偏好（ui_prefs）为准，同时写进配置：模块跑在 system_server，
-        // 读不到 ui_prefs，只能靠配置里这份语言值决定 Toast 用中文还是英文
+        // 读不到 ui_prefs，只能靠配置里这份语言值决定 Toast 用中文还是英文。
+        // 首次启动还要生成通知广播签名密钥，供 Android 14 以下的接收器校验来源。
         val cfg = Config.load(this)
-        if (cfg.language != L10n.chosenLanguage()) {
-            Config.save(this, cfg.copy(language = L10n.chosenLanguage()))
+        if (cfg.language != L10n.chosenLanguage() || cfg.notifyKey.isEmpty()) {
+            Config.save(
+                this,
+                cfg.copy(
+                    language = L10n.chosenLanguage(),
+                    notifyKey = cfg.notifyKey.ifEmpty { NotifySignature.newKey() },
+                ),
+            )
         }
         enableEdgeToEdge()
         // 模块可能在 App 没运行时更新过状态，广播收不到就只剩这一份记录，进门先补一次。
@@ -98,10 +130,7 @@ class MainActivity : ComponentActivity() {
                     checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
                     PackageManager.PERMISSION_GRANTED
                 ) {
-                    requestPermissions(
-                        arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                        REQUEST_NOTIFICATION_PERMISSION,
-                    )
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
             }
 
@@ -132,7 +161,15 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            App(state)
+            CompositionLocalProvider(
+                LocalNotifyPermissionRequester provides {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                },
+            ) {
+                App(state)
+            }
         }
     }
 
@@ -140,21 +177,5 @@ class MainActivity : ComponentActivity() {
         appState?.dispose()
         appState = null
         super.onDestroy()
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<String>,
-        grantResults: IntArray,
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        // 刚拿到通知权限：把之前没发出去的那条补上，不用等下一次状态变化
-        if (requestCode == REQUEST_NOTIFICATION_PERMISSION) {
-            StatusNotifyReceiver.replay(this)
-        }
-    }
-
-    private companion object {
-        const val REQUEST_NOTIFICATION_PERMISSION = 0x5652
     }
 }

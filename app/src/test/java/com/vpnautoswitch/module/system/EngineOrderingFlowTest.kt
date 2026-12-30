@@ -17,7 +17,7 @@ class EngineOrderingFlowTest {
     @Test
     fun `wifi-on drop fires on the leaving edge then stays quiet while outside`() {
         // 连着指定 Wi-Fi，VPN 由模块开着
-        fun drop(nowOnWifi: Boolean) = EnginePolicy.shouldDropAfterLeavingWifiOn(
+        fun drop(nowOnWifi: Boolean) = shouldDropAfterLeavingWifiOn(
             onlyOnWifi = true, wasOnWifi = true, nowOnWifi = nowOnWifi,
             vpnOn = true, moduleDriven = true, offAppOpen = false, userOff = false,
         )
@@ -28,7 +28,7 @@ class EngineOrderingFlowTest {
 
         // 断完之后人在外面，wasOnWifi 已经翻成 false。此时打开目标应用，
         // 即使又判一次也不能再断——否则就是「开了又断」，用户永远连不上
-        val outside = EnginePolicy.shouldDropAfterLeavingWifiOn(
+        val outside = shouldDropAfterLeavingWifiOn(
             onlyOnWifi = true, wasOnWifi = false, nowOnWifi = false,
             vpnOn = true, moduleDriven = true, offAppOpen = false, userOff = false,
         )
@@ -37,7 +37,7 @@ class EngineOrderingFlowTest {
 
     @Test
     fun `wifi-on drop yields to a manual off and an off-target app`() {
-        fun base(off: Boolean, offApp: Boolean) = EnginePolicy.shouldDropAfterLeavingWifiOn(
+        fun base(off: Boolean, offApp: Boolean) = shouldDropAfterLeavingWifiOn(
             onlyOnWifi = true, wasOnWifi = true, nowOnWifi = false,
             vpnOn = true, moduleDriven = true,
             offAppOpen = offApp, userOff = off,
@@ -48,7 +48,7 @@ class EngineOrderingFlowTest {
         assertFalse(base(off = false, offApp = true))
         // 不是模块拉起的隧道（用户自己连的）：我们没资格关
         assertFalse(
-            EnginePolicy.shouldDropAfterLeavingWifiOn(
+            shouldDropAfterLeavingWifiOn(
                 onlyOnWifi = true, wasOnWifi = true, nowOnWifi = false,
                 vpnOn = true, moduleDriven = false, offAppOpen = false, userOff = false,
             )
@@ -59,7 +59,7 @@ class EngineOrderingFlowTest {
     @Test
     fun `wifi-off resume fires on the leaving edge then stays quiet while outside`() {
         val resume = { was: Boolean, now: Boolean ->
-            EnginePolicy.shouldStartAfterLeavingWifiOff(
+            shouldStartAfterLeavingWifiOff(
                 resumeOnLeave = true, wasOnWifi = was, nowOnWifi = now,
                 vpnOn = false, offAppOpen = false, userOff = false,
             )
@@ -72,7 +72,7 @@ class EngineOrderingFlowTest {
         assertFalse(resume(false, false))
         // VPN 已经开着：没事可做
         assertFalse(
-            EnginePolicy.shouldStartAfterLeavingWifiOff(
+            shouldStartAfterLeavingWifiOff(
                 resumeOnLeave = true, wasOnWifi = true, nowOnWifi = false,
                 vpnOn = true, offAppOpen = false, userOff = false,
             )
@@ -83,7 +83,7 @@ class EngineOrderingFlowTest {
     fun `wifi-off resume never overrides a manual off`() {
         // 用户刚点掉：离开网络也不该被顶回来
         assertFalse(
-            EnginePolicy.shouldStartAfterLeavingWifiOff(
+            shouldStartAfterLeavingWifiOff(
                 resumeOnLeave = true, wasOnWifi = true, nowOnWifi = false,
                 vpnOn = false, offAppOpen = false, userOff = true,
             )
@@ -96,17 +96,17 @@ class EngineOrderingFlowTest {
         // 用户在客户端里断开：标记还是 1，隧道没了
         val staleSince = 10_000L
         // 刚丢的那一拍、10 秒后都还在宽限里——慢客户端可能自己连回来
-        assertFalse(EnginePolicy.staleActiveExpired(now = staleSince, staleSince = staleSince))
+        assertFalse(staleActiveExpired(now = staleSince, staleSince = staleSince))
         assertFalse(
-            EnginePolicy.staleActiveExpired(
-                now = staleSince + EnginePolicy.STALE_ACTIVE_MS - 1,
+            staleActiveExpired(
+                now = staleSince + STALE_ACTIVE_MS - 1,
                 staleSince = staleSince,
             )
         )
         // 20 秒整：判陈旧，清标记
         assertTrue(
-            EnginePolicy.staleActiveExpired(
-                now = staleSince + EnginePolicy.STALE_ACTIVE_MS,
+            staleActiveExpired(
+                now = staleSince + STALE_ACTIVE_MS,
                 staleSince = staleSince,
             )
         )
@@ -119,12 +119,12 @@ class EngineOrderingFlowTest {
         val backAt = staleSince + 2_000L
         val held = backAt - staleSince
         // 2 秒 < 20 秒，按「不清除」处理（实际代码把 staleSince 置 0）
-        assertFalse(EnginePolicy.staleActiveExpired(now = backAt, staleSince = staleSince))
+        assertFalse(staleActiveExpired(now = backAt, staleSince = staleSince))
         // staleSince=0 是新的一拍，绝不能因为 now 很大就直接判过期
-        assertFalse(EnginePolicy.staleActiveExpired(now = 900_000L, staleSince = 0L))
+        assertFalse(staleActiveExpired(now = 900_000L, staleSince = 0L))
         // 若隧道又掉，从 12 秒重新计时，20 秒内仍不动
         assertFalse(
-            EnginePolicy.staleActiveExpired(
+            staleActiveExpired(
                 now = backAt + held,
                 staleSince = backAt,
             )
@@ -136,20 +136,20 @@ class EngineOrderingFlowTest {
     fun `client test only pins a tunnel that held long enough`() {
         val upSince = 5_000L
         // 看见隧道的第一帧就记下起点，但先不固定
-        assertFalse(EnginePolicy.clientTestStillHolding(upSince = upSince, now = upSince))
+        assertFalse(clientTestStillHolding(upSince = upSince, now = upSince))
         assertFalse(
-            EnginePolicy.clientTestStillHolding(
-                upSince = upSince, now = upSince + EnginePolicy.CLIENT_TEST_HOLD_MS - 1,
+            clientTestStillHolding(
+                upSince = upSince, now = upSince + CLIENT_TEST_HOLD_MS - 1,
             )
         )
         // 6 秒整仍活着：这才是能用的启动方式
         assertTrue(
-            EnginePolicy.clientTestStillHolding(
-                upSince = upSince, now = upSince + EnginePolicy.CLIENT_TEST_HOLD_MS,
+            clientTestStillHolding(
+                upSince = upSince, now = upSince + CLIENT_TEST_HOLD_MS,
             )
         )
         // 从没见过隧道：不能固定
-        assertFalse(EnginePolicy.clientTestStillHolding(upSince = 0L, now = 100_000L))
+        assertFalse(clientTestStillHolding(upSince = 0L, now = 100_000L))
     }
 
     // ---------- 5. 组切换连败：同目标连续三次压 2 分钟，换目标不继承 ----------

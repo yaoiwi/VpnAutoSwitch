@@ -1,4 +1,3 @@
-// 背景模糊宿主：移植自 HyperIsland 3.2.1（MIT，后续版本已改为 GPL-3.0，不复用）的 BlurBars.kt
 package com.vpnautoswitch.module.ui.hyper
 
 import androidx.compose.foundation.background

@@ -27,11 +27,11 @@ import androidx.compose.ui.window.DialogProperties
 import com.vpnautoswitch.module.Config
 import com.vpnautoswitch.module.system.LaunchProbeRecord
 import com.vpnautoswitch.module.system.SchedulePolicy
+import java.util.Calendar
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.util.Calendar
 
 /**
  * 时段触发编辑。

@@ -26,13 +26,13 @@ class LocalizationCoverageTest {
 
     private fun diagDictionary(): Map<String, String> = DIAG_EN
 
-    private fun uiSourceDir(): File {
+    private fun sourceDir(): File {
         val candidates = listOf(
-            File("src/main/java/com/vpnautoswitch/module/ui"),
-            File("app/src/main/java/com/vpnautoswitch/module/ui"),
+            File("src/main/java/com/vpnautoswitch/module"),
+            File("app/src/main/java/com/vpnautoswitch/module"),
         )
         return candidates.firstOrNull { it.isDirectory }
-            ?: error("找不到界面源码目录，当前目录：${File(".").absolutePath}")
+            ?: error("找不到源码目录，当前目录：${File(".").absolutePath}")
     }
 
     /** 把 Kotlin 字符串字面量里的转义还原成运行时真正的 key */
@@ -68,7 +68,7 @@ class LocalizationCoverageTest {
         val en = enDictionary()
         val diag = diagDictionary()
         val missing = sortedSetOf<String>()
-        val files = uiSourceDir().walkTopDown()
+        val files = sourceDir().walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
             .filterNot { it.name == "L10n.kt" || it.name == "DiagnosticsL10n.kt" }
         var scanned = 0

@@ -1,5 +1,6 @@
 package com.vpnautoswitch.module.system
 
+
 /**
  * 「固定启动方式」的存储格式与过期判定。
  *

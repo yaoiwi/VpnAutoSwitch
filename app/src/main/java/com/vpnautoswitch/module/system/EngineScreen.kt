@@ -27,7 +27,7 @@ internal fun Engine.onScreenOff(ctx: Context) {
         if (token != screenOffToken) return@postDelayed
         val current = ConfigRepo.get(ctx)
         val elapsed = SystemClock.elapsedRealtime() - screenOffAt
-        if (!EnginePolicy.shouldDisconnectOnScreenOff(
+        if (!shouldDisconnectOnScreenOff(
                 enabled = current.disconnectOnScreenOff && current.enabled,
                 screenOn = isScreenOn(ctx),
                 hasTunnel = hasVpnTransport(ctx, fresh = true),

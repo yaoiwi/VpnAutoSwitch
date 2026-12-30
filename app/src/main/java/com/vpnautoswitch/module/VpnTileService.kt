@@ -2,6 +2,7 @@ package com.vpnautoswitch.module
 
 import android.annotation.SuppressLint
 import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.database.ContentObserver
@@ -14,6 +15,8 @@ import android.os.Looper
 import android.provider.Settings
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import com.vpnautoswitch.module.ui.L
+import com.vpnautoswitch.module.ui.L10n
 
 /**
  * 快捷设置磁贴：点一下暂停 / 恢复自动联动，长按打开 App。
@@ -31,8 +34,15 @@ class VpnTileService : TileService() {
         }
     }
 
+    override fun onCreate() {
+        super.onCreate()
+        // 磁贴由系统拉起，不经过 MainActivity；手动语言偏好要先读出来
+        L10n.init(this)
+    }
+
     override fun onStartListening() {
         super.onStartListening()
+        L10n.init(this)
         if (!observing) {
             contentResolver.registerContentObserver(
                 Settings.Secure.getUriFor(ModuleContract.PAUSED_KEY),
@@ -76,16 +86,18 @@ class VpnTileService : TileService() {
         val paused = isPaused()
         val vpnOn = isVpnOn()
         tile.icon = Icon.createWithResource(this, R.drawable.ic_tile_vpn)
+        // 跟随应用内语言，而不是系统 Locale
+        tile.label = L("VPN 自动开关")
         // 亮不亮看「VPN 是否真的开着」，不看心跳：模块一直在跑，心跳永远是新鲜的，
         // 用它当状态的话，划掉目标应用、VPN 已经断开，磁贴还会一直亮着。
         tile.state = if (running && vpnOn && !paused) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             tile.subtitle = when {
-                !running -> getString(R.string.tile_unavailable)
-                paused -> getString(R.string.tile_paused)
-                vpnOn -> getString(R.string.tile_running)
+                !running -> L("模块未运行")
+                paused -> L("已暂停")
+                vpnOn -> L("运行中")
                 // 模块在跑、自动化也开着，只是当前没有目标应用在用 → VPN 故意关着
-                else -> getString(R.string.tile_idle)
+                else -> L("待命中")
             }
         }
         tile.updateTile()
@@ -154,6 +166,16 @@ class VpnTileService : TileService() {
         } else {
             @Suppress("DEPRECATION")
             startActivityAndCollapse(intent)
+        }
+    }
+
+    companion object {
+        /** 应用内切换语言后刷新已显示的磁贴文案 */
+        fun refresh(context: Context) {
+            TileService.requestListeningState(
+                context,
+                ComponentName(context, VpnTileService::class.java),
+            )
         }
     }
 }

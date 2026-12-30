@@ -1,5 +1,6 @@
 package com.vpnautoswitch.module.system
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Handler
 import android.provider.Settings
@@ -49,6 +50,7 @@ internal enum class LogCat(val tag: String) {
  * 一行恰恰是「这台机器是什么型号、什么 ROM」，丢了之后用户贴出来的日志又变成
  * 无法归属的片段（issue 里多个人混着贴时尤其明显）。
  */
+@SuppressLint("StaticFieldLeak") // 模块跑在 system_server，pending 仅短暂持有 system context
 internal object ModuleLog {
 
     const val KEY = "vpn_autoswitch_log"
@@ -213,6 +215,9 @@ internal object ModuleLog {
             Settings.Secure.putString(ctx.contentResolver, KEY, lines.joinToString("\n"))
         } catch (t: Throwable) {
             // 忽略：写日志失败绝不影响主流程
+        } finally {
+            // 不常驻持有 Context（模块侧是 system context，及时释放也避免静态引用告警）
+            pending = null
         }
     }
 }

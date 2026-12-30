@@ -83,7 +83,6 @@ import top.yukonga.miuix.kmp.icon.extended.UploadCloud
 import top.yukonga.miuix.kmp.icon.extended.VolumeUp
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-
 internal fun ssidSummary(list: Set<String>, empty: String): String =
     if (list.isEmpty()) Lf("未设置 · %s", empty) else list.joinToString("、")
 

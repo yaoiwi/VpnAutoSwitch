@@ -1,5 +1,6 @@
 package com.vpnautoswitch.module.system
 
+
 /**
  * 启动前的客户端就绪状态。
  *

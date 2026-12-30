@@ -1,5 +1,3 @@
-// Adapted from SukiSU-Ultra's FloatingBottomBar and the compose-miuix-ui
-// IosLiquidGlassNavigationBar example. Licensed under Apache-2.0.
 package com.vpnautoswitch.module.ui.hyper
 
 import android.annotation.SuppressLint
@@ -90,6 +88,12 @@ import androidx.compose.ui.util.lerp
 import com.vpnautoswitch.module.ui.hyper.lens
 import com.vpnautoswitch.module.ui.hyper.rememberCombinedBackdrop
 import com.vpnautoswitch.module.ui.hyper.vibrancy
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sign
+import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -112,12 +116,6 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.sensor.rememberDeviceTilt
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.sign
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 @Immutable
 internal data class LiquidGlassNavigationItem(val icon: ImageVector, val label: String)
@@ -487,221 +485,6 @@ private fun FloatingLiquidBar(
                     .height(56.dp)
                     .width(with(density) { tabWidthPx.toDp() }),
             )
-        }
-    }
-}
-
-private class DampedDragAnimation(
-    private val animationScope: CoroutineScope,
-    initialValue: Float,
-    private val valueRange: ClosedRange<Float>,
-    private val canDrag: (Offset) -> Boolean = { true },
-    private val onDragStopped: DampedDragAnimation.() -> Unit,
-    private val onDrag: DampedDragAnimation.(IntSize, Offset) -> Unit,
-) {
-    private val valueAnimation = Animatable(initialValue, 0.001f)
-    private val velocityAnimation = Animatable(0f, 5f)
-    private val pressAnimation = Animatable(0f, 0.001f)
-    private val scaleXAnimation = Animatable(1f, 0.001f)
-    private val scaleYAnimation = Animatable(1f, 0.001f)
-    private val mutex = MutatorMutex()
-    private val velocityTracker = VelocityTracker()
-
-    val value: Float get() = valueAnimation.value
-    val targetValue: Float get() = valueAnimation.targetValue
-    val pressProgress: Float get() = pressAnimation.value
-    val scaleX: Float get() = scaleXAnimation.value
-    val scaleY: Float get() = scaleYAnimation.value
-    val velocity: Float get() = velocityAnimation.value
-
-    val modifier = Modifier.pointerInput(Unit) {
-        inspectDragGestures(
-            onDragStart = {
-                velocityTracker.resetTracking()
-                press()
-            },
-            onDragEnd = {
-                onDragStopped()
-                release()
-            },
-            onDragCancel = {
-                onDragStopped()
-                release()
-            },
-        ) { change, amount ->
-            if (canDrag(change.position) && canDrag(change.previousPosition)) onDrag(size, amount)
-        }
-    }
-
-    private fun press() {
-        animationScope.launch {
-            launch { pressAnimation.animateTo(1f, spring(1f, 1000f, 0.001f)) }
-            launch { scaleXAnimation.animateTo(78f / 56f, spring(0.6f, 250f, 0.001f)) }
-            launch { scaleYAnimation.animateTo(78f / 56f, spring(0.7f, 250f, 0.001f)) }
-        }
-    }
-
-    private fun release() {
-        animationScope.launch {
-            withFrameNanos { }
-            if (value != targetValue) {
-                val threshold = (valueRange.endInclusive - valueRange.start) * 0.025f
-                snapshotFlow { valueAnimation.value }
-                    .first { abs(it - valueAnimation.targetValue) < threshold }
-            }
-            launch { pressAnimation.animateTo(0f, spring(1f, 1000f, 0.001f)) }
-            launch { scaleXAnimation.animateTo(1f, spring(0.6f, 250f, 0.001f)) }
-            launch { scaleYAnimation.animateTo(1f, spring(0.7f, 250f, 0.001f)) }
-        }
-    }
-
-    fun updateValue(value: Float) {
-        val target = value.coerceIn(valueRange)
-        animationScope.launch {
-            valueAnimation.animateTo(target, spring(1f, 1000f, 0.001f)) { updateVelocity() }
-        }
-    }
-
-    fun animateToValue(value: Float) {
-        animationScope.launch {
-            mutex.mutate {
-                press()
-                launch {
-                    valueAnimation.animateTo(value.coerceIn(valueRange), spring(1f, 1000f, 0.001f))
-                }
-                if (velocity != 0f) {
-                    launch { velocityAnimation.animateTo(0f, spring(0.5f, 300f, 0.01f)) }
-                }
-                release()
-            }
-        }
-    }
-
-    private fun updateVelocity() {
-        velocityTracker.addPosition(SystemClock.uptimeMillis(), Offset(value, 0f))
-        val range = valueRange.endInclusive - valueRange.start
-        val target = if (range == 0f) 0f else velocityTracker.calculateVelocity().x / range
-        animationScope.launch { velocityAnimation.animateTo(target, spring(0.5f, 300f, 0.01f)) }
-    }
-}
-
-@SuppressLint("NewApi")
-private class InteractiveHighlight(
-    private val animationScope: CoroutineScope,
-    private val position: (Size, Offset) -> Offset,
-) {
-    private val pressAnimation = Animatable(0f, 0.001f)
-    private val positionAnimation = Animatable(
-        Offset.Zero,
-        Offset.VectorConverter,
-        Offset.VisibilityThreshold,
-    )
-    private var startPosition = Offset.Zero
-    private val shader = RuntimeShader(
-        """
-        uniform float2 size;
-        layout(color) uniform half4 color;
-        uniform float radius;
-        uniform float2 position;
-        half4 main(float2 coord) {
-            float dist = distance(coord, position);
-            float intensity = smoothstep(radius, radius * 0.5, dist);
-            return color * intensity;
-        }
-        """.trimIndent(),
-    )
-
-    val modifier = Modifier.drawWithContent {
-            val progress = pressAnimation.value
-            if (progress > 0f) {
-                drawRect(Color.White.copy(alpha = 0.06f * progress), blendMode = BlendMode.Plus)
-                val highlightPosition = position(size, positionAnimation.value)
-                shader.setFloatUniform("size", size.width, size.height)
-                shader.setColorUniform("color", Color.White.copy(alpha = 0.12f * progress).toArgb())
-                shader.setFloatUniform("radius", size.minDimension * 1.2f)
-                shader.setFloatUniform(
-                    "position",
-                    highlightPosition.x.fastCoerceIn(0f, size.width),
-                    highlightPosition.y.fastCoerceIn(0f, size.height),
-                )
-                drawRect(ShaderBrush(shader), blendMode = BlendMode.Plus)
-            }
-            drawContent()
-    }
-
-    val gestureModifier = Modifier.pointerInput(animationScope) {
-        inspectDragGestures(
-            onDragStart = { down ->
-                startPosition = down.position
-                animationScope.launch {
-                    launch { pressAnimation.animateTo(1f, spring(0.5f, 300f, 0.001f)) }
-                    launch { positionAnimation.snapTo(startPosition) }
-                }
-            },
-            onDragEnd = { reset() },
-            onDragCancel = { reset() },
-        ) { change, _ ->
-            animationScope.launch { positionAnimation.snapTo(change.position) }
-        }
-    }
-
-    private fun reset() {
-        animationScope.launch {
-            launch { pressAnimation.animateTo(0f, spring(0.5f, 300f, 0.001f)) }
-            launch {
-                positionAnimation.animateTo(
-                    startPosition,
-                    spring(0.5f, 300f, Offset.VisibilityThreshold),
-                )
-            }
-        }
-    }
-}
-
-private suspend fun PointerInputScope.inspectDragGestures(
-    onDragStart: (PointerInputChange) -> Unit = {},
-    onDragEnd: (PointerInputChange) -> Unit = {},
-    onDragCancel: () -> Unit = {},
-    onDrag: (PointerInputChange, Offset) -> Unit,
-) {
-    awaitEachGesture {
-        val initialDown = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        val down = awaitFirstDown(requireUnconsumed = false)
-        onDragStart(down)
-        onDrag(initialDown, Offset.Zero)
-        val up = drag(initialDown.id) { change -> onDrag(change, change.positionChange()) }
-        if (up == null) onDragCancel() else onDragEnd(up)
-    }
-}
-
-private suspend inline fun AwaitPointerEventScope.drag(
-    pointerId: PointerId,
-    onDrag: (PointerInputChange) -> Unit,
-): PointerInputChange? {
-    if (currentEvent.changes.fastFirstOrNull { it.id == pointerId }?.pressed != true) return null
-    var pointer = pointerId
-    while (true) {
-        val change = awaitDragOrUp(pointer) ?: return null
-        if (change.isConsumed) return null
-        if (change.changedToUpIgnoreConsumed()) return change
-        onDrag(change)
-        pointer = change.id
-    }
-}
-
-private suspend inline fun AwaitPointerEventScope.awaitDragOrUp(
-    pointerId: PointerId,
-): PointerInputChange? {
-    var pointer = pointerId
-    while (true) {
-        val event = awaitPointerEvent()
-        val change = event.changes.fastFirstOrNull { it.id == pointer } ?: return null
-        if (change.changedToUpIgnoreConsumed()) {
-            val other = event.changes.fastFirstOrNull { it.pressed }
-            if (other == null) return change
-            pointer = other.id
-        } else if (change.previousPosition != change.position) {
-            return change
         }
     }
 }

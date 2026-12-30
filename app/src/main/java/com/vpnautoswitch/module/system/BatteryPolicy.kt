@@ -1,5 +1,6 @@
 package com.vpnautoswitch.module.system
 
+
 /**
  * 低电量门控的纯判定。
  *

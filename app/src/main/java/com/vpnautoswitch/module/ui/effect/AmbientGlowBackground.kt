@@ -17,7 +17,12 @@ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidateDraw
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.sin
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -26,9 +31,6 @@ import top.yukonga.miuix.kmp.blur.asBrush
 import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.shader.RuntimeShader as ShaderHandle
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import kotlin.math.cos
-import kotlin.math.floor
-import kotlin.math.sin
 
 /**
  * 关于页的环境光背景：四团柔和色光在页面上半部缓慢游走，叠一层低频噪声做明暗呼吸，
@@ -59,7 +61,9 @@ fun AmbientGlowBackground(
 
     Box(modifier = modifier) {
         val dark = isSystemInDarkTheme()
-        val wide = LocalConfiguration.current.screenWidthDp >= 600
+        val wide = with(LocalDensity.current) {
+            LocalWindowInfo.current.containerSize.width.toDp() >= 600.dp
+        }
         val theme = AmbientGlowPalette.themeOf(wide = wide, dark = dark)
         val surface = MiuixTheme.colorScheme.surface
         val tint = MiuixTheme.colorScheme.primary

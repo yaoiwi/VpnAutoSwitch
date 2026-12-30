@@ -43,7 +43,7 @@ internal fun Engine.watchdogTick() {
     // 节流；正常 5 秒一拍照旧每拍刷新。刚进入低电量就关掉 VPN 并结束本拍，
     // 免得同拍下面的分支又把它连回来。
     val nowElapsed = SystemClock.elapsedRealtime()
-    if (EnginePolicy.shouldRefreshEnv(nowElapsed, lastEnvRefreshAt, ENV_REFRESH_MIN_MS)) {
+    if (shouldRefreshEnv(nowElapsed, lastEnvRefreshAt, ENV_REFRESH_MIN_MS)) {
         lastEnvRefreshAt = nowElapsed
         refreshSchedule(ctx, raw)
         val batteryChanged = refreshBattery(ctx, raw)
@@ -92,7 +92,7 @@ internal fun Engine.watchdogTick() {
     // 离开之后这个缓存字段还是上一拍的 true，直接 return 就永远轮不到开
     val nowOnWifiOff = lastTransport == 1 &&
         WifiRule.matchesAny(raw.wifiOff, currentSsid, currentBssid)
-    val leavingWifiOff = EnginePolicy.shouldStartAfterLeavingWifiOff(
+    val leavingWifiOff = shouldStartAfterLeavingWifiOff(
         resumeOnLeave = raw.wifiOffResume && raw.wifiOff.isNotEmpty(),
         wasOnWifi = wasOnWifiOffRule,
         nowOnWifi = nowOnWifiOff,
@@ -166,7 +166,7 @@ internal fun Engine.watchdogTick() {
     // 必须放在 wifiOn 那一级之前——离开之后 isWifiOnActive 已经是假，再往下走
     // 只会落到「没有目标进程」，目标应用还挂在后台的话就永远关不掉
     val onWifiRule = lastTransport == 1 && WifiRule.matchesAny(raw.wifiOn, currentSsid, currentBssid)
-    val leavingWifiOn = EnginePolicy.shouldDropAfterLeavingWifiOn(
+    val leavingWifiOn = shouldDropAfterLeavingWifiOn(
         onlyOnWifi = raw.wifiOnOnly && raw.wifiOn.isNotEmpty(),
         wasOnWifi = wasOnWifiRule,
         nowOnWifi = onWifiRule,
@@ -208,7 +208,7 @@ internal fun Engine.watchdogTick() {
         connectingTicks = if (connected) 0 else connectingTicks + 1
         handler.postDelayed(
             watchdog,
-            EnginePolicy.reconcileDelay(
+            reconcileDelay(
                 connected = connected,
                 connectingTicks = connectingTicks,
                 maxFastTicks = RECONCILE_CONNECTING_TICKS,
@@ -224,7 +224,7 @@ internal fun Engine.watchdogTick() {
         // 只要进程还在，就放宽限等 foreground 确立，别把「尚未确立」当成「已经退出」（#30）。
         val gracePkg = launchGracePkg
         if (gracePkg != null &&
-            EnginePolicy.inLaunchGrace(
+            inLaunchGrace(
                 now = SystemClock.elapsedRealtime(),
                 gracePkg = gracePkg,
                 graceUntil = launchGraceUntil,
@@ -277,7 +277,7 @@ internal fun Engine.watchdogTick() {
     // （死亡回调被识别为 46ms 前的残留），看门狗拿 runningAppProcesses 判进程没了，
     // 把刚连上的 VPN 在 1 秒后关掉。目标还在宽限窗口内就不按「进程没了」处理。
     val launchingTarget = launchGracePkg?.let { gp ->
-        gp in targets && EnginePolicy.inLaunchGraceWindow(
+        gp in targets && inLaunchGraceWindow(
             now = SystemClock.elapsedRealtime(),
             gracePkg = gp,
             graceUntil = launchGraceUntil,
@@ -286,7 +286,7 @@ internal fun Engine.watchdogTick() {
         )
     } ?: false
     if (!launchingTarget &&
-        !EnginePolicy.shouldEnsureForProcessState(anyTargetAlive(ctx, processes(), targets))
+        !shouldEnsureForProcessState(anyTargetAlive(ctx, processes(), targets))
     ) {
         log(ctx, LogCat.DIAG, "reconcile: target process gone -> off")
         aliveTargets.clear()
@@ -296,14 +296,14 @@ internal fun Engine.watchdogTick() {
     } else {
         // 实验性「退出后自动断开」：进程还活着但界面已退到后台（按 Home、切到别的应用），
         // 宽限期到了就断开。分屏 / 小窗 / 画中画 / 前台服务算在场；冷启动宽限中不参与计时。
-        val bgEnabled = EnginePolicy.backgroundCloseApplies(
+        val bgEnabled = backgroundCloseApplies(
             globalEnabled = cfg.closeOnBackground,
             enabledApps = cfg.closeOnBackgroundApps,
             targets = targets,
             lastForegroundTarget = lastForegroundTarget,
         ) && !launchingTarget
         val wasArmed = backgroundSince
-        val bg = EnginePolicy.advanceBackgroundClose(
+        val bg = advanceBackgroundClose(
             enabled = bgEnabled,
             present = if (bgEnabled) anyTargetPresent(ctx, processes(), targets) else true,
             now = SystemClock.elapsedRealtime(),
@@ -336,7 +336,7 @@ internal fun Engine.watchdogTick() {
         connectingTicks = if (connected) 0 else connectingTicks + 1
         handler.postDelayed(
             watchdog,
-            EnginePolicy.reconcileDelay(
+            reconcileDelay(
                 connected = connected,
                 connectingTicks = connectingTicks,
                 maxFastTicks = RECONCILE_CONNECTING_TICKS,
@@ -438,7 +438,7 @@ internal fun Engine.anyTargetPresent(
     return targets.any { pkg ->
         processes.any {
             (it.processName == pkg || it.processName.startsWith("$pkg:")) &&
-                EnginePolicy.processCountsAsPresent(it.importance)
+                processCountsAsPresent(it.importance)
         }
     }
 }

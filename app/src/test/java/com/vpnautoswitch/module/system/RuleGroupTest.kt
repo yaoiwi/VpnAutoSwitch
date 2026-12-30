@@ -40,21 +40,21 @@ class RuleGroupTest {
     @Test
     fun `client adapter can test clients used by enabled rule groups`() {
         val c = cfg(science, nas.copy(enabled = false))
-        assertTrue(EnginePolicy.isConfiguredClient(c, "com.v2ray.ang"))
-        assertTrue(EnginePolicy.isConfiguredClient(c, "com.github.metacubex.clash.meta"))
-        assertFalse(EnginePolicy.isConfiguredClient(c, "com.tailscale.ipn"))
-        assertFalse(EnginePolicy.isConfiguredClient(c, "com.other.vpn"))
-        assertFalse(EnginePolicy.isConfiguredClient(c, ""))
+        assertTrue(isConfiguredClient(c, "com.v2ray.ang"))
+        assertTrue(isConfiguredClient(c, "com.github.metacubex.clash.meta"))
+        assertFalse(isConfiguredClient(c, "com.tailscale.ipn"))
+        assertFalse(isConfiguredClient(c, "com.other.vpn"))
+        assertFalse(isConfiguredClient(c, ""))
     }
 
     @Test
     fun `task removal target check covers enabled rule groups`() {
         // 主路径和两秒后的复查必须同一口径，否则规则组应用被残留任务复查漏掉
         val c = cfg(science, nas.copy(enabled = false))
-        assertTrue(EnginePolicy.isTargetPackage(c, "org.mozilla.firefox"))
-        assertTrue(EnginePolicy.isTargetPackage(c, "com.android.chrome"))
-        assertFalse(EnginePolicy.isTargetPackage(c, "com.synology.dsfile"))
-        assertFalse(EnginePolicy.isTargetPackage(c, "com.other.app"))
+        assertTrue(isTargetPackage(c, "org.mozilla.firefox"))
+        assertTrue(isTargetPackage(c, "com.android.chrome"))
+        assertFalse(isTargetPackage(c, "com.synology.dsfile"))
+        assertFalse(isTargetPackage(c, "com.other.app"))
     }
 
     @Test

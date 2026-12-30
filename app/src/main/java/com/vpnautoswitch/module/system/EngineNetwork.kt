@@ -141,7 +141,7 @@ internal fun Engine.transportLabel(): String = when (lastTransport) {
 }
 
 internal fun Engine.isNetworkAllowed(cfg: Config, pkg: String? = null): Boolean =
-    EnginePolicy.isNetworkAllowedFor(
+    isNetworkAllowedFor(
         lastTransport,
         pkg?.let { cfg.networkModeOf(it) }.orEmpty(),
         cfg.allowWifi,
@@ -162,7 +162,7 @@ internal fun Engine.anyTargetAllowedOnNetwork(
     targets: Set<String> = aliveTargets,
 ): Boolean {
     if (targets.isEmpty()) return isNetworkAllowed(cfg)
-    return EnginePolicy.anyTargetAllowed(
+    return anyTargetAllowed(
         lastTransport,
         targets,
         cfg.networkOverride,
@@ -301,7 +301,7 @@ internal fun Engine.handleNetworkChanged() {
     }
     // 上一拍在「指定 Wi-Fi 关 VPN」的网络上，这一拍离开了：记下来，等下面判完
     // wifiOn 再决定要不要开（可能刚好切到了另一条「开 VPN」的网络，那条会自己开）
-    val leavingWifiOff = EnginePolicy.shouldStartAfterLeavingWifiOff(
+    val leavingWifiOff = shouldStartAfterLeavingWifiOff(
         resumeOnLeave = cfg.wifiOffResume && cfg.wifiOff.isNotEmpty(),
         wasOnWifi = wasOnWifiOffRule,
         nowOnWifi = false,
@@ -313,7 +313,7 @@ internal fun Engine.handleNetworkChanged() {
     // 离开「指定 Wi-Fi 开 VPN」的网络：网络回调比看门狗快，就地关掉，不用等那 5 秒
     val nowOnWifiRule = lastTransport == 1 &&
         WifiRule.matchesAny(cfg.wifiOn, currentSsid, currentBssid)
-    val leavingWifiOn = EnginePolicy.shouldDropAfterLeavingWifiOn(
+    val leavingWifiOn = shouldDropAfterLeavingWifiOn(
         onlyOnWifi = cfg.wifiOnOnly && cfg.wifiOn.isNotEmpty(),
         wasOnWifi = wasOnWifiRule,
         nowOnWifi = nowOnWifiRule,

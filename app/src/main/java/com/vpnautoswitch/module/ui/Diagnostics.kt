@@ -11,11 +11,14 @@ import com.vpnautoswitch.module.BuildConfig
 import com.vpnautoswitch.module.Config
 import com.vpnautoswitch.module.ModuleContract
 import com.vpnautoswitch.module.apps.AppsRepository
-import com.vpnautoswitch.module.system.Engine
 import com.vpnautoswitch.module.system.ExternalControl
+import com.vpnautoswitch.module.system.HEARTBEAT_KEY
 import com.vpnautoswitch.module.system.HookCounts
+import com.vpnautoswitch.module.system.MODULE_VERSION_KEY
 import com.vpnautoswitch.module.system.ModuleLog
 import com.vpnautoswitch.module.system.RuntimeDiagnostics
+import com.vpnautoswitch.module.system.SSID_KEY
+import com.vpnautoswitch.module.system.SSID_STATE_KEY
 import com.vpnautoswitch.module.system.hookCountsFromMap
 import org.json.JSONObject
 
@@ -125,10 +128,10 @@ data class Diagnostics(
          * 有了它就不必再每 5 秒主动轮询一遍（心跳、规则、失败、耗时、SSID、暂停）。
          */
         val WATCHED_KEYS = listOf(
-            Engine.HEARTBEAT_KEY,
-            Engine.MODULE_VERSION_KEY,
-            Engine.SSID_KEY,
-            Engine.SSID_STATE_KEY,
+            HEARTBEAT_KEY,
+            MODULE_VERSION_KEY,
+            SSID_KEY,
+            SSID_STATE_KEY,
             RuntimeDiagnostics.RUNTIME_KEY,
             RuntimeDiagnostics.FAILURE_KEY,
             RuntimeDiagnostics.TIMING_KEY,
@@ -181,7 +184,7 @@ data class Diagnostics(
                     ""
                 },
                 ssidState = try {
-                    Settings.Secure.getString(cr, Engine.SSID_STATE_KEY).orEmpty()
+                    Settings.Secure.getString(cr, SSID_STATE_KEY).orEmpty()
                 } catch (t: Throwable) {
                     ""
                 },

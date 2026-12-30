@@ -1,10 +1,7 @@
 package com.vpnautoswitch.module.ui
 
-import android.Manifest
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
@@ -62,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.net.toUri
 import com.vpnautoswitch.module.BuildConfig
 import com.vpnautoswitch.module.R
 import com.vpnautoswitch.module.ui.effect.AmbientGlowBackground
@@ -90,9 +88,9 @@ private const val REPO_URL = "https://github.com/yaoiwi/VpnAutoSwitch"
 private const val DEV_URL = "https://github.com/yaoiwi"
 
 private val CHANGELOG_TIPS =
+    L("2.0.3：安全加固——配置 provider 与系统镜像不再泄漏外部控制口令，provider 仅允许本应用与 system_server 读取；Android 14 以下状态通知广播增加共享密钥签名校验，防止伪造通知。快捷磁贴标题与副标题也跟随应用内语言，切换语言即时刷新；通知权限被拒时回弹开关并提示；清理 Lint 告警、升级依赖并拆分大文件。\\n") +
     L("2.0.2：英文界面补全常驻状态通知与模块侧提示——通知标题与正文、通知渠道、暂停/恢复按钮，以及 VPN 开关和规则组切换的 Toast 都会跟随语言；主页状态轮询改为仅前台运行，首屏与配置写入改为异步，导出配置不再包含外部控制口令。\\n") +
-    L("2.0.1：英文界面补全「一键自检」与诊断报告——检查项、一句话结论、规则说明、卡点、失败归因、首页状态卡和日志分类标签都会随语言切换；模块写入的运行日志仍保持中文，便于对照排查。\\n") +
-    L("2.0.0：退出后自动断开改成「全局总开关 + 生效应用名单」——设置页独立分类里打开总开关，再到「生效应用」列表勾选目标应用，只有勾选的应用退出后才断；未勾选（含从未设置过）的应用默认不生效，总开关关闭时一律不生效。旧版单应用覆盖里的开启项会自动迁入名单。注意这仍是实验性功能，依赖各 ROM 的进程分级实现，可能有误断、漏断等 bug，没有需要的用户最好不要开启。关于页环境光着色器改为独立实现，第三方许可全文见「关于 → 第三方许可全文」。\\n")
+    L("2.0.1：英文界面补全「一键自检」与诊断报告——检查项、一句话结论、规则说明、卡点、失败归因、首页状态卡和日志分类标签都会随语言切换；模块写入的运行日志仍保持中文，便于对照排查。\\n")
 
 private val ACK_TIPS =
     L("本模块的实现离不开这些开源项目，在此致谢：\n\n") +
@@ -455,7 +453,7 @@ private fun readThirdPartyNotices(context: Context): String =
 private fun openUrl(context: Context, url: String) {
     try {
         context.startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
     } catch (t: Throwable) {
         Toast.makeText(context, L("没有可以打开网页的应用"), Toast.LENGTH_SHORT).show()
@@ -547,25 +545,3 @@ private fun AboutBackground(modifier: Modifier = Modifier) {
         )
     }
 }
-
-/**
- * Android 13 起发通知要运行时授权。
- *
- * 打开开关时顺手弹一次；用户拒绝也不拦着——开关照存，等下次系统里给了权限就会生效。
- * 这里没有回调结果，是因为设置项本身不依赖授权状态：没权限时通知自然不出现，
- * 比「开关被强制打回去」更好理解。
- */
-internal fun requestNotificationPermission(context: Context) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-    if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
-        PackageManager.PERMISSION_GRANTED
-    ) {
-        return
-    }
-    (context as? Activity)?.requestPermissions(
-        arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-        REQUEST_NOTIFICATION_PERMISSION,
-    )
-}
-
-private const val REQUEST_NOTIFICATION_PERMISSION = 0x5651

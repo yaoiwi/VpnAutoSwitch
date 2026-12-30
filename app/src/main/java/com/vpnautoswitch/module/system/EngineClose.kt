@@ -41,7 +41,7 @@ internal fun Engine.turnOff(reason: String, forceStopDespiteUserOff: Boolean = f
     // （日志 22:38 判了关闭，23:23 隧道又在），那时再按「他连的」禁止强停，
     // 关闭链只能放弃，VPN 一直挂到下次打开应用。所以还要看现场：
     // 前台是不是客户端、距离上次关闭过了多久。
-    val wasUserOff = EnginePolicy.tunnelIsUserOwned(
+    val wasUserOff = tunnelIsUserOwned(
         userOff = userOff,
         foregroundIsClient = lastForeground == cfg.vpnPackage,
         sinceOffMs = if (lastOffAt == 0L) {
@@ -88,7 +88,7 @@ internal fun Engine.turnOff(reason: String, forceStopDespiteUserOff: Boolean = f
     closeChainRunning = true
     closeChainGen = generation
     closeChainStartedAt = SystemClock.elapsedRealtime()
-    val willGuard = EnginePolicy.shouldHandOffToGuard(
+    val willGuard = shouldHandOffToGuard(
         guardEnabled = cfg.offGuard,
         tookOwnership = tookOwnership,
         wasActive = wasActive,
@@ -131,7 +131,7 @@ internal fun Engine.turnOff(reason: String, forceStopDespiteUserOff: Boolean = f
             // 开了「保留客户端进程」就先只走温和手段，实在关不掉再强停。
             // 用户手动关过的那条隧道例外：强停他手动连的客户端属于越权。
             forceStopAllowed = chainForceStopAllowed &&
-                EnginePolicy.allowForceStopOnClose(
+                allowForceStopOnClose(
                     forceStopEnabled = cfg.forceStopVpn,
                     keepClientAlive = cfg.keepClientAlive,
                     directForceStop = cfg.forceStopImmediately,
@@ -176,7 +176,7 @@ internal fun Engine.canTouchVpn(ctx: Context): Boolean =
 /** 关闭链仍然有效：代次没变、VPN 包没换、当前仍允许操作 VPN。 */
 internal fun Engine.closeChainValid(ctx: Context, expectedPackage: String, generation: Int): Boolean {
     val current = ConfigRepo.get(ctx)
-    return EnginePolicy.isCloseChainValid(
+    return isCloseChainValid(
         generation = generation,
         currentGeneration = offGeneration,
         expectedVpnPackage = expectedPackage,
@@ -231,7 +231,7 @@ internal fun Engine.verifyOff(
     val isServiceMode = expectedPackage.isNotEmpty() &&
         ExternalControl.modeOf(ctx, expectedPackage) == "service"
     val hasTile = expectedPackage.isNotEmpty() && QuickTiles.find(ctx, expectedPackage) != null
-    val plan = EnginePolicy.stopOrder(
+    val plan = stopOrder(
         hasPackage = expectedPackage.isNotEmpty(),
         allowActivityUi = cfg.allowVpnUi,
         // service 模式是模块用 startService 把客户端拉起来的，磁贴上的状态跟实际并不同步，
@@ -244,29 +244,29 @@ internal fun Engine.verifyOff(
     )
     // 这个客户端以前响应过 STOP 广播吗？连续两次没反应就不再白等那 0.7~1.2 秒
     val broadcastFailures = ModuleState.broadcastFailures(ctx, expectedPackage)
-    val skipBroadcast = EnginePolicy.shouldSkipBroadcast(broadcastFailures)
+    val skipBroadcast = shouldSkipBroadcast(broadcastFailures)
 
     // 把这轮打算用哪些手段记一行：以后看到「温和手段没关掉」时，
     // 能立刻分清是磁贴没找到、还是点了没反应，不必靠时间戳反推
     log(
         ctx,
         "verify: steps=" + plan.joinToString(">") { step ->
-            if (step == EnginePolicy.StopStep.BROADCAST && skipBroadcast) "broadcast(skip)"
+            if (step == StopStep.BROADCAST && skipBroadcast) "broadcast(skip)"
             else step.name.lowercase()
         },
     )
-    if (skipBroadcast && EnginePolicy.StopStep.BROADCAST in plan) {
+    if (skipBroadcast && StopStep.BROADCAST in plan) {
         log(ctx, LogCat.STOP, "verify: 跳过 STOP 广播（连续 $broadcastFailures 次没有反应，等也是白等）")
     }
 
     // 1) 无 UI：给客户端发它自己的停止广播（Clash 系支持）。
     //    service 模式也试一次——某些客户端（mihomo / Clash.Meta）虽然只能靠
     //    VpnService 启动，但仍然实现了 STOP 广播，发一下比直接强杀更温和。
-    if (EnginePolicy.StopStep.BROADCAST in plan && !skipBroadcast) {
+    if (StopStep.BROADCAST in plan && !skipBroadcast) {
         if (ExternalControl.requestStop(ctx, expectedPackage)) {
             awaitDown(
                 ctx, expectedPackage, generation,
-                EnginePolicy.broadcastWaitMs(isServiceMode),
+                broadcastWaitMs(isServiceMode),
             ) { down ->
                 if (down) {
                     // 这次管用了：把「无效」的结论清掉，客户端升级后还能重新给机会
@@ -321,7 +321,7 @@ internal fun Engine.startOffGuard(ctx: Context, req: GuardRequest) {
             val now = SystemClock.elapsedRealtime()
 
             // 主链还在跑（或兜底时长内仍认为自己没跑完）：守卫生来就是给它收尾的，不插队
-            if (!EnginePolicy.guardMayAct(
+            if (!guardMayAct(
                     busy = closeChainRunning,
                     busyForMs = now - closeChainStartedAt,
                     maxBusyMs = CLOSE_CHAIN_MAX_MS,
@@ -341,13 +341,13 @@ internal fun Engine.startOffGuard(ctx: Context, req: GuardRequest) {
             if (!closeChainValid(ctx, req.vpnPackage, chainGen)) return
 
             if (!hasVpnTransport(ctx, fresh = true)) {
-                interval = EnginePolicy.nextGuardInterval(interval)
+                interval = nextGuardInterval(interval)
                 handler.postDelayed(this, interval)
                 return
             }
 
             attempts++
-            if (!EnginePolicy.shouldGuard(
+            if (!shouldGuard(
                     guardEnabled = cfg.offGuard,
                     tookOwnership = false,
                     attempts = attempts,
@@ -380,7 +380,7 @@ internal fun Engine.startOffGuard(ctx: Context, req: GuardRequest) {
             verifyOff(
                 ctx, req.vpnPackage, chainGen,
                 forceStopAllowed = chainForceStopAllowed &&
-                    EnginePolicy.allowForceStopOnClose(
+                    allowForceStopOnClose(
                         forceStopEnabled = cfg.forceStopVpn,
                         keepClientAlive = cfg.keepClientAlive,
                         directForceStop = cfg.forceStopImmediately,
@@ -447,7 +447,7 @@ internal fun Engine.maybePrewarm(ctx: Context) {
     // 主链还在跑：它收尾时会再叫一次，这里不插队
     if (closeChainRunning) return
     val now = SystemClock.elapsedRealtime()
-    when (EnginePolicy.prewarmGate(
+    when (prewarmGate(
         chainRunning = false,
         now = now,
         guardUntil = guardUntil,
@@ -458,38 +458,38 @@ internal fun Engine.maybePrewarm(ctx: Context) {
         forceStopGuardMs = PREWARM_AFTER_FORCE_STOP_MS,
     )) {
         // 主链还在跑（兜底分支）：它收尾时会再叫一次，这里不插队
-        EnginePolicy.PrewarmGate.WAIT_CHAIN -> return
+        PrewarmGate.WAIT_CHAIN -> return
         // 守卫还在盯「别让它回来」：这时候 bind 等于把要抑制的进程叫醒
-        EnginePolicy.PrewarmGate.WAIT_GUARD -> {
+        PrewarmGate.WAIT_GUARD -> {
             handler.postDelayed({ maybePrewarm(ctx) }, guardUntil - now + 300L)
             return
         }
-        EnginePolicy.PrewarmGate.WAIT_TIME -> {
+        PrewarmGate.WAIT_TIME -> {
             handler.postDelayed({ maybePrewarm(ctx) }, req.notBefore - now)
             return
         }
         // 隧道还在：这一轮不是「关掉了」的状态，预热会让它更难断
-        EnginePolicy.PrewarmGate.SKIP_TRANSPORT -> {
+        PrewarmGate.SKIP_TRANSPORT -> {
             pendingPrewarm = null
             log(ctx, LogCat.STOP, "prewarm skipped: 隧道还连着，这一轮不用预热")
             return
         }
         // 进程还活着就已经是热的，什么都不用做
-        EnginePolicy.PrewarmGate.SKIP_ALIVE -> {
+        PrewarmGate.SKIP_ALIVE -> {
             pendingPrewarm = null
             log(ctx, LogCat.STOP, "prewarm skipped: 客户端进程还活着，不用预热")
             return
         }
         // 刚强停过：bind 会把刚进入 stopped 状态的客户端拉回来，稍等一下再试，
         // 不能就此放弃——否则「强停过」的这一轮永远不会预热（关掉守卫时尤其明显）。
-        EnginePolicy.PrewarmGate.SKIP_FORCE_STOP -> {
+        PrewarmGate.SKIP_FORCE_STOP -> {
             val wait = (lastForceStopAt + PREWARM_AFTER_FORCE_STOP_MS - now + 300L)
                 .coerceAtLeast(300L)
             log(ctx, LogCat.STOP, "prewarm: 刚强停过，${wait}ms 后再预热")
             handler.postDelayed({ maybePrewarm(ctx) }, wait)
             return
         }
-        EnginePolicy.PrewarmGate.GO -> Unit
+        PrewarmGate.GO -> Unit
     }
     pendingPrewarm = null
     // 上一轮强停可能留下了 stopped 标记，先清掉再 bind，否则拉不起来
@@ -521,7 +521,7 @@ internal fun Engine.verifyPrewarm(ctx: Context, req: PrewarmRequest) {
     verifyOff(
         ctx, req.vpnPackage, generation,
         forceStopAllowed = chainForceStopAllowed &&
-            EnginePolicy.allowForceStopOnClose(
+            allowForceStopOnClose(
                 forceStopEnabled = cfg.forceStopVpn,
                 keepClientAlive = cfg.keepClientAlive,
                 directForceStop = cfg.forceStopImmediately,

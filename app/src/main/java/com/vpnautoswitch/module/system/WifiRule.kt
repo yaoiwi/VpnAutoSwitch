@@ -1,5 +1,6 @@
 package com.vpnautoswitch.module.system
 
+
 /**
  * Wi-Fi 规则条目匹配。
  *

@@ -1,5 +1,6 @@
 package com.vpnautoswitch.module.system
 
+
 /**
  * 日志滚动与行识别的纯逻辑。
  *

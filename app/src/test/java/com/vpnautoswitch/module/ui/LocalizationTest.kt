@@ -55,6 +55,11 @@ class LocalizationTest {
         assertEquals("Pause automation", L10n.textFor(L10n.LANG_EN, "暂停联动"))
         assertEquals("Resume automation", L10n.textFor(L10n.LANG_EN, "恢复联动"))
         assertEquals("Status", L10n.textFor(L10n.LANG_EN, "运行状态"))
+        assertEquals("VpnAutoSwitch", L10n.textFor(L10n.LANG_EN, "VPN 自动开关"))
+        assertEquals("Module not running", L10n.textFor(L10n.LANG_EN, "模块未运行"))
+        assertEquals("Paused", L10n.textFor(L10n.LANG_EN, "已暂停"))
+        assertEquals("Running", L10n.textFor(L10n.LANG_EN, "运行中"))
+        assertEquals("Standby", L10n.textFor(L10n.LANG_EN, "待命中"))
         // system 按当前进程（模块侧是系统）的 Locale 判断
         val old = java.util.Locale.getDefault()
         try {

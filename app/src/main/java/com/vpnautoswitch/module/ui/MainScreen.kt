@@ -72,6 +72,7 @@ private val PAGE_TITLES = listOf(L("首页"), L("应用"), L("设置"), L("关�
 @Composable
 fun MainScreen(state: AppState) {
     val context = LocalContext.current
+    val requestNotifyPermission = rememberNotificationPermissionRequester(context)
     val view = LocalView.current
     // Material 3 风格：配色由 App 换成 M3 调色板，这里负责把「玻璃」关掉、
     // 顶栏底栏换成扁平样式，两套风格的差别才看得出来
@@ -290,6 +291,7 @@ fun MainScreen(state: AppState) {
                                 onEditExternal = { showExternal = true },
                                 onProbe = { showProbe = true },
                                 context = context,
+                                requestNotifyPermission = requestNotifyPermission,
                             )
                         }
 

@@ -3,6 +3,13 @@
 应用内「关于 → 更新日志」只显示最近 3 条，完整历史留在这里。
 每版控制在 3–5 行，只写改了什么；来龙去脉和排查过程记在 issue 与 commit 里。
 
+## 2.0.3 — 2026-12-30
+
+- 安全：配置 provider 与 Settings.Secure 镜像不再泄漏外部控制口令，provider 仅允许本应用与 system_server 读取；Android 14 以下状态通知广播增加共享密钥签名校验
+- 完善：快捷磁贴标题与副标题跟随应用内语言，切换语言即时刷新；通知权限被拒时回弹开关并提示；语言设置改用跳转箭头
+- 优化：通知权限申请改用 ActivityResultContracts；清理 Lint 告警、删除未使用资源、补齐 Android 13 单色图标与备份规则；升级 Compose 1.13.0、core-ktx 1.19.0、org.json
+- 工程：拆分设置页、EnginePolicy、Engine 常量、EngineStart、液态玻璃导航栏与 AppState 备份逻辑；新增脱敏与签名单测
+
 ## 2.0.2 — 2026-12-30
 
 - 完善：英文界面补全常驻状态通知（标题、正文、通知渠道、暂停/恢复按钮）与模块侧 Toast（VPN 开关、规则组切换），语言选择写入配置供 system_server 读取

@@ -1,5 +1,6 @@
 package com.vpnautoswitch.module.ui
 
+
 /**
  * 撤销移除的合并规则。
  *

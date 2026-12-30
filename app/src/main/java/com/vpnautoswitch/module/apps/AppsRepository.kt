@@ -16,6 +16,8 @@ import android.os.SystemClock
 import android.service.quicksettings.TileService
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
 import java.text.Collator
 import java.util.Locale
 
@@ -142,10 +144,10 @@ object AppsRepository {
             val source = drawable.bitmap
             if (source != null && !source.isRecycled) {
                 if (source.width == size && source.height == size) return source
-                return Bitmap.createScaledBitmap(source, size, size, true)
+                return source.scale(size, size)
             }
         }
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         drawable.setBounds(0, 0, size, size)
         drawable.draw(canvas)
@@ -155,7 +157,7 @@ object AppsRepository {
     /** 图标资源损坏或缺失时，用首字符生成一个稳定的占位图。 */
     private fun fallbackIcon(label: String): Bitmap {
         val size = ICON_SIZE
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val background = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = fallbackColors[(label.hashCode() and 0x7FFFFFFF) % fallbackColors.size]

@@ -50,7 +50,7 @@ internal fun Engine.onBoot(attempt: Int) {
     if (booted) return
 
     // 升级后的第一轮启动清空旧日志，保证应用内只看到当前版本的记录
-    if (EnginePolicy.shouldClearLogsOnBoot(
+    if (shouldClearLogsOnBoot(
             previousVersion,
             com.vpnautoswitch.module.BuildConfig.VERSION_CODE,
         )

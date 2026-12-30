@@ -57,7 +57,7 @@ class StartBlockTest {
 
     @Test
     fun `exhausted attempts promise a different path`() {
-        val message = StartBlockPolicy.of(input(attempts = Engine.MAX_EXTERNAL_ATTEMPTS))
+        val message = StartBlockPolicy.of(input(attempts = MAX_EXTERNAL_ATTEMPTS))
         assertTrue(message != null)
         assertTrue(message!!.text.contains("换一条启动路径"))
         assertFalse(message.needsUser)

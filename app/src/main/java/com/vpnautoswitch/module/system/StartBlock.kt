@@ -1,5 +1,6 @@
 package com.vpnautoswitch.module.system
 
+
 /**
  * 「规则要求开，但还没连上」时，当前卡在哪一步。
  *
@@ -47,11 +48,11 @@ internal object StartBlockPolicy {
         if (input.waitingClient) {
             return BlockMessage(
                 "已发出第 ${input.attempts} 次启动请求，正在等客户端初始化，" +
-                    "最多再等 ${Engine.EXTERNAL_INIT_GRACE_MS / 1000} 秒就重发",
+                    "最多再等 ${EXTERNAL_INIT_GRACE_MS / 1000} 秒就重发",
                 needsUser = false,
             )
         }
-        if (input.attempts >= Engine.MAX_EXTERNAL_ATTEMPTS) {
+        if (input.attempts >= MAX_EXTERNAL_ATTEMPTS) {
             return BlockMessage(
                 "这一轮已经试了 ${input.attempts} 次都没连上，下一轮会换一条启动路径",
                 needsUser = false,

@@ -108,7 +108,7 @@ private fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit) 
  * 不额外套一层 Column，卡片原有的分割线与圆角都不受影响。
  */
 @Composable
-private fun SettingsGroup(
+internal fun SettingsGroup(
     title: String,
     summary: String,
     expanded: Boolean,
@@ -134,6 +134,36 @@ private fun SettingsGroup(
     if (expanded) content()
 }
 
+/**
+ * 设置页各分组的共享参数。
+ *
+ * 设置项拆成几个文件放，免得 MainScreenSettings.kt 越堆越长；
+ * 这里把 LazyListScope 扩展函数需要的状态与回调集中传下去。
+ */
+internal class SettingsSectionParams(
+    val state: AppState,
+    val showLog: Boolean,
+    val openLogSignal: Int,
+    val query: String,
+    val onQueryChange: (String) -> Unit,
+    val visibleSections: Set<String>?,
+    val onToggleLog: () -> Unit,
+    val onOpenLog: () -> Unit,
+    val onRefresh: () -> Unit,
+    val onExport: () -> Unit,
+    val onImport: () -> Unit,
+    val onEditSsid: (String) -> Unit,
+    val onEditSchedule: () -> Unit,
+    val onEditBattery: () -> Unit,
+    val onEditExternal: () -> Unit,
+    val onProbe: () -> Unit,
+    val context: Context,
+    val requestNotifyPermission: () -> Unit,
+) {
+    fun visible(title: String): Boolean = visibleSections == null || title in visibleSections
+    val md3: Boolean get() = themeStyleOf(state.config.themeStyle) == ThemeStyle.Md3
+}
+
 internal fun LazyListScope.settingsItems(
     state: AppState,
     showLog: Boolean,
@@ -155,6 +185,7 @@ internal fun LazyListScope.settingsItems(
     onEditExternal: () -> Unit,
     onProbe: () -> Unit,
     context: Context,
+    requestNotifyPermission: () -> Unit,
 ) {
     fun visible(title: String): Boolean = visibleSections == null || title in visibleSections
     // 设置页要拿它写开关文案；这里是 LazyListScope 扩展函数，取不到 CompositionLocal，
@@ -393,464 +424,18 @@ internal fun LazyListScope.settingsItems(
             )
         }
     }
-    if (visible("界面与动画")) item {
-        var showLanguage by remember { mutableStateOf(false) }
-        SectionTitle(L("界面与动画"))
-        AppCard(modifier = Modifier.fillMaxWidth()) {
-            SettingsSwitch(
-                title = L("切页滑动动画"),
-                summary = L("左右划到别的页面时平滑过渡；关闭后瞬时切换"),
-                icon = MiuixIcons.Layers,
-                checked = state.config.pageAnimation,
-                onCheckedChange = { state.save(state.config.copy(pageAnimation = it)) },
-            )
-            SettingsSwitch(
-                title = L("手势滑动切页"),
-                summary = L("在内容区左右滑动即可切换页面"),
-                icon = MiuixIcons.HorizontalSplit,
-                checked = state.config.swipePaging,
-                onCheckedChange = { state.save(state.config.copy(swipePaging = it)) },
-            )
-            SettingsSwitch(
-                title = L("震动反馈"),
-                summary = L("点击底栏标签与关于页条目时轻微震动"),
-                icon = MiuixIcons.VolumeUp,
-                checked = state.config.hapticFeedback,
-                onCheckedChange = { state.save(state.config.copy(hapticFeedback = it)) },
-            )
-            SettingsAction(
-                title = L("语言"),
-                summary = when (L10n.chosenLanguage()) {
-                    L10n.LANG_ZH -> "简体中文"
-                    L10n.LANG_EN -> "English"
-                    else -> Lf("跟随系统（当前：%s）", if (L10n.usesEnglish()) "English" else "简体中文")
-                },
-                icon = MiuixIcons.Info,
-                endIcon = MiuixIcons.Link,
-            ) { showLanguage = true }
-        }
-        if (showLanguage) {
-            LanguageDialog(
-                current = L10n.chosenLanguage(),
-                onPick = { value ->
-                    showLanguage = false
-                    // 语言同时写进配置，system_server 侧弹 Toast 时才能使用同一种语言；
-                    // 切换后立刻按新语言重绘通知栏里的常驻状态通知
-                    state.save(state.config.copy(language = value))
-                    L10n.setLanguage(context, value)
-                    StatusNotifyReceiver.replay(context, force = true)
-                },
-                onDismiss = { showLanguage = false },
-            )
-        }
-    }
-
-    if (visible("退出后自动断开")) item {
-        SectionTitle(L("退出后自动断开"))
-        AppCard(modifier = Modifier.fillMaxWidth()) {
-            SettingsSwitch(
-                title = L("退出后自动断开（实验性）"),
-                summary = L("目标应用退到后台、进程还活着时，10 秒后自动断开 VPN；") +
-                    L("期间切回来会取消。分屏、小窗、画中画仍算在用，带前台服务的应用也会继续算在场；") +
-                    L("不同 ROM 对小窗的进程分级不一致时可能误断。默认关闭；开启后还要在下方选择一个或多个应用才会生效"),
-                icon = MiuixIcons.Lock,
-                checked = state.config.closeOnBackground,
-                onCheckedChange = { on ->
-                    state.save(state.config.copy(closeOnBackground = on))
-                    // 打开总闸但名单为空时提醒一句，免得以为开关一开就全生效
-                    if (on && state.config.closeOnBackgroundApps.isEmpty()) {
-                        Toast.makeText(
-                            context,
-                            L("还需要在下方「生效应用」里勾选要生效的应用"),
-                            Toast.LENGTH_LONG,
-                        ).show()
-                    }
-                },
-            )
-            val picked = state.config.closeOnBackgroundApps.count { it in state.config.allTargets() }
-            SettingsActionWithArrow(
-                title = L("生效应用"),
-                summary = when {
-                    !state.config.closeOnBackground && picked > 0 ->
-                        Lf("已选 %s 个 · 总开关未打开，暂不生效", picked)
-                    !state.config.closeOnBackground ->
-                        L("总开关未打开 · 打开后再勾选要生效的应用")
-                    picked == 0 ->
-                        L("尚未选择 · 未勾选的应用不会自动断开")
-                    else ->
-                        Lf("已选 %s 个 · 只有这些应用退出后会自动断开", picked)
-                },
-                icon = MiuixIcons.GridView,
-                onClick = { state.openPicker(AppState.MODE_BG_APPS) },
-            )
-        }
-    }
-
-    if (visible("高级")) item {
-        SectionTitle(L("高级"))
-        // 十个开关挤在一张卡里，想找「保留客户端进程」得从头滑到尾。
-        // 按用途分三组，默认只展开最常用的「关闭与断开」；搜索时全部展开，免得匹配到却看不见。
-        val searching = visibleSections != null
-        AppCard(modifier = Modifier.fillMaxWidth()) {
-            SettingsGroup(
-                title = L("关闭与断开"),
-                summary = L("划掉任务怎么断、断开后客户端留不留"),
-                expanded = searching || AppState.ADV_GROUP_CLOSE in state.advancedGroups,
-                collapsible = !searching,
-                onToggle = { state.toggleAdvancedGroup(AppState.ADV_GROUP_CLOSE) },
-            ) {
-                SettingsSwitch(
-                    title = L("划掉任务即断开"),
-                    summary = L("从最近任务划掉目标应用时，即使前台服务让进程还活着，也断开 VPN"),
-                    icon = MiuixIcons.HorizontalSplit,
-                    checked = state.config.disconnectOnTaskRemoved,
-                    onCheckedChange = {
-                        state.save(state.config.copy(disconnectOnTaskRemoved = it))
-                    },
-                )
-                // 原来是「划掉任意目标即断开」一个开关，只有「任意」和「只认当前」两档，
-                // 没法表达「全杀完才断」——issue 里抱怨划掉一个就断的，要的正是第三档。
-                var showDismissPicker by remember { mutableStateOf(false) }
-                SettingsActionWithArrow(
-                    title = L("划掉后何时断开"),
-                    summary = if (state.config.disconnectOnTaskRemoved) {
-                        dismissModeLabel(state.config.dismissMode)
-                    } else {
-                        Lf("先打开上面的开关 · %s", dismissModeLabel(state.config.dismissMode))
-                    },
-                    icon = MiuixIcons.GridView,
-                    onClick = {
-                        if (state.config.disconnectOnTaskRemoved) showDismissPicker = true
-                    },
-                )
-                if (showDismissPicker) {
-                    DismissModeDialog(
-                        current = state.config.dismissMode,
-                        onPick = {
-                            state.save(state.config.copy(dismissMode = it))
-                            showDismissPicker = false
-                        },
-                        onDismiss = { showDismissPicker = false },
-                    )
-                }
-                SettingsSwitch(
-                    title = L("关闭后继续抑制"),
-                    summary = L("外部控制模式下关闭 VPN 后观察 8 秒，客户端自己又把 VPN 拉起来时再关一次"),
-                    icon = MiuixIcons.Lock,
-                    checked = state.config.offGuard,
-                    onCheckedChange = { state.save(state.config.copy(offGuard = it)) },
-                )
-                SettingsSwitch(
-                    title = L("关闭 VPN 后保留客户端进程"),
-                    summary = if (state.config.forceStopImmediately) {
-                        L("已关闭：上面开了「直接强制停止」，进程会被杀掉，两者不能同时生效")
-                    } else {
-                        L("断开后让 VPN 客户端留在内存，下次打开目标应用无需冷启动，通常快 1 秒以上；") +
-                            L("代价是客户端常驻后台，会多一些耗电。开了「关闭后继续抑制」时会等抑制窗口结束再预热；") +
-                            L("若客户端一被唤醒就自己连上，会自动改为不再预热。")
-                    },
-                    icon = MiuixIcons.Pin,
-                    checked = state.config.keepClientAlive && !state.config.forceStopImmediately,
-                    enabled = !state.config.forceStopImmediately,
-                    onCheckedChange = { state.save(state.config.copy(keepClientAlive = it)) },
-                )
-                SettingsSwitch(
-                    title = L("关闭时恢复原有常驻 VPN 设置"),
-                    summary = L("关闭后会自动还原你原本的「始终开启的 VPN」配置"),
-                    icon = MiuixIcons.Reset,
-                    checked = state.config.restoreOriginal,
-                    onCheckedChange = { state.save(state.config.copy(restoreOriginal = it)) },
-                )
-                SettingsSwitch(
-                    title = L("锁屏后断开 VPN"),
-                    summary = L("手机锁屏超过设定时间后自动断开，省流量也省电；") +
-                        L("解锁后目标应用还在运行就重新连上，默认关闭"),
-                    icon = MiuixIcons.Lock,
-                    checked = state.config.disconnectOnScreenOff,
-                    onCheckedChange = {
-                        state.save(state.config.copy(disconnectOnScreenOff = it))
-                    },
-                )
-                var showScreenOffPicker by remember { mutableStateOf(false) }
-                SettingsActionWithArrow(
-                    title = L("锁屏断开等待时间"),
-                    summary = if (state.config.disconnectOnScreenOff) {
-                        Lf("%s 分钟后断开", state.config.screenOffMinutes)
-                    } else {
-                        Lf("先打开上面的开关 · %s 分钟", state.config.screenOffMinutes)
-                    },
-                    onClick = { if (state.config.disconnectOnScreenOff) showScreenOffPicker = true },
-                )
-                if (showScreenOffPicker) {
-                    ScreenOffMinutesDialog(
-                        current = state.config.screenOffMinutes,
-                        onPick = {
-                            state.save(state.config.copy(screenOffMinutes = it))
-                            showScreenOffPicker = false
-                        },
-                        onDismiss = { showScreenOffPicker = false },
-                    )
-                }
-            }
-
-            SettingsGroup(
-                title = L("兼容性"),
-                summary = L("客户端拉不起来、关不掉时才需要动"),
-                expanded = searching || AppState.ADV_GROUP_COMPAT in state.advancedGroups,
-                collapsible = !searching,
-                onToggle = { state.toggleAdvancedGroup(AppState.ADV_GROUP_COMPAT) },
-            ) {
-                SettingsSwitch(
-                    title = L("锁定模式（Lockdown）"),
-                    summary = L("VPN 断开时禁止一切网络访问，可能导致断网，通常无需开启"),
-                    icon = MiuixIcons.Lock,
-                    checked = state.config.lockdown,
-                    onCheckedChange = { state.save(state.config.copy(lockdown = it)) },
-                )
-                SettingsSwitch(
-                    title = L("允许短暂打开 VPN 客户端界面"),
-                    summary = L("默认全程在后台启动；只有客户端不支持后台拉起时才需要打开这个开关"),
-                    icon = MiuixIcons.Show,
-                    checked = state.config.allowVpnUi,
-                    onCheckedChange = { state.save(state.config.copy(allowVpnUi = it)) },
-                )
-                SettingsSwitch(
-                    title = L("断不开时强制停止 VPN 应用"),
-                    summary = L("清除设置后 VPN 仍连着（例如你手动连上的），直接结束 VPN 应用进程"),
-                    icon = MiuixIcons.Delete,
-                    checked = state.config.forceStopVpn,
-                    onCheckedChange = { state.save(state.config.copy(forceStopVpn = it)) },
-                )
-                SettingsSwitch(
-                    title = L("关闭时直接强制停止"),
-                    summary = L("跳过停止广播和快捷磁贴，一步杀掉客户端进程；") +
-                        L("最快，但客户端会完全退出，「保留客户端进程」随之失效"),
-                    icon = MiuixIcons.Blocklist,
-                    checked = state.config.forceStopImmediately,
-                    enabled = state.config.forceStopVpn,
-                    onCheckedChange = {
-                        state.save(state.config.copy(forceStopImmediately = it))
-                    },
-                )
-            }
-
-            SettingsGroup(
-                title = L("提示与通知"),
-                summary = L("屏幕提示与系统那条常驻通知"),
-                expanded = searching || AppState.ADV_GROUP_HINTS in state.advancedGroups,
-                collapsible = !searching,
-                onToggle = { state.toggleAdvancedGroup(AppState.ADV_GROUP_HINTS) },
-            ) {
-                SettingsSwitch(
-                    title = L("常驻状态通知"),
-                    summary = L("在通知栏显示 VPN 是否连接、命中了哪条规则"),
-                    icon = MiuixIcons.Info,
-                    checked = state.config.statusNotification,
-                    onCheckedChange = { on ->
-                        // 通知由本应用发，Android 13 起要先拿到运行时授权，
-                        // 否则 notify 会被系统静默丢弃、开关看着开了却没东西
-                        if (on) requestNotificationPermission(context)
-                        state.save(state.config.copy(statusNotification = on))
-                    },
-                )
-                SettingsSwitch(
-                    title = L("显示开关提示（Toast）"),
-                    summary = L("VPN 开启 / 关闭时在屏幕上弹出提示"),
-                    icon = MiuixIcons.Messages,
-                    checked = state.config.toastEnabled,
-                    onCheckedChange = { state.save(state.config.copy(toastEnabled = it)) },
-                )
-                SettingsSwitch(
-                    title = L("隐藏「始终开启的 VPN 已断开」通知"),
-                    summary = L("VPN 关闭时不再显示系统那条提示；需要诊断时可临时关掉"),
-                    icon = MiuixIcons.Blocklist,
-                    checked = state.config.hideVpnNotification,
-                    onCheckedChange = { state.save(state.config.copy(hideVpnNotification = it)) },
-                )
-            }
-
-        }
-    }
-
-    if (visible("自动化接口")) item {
-        SectionTitle(L("自动化接口"))
-        AppCard(modifier = Modifier.fillMaxWidth()) {
-            SettingsActionWithArrow(
-                title = L("Tasker / MacroDroid 控制"),
-                icon = MiuixIcons.Notes,
-                summary = if (state.config.externalToken.isEmpty()) {
-                    L("未启用 · 设口令后可用外部广播开关 VPN")
-                } else {
-                    L("已启用 · 外部广播需带匹配口令")
-                },
-                onClick = onEditExternal,
-            )
-            SettingsActionWithArrow(
-                title = L("探测客户端启动方式"),
-                icon = MiuixIcons.Share,
-                summary = L("手动连一次客户端，让模块记住它用的启动入口"),
-                onClick = onProbe,
-            )
-        }
-    }
-
-    if (visible("备份与恢复")) item {
-        SectionTitle(L("备份与恢复"))
-        AppCard(modifier = Modifier.fillMaxWidth()) {
-            SettingsActionWithArrow(
-                title = L("导出配置"),
-                icon = MiuixIcons.UploadCloud,
-                summary = L("保存为 JSON 文件，方便备份或换机（不含外部控制口令）"),
-                onClick = onExport,
-            )
-            SettingsActionWithArrow(
-                title = L("导入配置"),
-                icon = MiuixIcons.Download,
-                summary = L("从备份的 JSON 文件恢复"),
-                onClick = onImport,
-            )
-        }
-    }
-
-    // 自检和日志挤在同一张卡里：先看结论，结论不够再往下翻原始日志。
-    // 分成两个分组时用户会犹豫「发报告该点哪个」，合成一个就没有这个岔路。
-    if (visible("诊断")) item {
-        SectionTitle(L("诊断"))
-        var showSelfCheck by remember { mutableStateOf(false) }
-        // 自检里点「去客户端适配」时，先关掉自检再开这个弹窗：两个 Dialog 叠着，
-        // 返回键只会关掉上面那个，用户会以为下面那份还开着
-        var showClientAdapter by remember { mutableStateOf(false) }
-        AppCard(modifier = Modifier.fillMaxWidth()) {
-            // 三处「复制」拿到的东西不一样，标题里带行数：
-            // 点之前就知道这份是不是全的，不用点完再猜
-            val lines = state.diagnostics.log.lines().filter { it.isNotBlank() }
-            // 一键拿走：结论、检查项、设备信息和全部日志都在这一份里，
-            // 不用先开弹窗复制、再滚到日志区复制一次
-            SettingsActionWithArrow(
-                title = Lf("复制全部（报告 + %s 行日志）", lines.size),
-                icon = MiuixIcons.Copy,
-                summary = L("结论、检查项、设备信息和全部日志，一份贴进 issue"),
-                onClick = {
-                    state.refreshDiagnostics()
-                    val logCount = state.diagnostics.log.lines().count { it.isNotBlank() }
-                    val text = DiagnosticsReport.buildText(
-                        state.diagnostics,
-                        state.config,
-                        fullLog = true,
-                    )
-                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    // 剪贴板偶尔会被系统拒绝（个别 ROM 在后台限制），
-                    // 失败时别让用户以为已经复制好了
-                    val copied = try {
-                        cm.setPrimaryClip(ClipData.newPlainText("VpnAutoSwitch", text))
-                        true
-                    } catch (t: Throwable) {
-                        false
-                    }
-                    Toast.makeText(
-                        context,
-                        if (copied) {
-                            Lf("已复制：报告 + 全部日志（%s 行）", logCount)
-                        } else {
-                            L("复制失败，可以改用日志区的导出")
-                        },
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                },
-            )
-            // 排在自检前面：用户最该点的是它，放下面还得先滚过去
-            SettingsActionWithArrow(
-                title = L("一键自检"),
-                icon = MiuixIcons.Info,
-                summary = L("检查模块、VPN 客户端、网络规则与最近失败"),
-                onClick = {
-                    state.refreshDiagnostics()
-                    showSelfCheck = true
-                },
-            )
-            SettingsActionWithArrow(
-                title = if (showLog) L("收起运行日志") else L("展开运行日志"),
-                icon = MiuixIcons.Notes,
-                // 这个数字是日志总行数，不是界面上能看到的行数——写「最近」会被理解成
-                // 「只显示这么多」，和「复制了全部」对不上
-                summary = if (lines.isEmpty()) L("暂无记录") else Lf("共 %s 条", lines.size),
-                onClick = onToggleLog,
-            )
-            // 日志和报告常常被贴进 issue，而 SSID 里带着姓名、房号、公司名。
-            // 默认遮起来，需要自己看原文时再打开
-            SettingsSwitch(
-                title = L("显示完整 Wi-Fi 名称"),
-                summary = if (state.config.fullSsid) {
-                    L("日志和报告里写完整名称。贴到公开场合前留意一下")
-                } else {
-                    L("日志和报告里遮成 Ho***Fi(8)，避免贴出去时带上家庭或公司名称")
-                },
-                icon = MiuixIcons.Show,
-                checked = state.config.fullSsid,
-                onCheckedChange = { state.save(state.config.copy(fullSsid = it)) },
-            )
-            if (showLog) {
-                // 从自检弹窗点「看全部日志」过来时，日志刚展开、还在屏幕外，
-                // 这里把它顶进视野，不然用户会以为按钮没反应
-                val bring = remember { BringIntoViewRequester() }
-                LaunchedEffect(openLogSignal) {
-                    if (openLogSignal > 0) {
-                        try {
-                            // 等一帧，让展开后的日志块先完成布局，不然没东西可顶
-                            withFrameNanos { }
-                            bring.bringIntoView()
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            // 顶不动就算了，用户往下滚一下也能看到
-                        }
-                    }
-                }
-                // 必须是 Column 不是 Box：LogBody 的根级元素有好几个，
-                // 放进 Box 会全部叠在同一位置
-                Column(modifier = Modifier.bringIntoViewRequester(bring)) {
-                    LogBody(state = state, lines = lines, context = context, onRefresh = onRefresh)
-                }
-            }
-        }
-        if (showSelfCheck) {
-            SelfCheckDialog(
-                state = state,
-                onDismiss = { showSelfCheck = false },
-                onOpenLog = onOpenLog,
-                onAction = { action ->
-                    when (action) {
-                        CheckAction.OpenLog -> {
-                            showSelfCheck = false
-                            onOpenLog()
-                        }
-                        CheckAction.OpenLsposed -> {
-                            if (!state.openLsposed()) {
-                                Toast.makeText(context, L("没有找到框架管理器（LSPosed / Vector）"), Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                        CheckAction.OpenClientAdapter -> {
-                            showSelfCheck = false
-                            showClientAdapter = true
-                        }
-                        CheckAction.OpenVpnSettings -> {
-                            if (!state.openVpnSettings()) {
-                                Toast.makeText(context, L("打不开系统 VPN 设置"), Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                        is CheckAction.OpenAppDetails -> {
-                            if (!state.openAppDetails(action.pkg)) {
-                                Toast.makeText(context, L("打不开应用信息"), Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    }
-                },
-            )
-        }
-        if (showClientAdapter) {
-            ClientAdapterDialog(state) { showClientAdapter = false }
-        }
-    }
+    settingsInterfaceAndAdvancedSections(SettingsSectionParams(
+        state, showLog, openLogSignal, query, onQueryChange, visibleSections,
+        onToggleLog, onOpenLog, onRefresh, onExport, onImport, onEditSsid,
+        onEditSchedule, onEditBattery, onEditExternal, onProbe, context,
+        requestNotifyPermission,
+    ))
+    settingsToolsSections(SettingsSectionParams(
+        state, showLog, openLogSignal, query, onQueryChange, visibleSections,
+        onToggleLog, onOpenLog, onRefresh, onExport, onImport, onEditSsid,
+        onEditSchedule, onEditBattery, onEditExternal, onProbe, context,
+        requestNotifyPermission,
+    ))
 }
 
 internal fun vpnSummary(state: AppState): String {

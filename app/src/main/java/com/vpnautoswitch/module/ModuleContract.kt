@@ -1,5 +1,6 @@
 package com.vpnautoswitch.module
 
+
 /** App 进程与 system_server 模块之间共用的常量。 */
 object ModuleContract {
 
@@ -43,8 +44,8 @@ object ModuleContract {
     /**
      * system_server 通知 App 刷新常驻状态通知（由 App 自己发，归属和图标才是本应用）。
      *
-     * 只由系统进程发出：接收方声明了 `android.permission.STATUS_BAR_SERVICE`，
-     * 普通应用拿不到这个权限，发不过来。
+     * 接收器 exported；Android 14+ 校验发送方 uid 为 SYSTEM_UID，
+     * Android 14 以下靠 [EXTRA_NOTIFY_SIG] 的共享密钥签名校验。
      */
     const val ACTION_STATUS_NOTIFY = "com.vpnautoswitch.module.action.STATUS_NOTIFY"
 
@@ -65,6 +66,9 @@ object ModuleContract {
     /** 自动联动是否暂停，通知上的「暂停 / 恢复」按钮据此切换文案 */
     const val EXTRA_STATUS_PAUSED = "status_paused"
 
+    /** 广播签名，Android 14 以下用来校验发送方是 system_server */
+    const val EXTRA_NOTIFY_SIG = "status_sig"
+
     /**
      * 状态通知的当前内容，system_server 写、App 读。
      *
@@ -79,7 +83,7 @@ object ModuleContract {
     /**
      * 模块是否正接管着 VPN（1 = 已接管且隧道应当在）。
      *
-     * 磁贴靠它判断亮不亮。以前磁贴看的是 [com.vpnautoswitch.module.system.Engine.HEARTBEAT_KEY]，
+     * 磁贴靠它判断亮不亮。以前磁贴看的是 [com.vpnautoswitch.module.system.HEARTBEAT_KEY]，
      * 那只是「模块进程还在跑」——模块一直跑，所以划掉应用、VPN 已经关了，磁贴却始终亮着。
      */
     const val ACTIVE_KEY = "vpn_autoswitch_active"

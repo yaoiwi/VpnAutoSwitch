@@ -12,6 +12,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Process
 import android.provider.Settings
+import com.vpnautoswitch.module.Config
+import com.vpnautoswitch.module.NotifySignature
 import com.vpnautoswitch.module.ui.L
 import com.vpnautoswitch.module.ui.L10n
 import com.vpnautoswitch.module.ui.diagText
@@ -31,24 +33,29 @@ class StatusNotifyReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ModuleContract.ACTION_STATUS_NOTIFY) return
-        // Android 14 起能拿到发送方 uid；低版本拿不到，只能靠「组件名不公开」兜着
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
-            sentFromUid != Process.SYSTEM_UID
+        val on = intent.getBooleanExtra(ModuleContract.EXTRA_STATUS_ON, false)
+        val title = intent.getStringExtra(ModuleContract.EXTRA_STATUS_TITLE).orEmpty()
+        val text = intent.getStringExtra(ModuleContract.EXTRA_STATUS_TEXT).orEmpty()
+        val pkg = intent.getStringExtra(ModuleContract.EXTRA_STATUS_PKG).orEmpty()
+        val since = intent.getLongExtra(ModuleContract.EXTRA_STATUS_SINCE, 0L)
+        val paused = intent.getBooleanExtra(ModuleContract.EXTRA_STATUS_PAUSED, false)
+        // Android 14+ 直接认 system_server 的 uid；低版本用共享密钥签名验明正身，
+        // 否则本机任意应用都能发这条 exported 广播伪造或撤掉状态通知
+        val fromSystem = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+            sentFromUid == Process.SYSTEM_UID
+        if (!fromSystem && !NotifySignature.verify(
+                Config.load(context).notifyKey,
+                intent.getStringExtra(ModuleContract.EXTRA_NOTIFY_SIG),
+                on, title, text, pkg, since, paused,
+            )
         ) {
             return
         }
-        if (!intent.getBooleanExtra(ModuleContract.EXTRA_STATUS_ON, false)) {
+        if (!on) {
             cancel(context)
             return
         }
-        render(
-            context,
-            intent.getStringExtra(ModuleContract.EXTRA_STATUS_TITLE).orEmpty(),
-            intent.getStringExtra(ModuleContract.EXTRA_STATUS_TEXT).orEmpty(),
-            intent.getStringExtra(ModuleContract.EXTRA_STATUS_PKG).orEmpty(),
-            intent.getLongExtra(ModuleContract.EXTRA_STATUS_SINCE, 0L),
-            intent.getBooleanExtra(ModuleContract.EXTRA_STATUS_PAUSED, false),
-        )
+        render(context, title, text, pkg, since, paused)
     }
 
     companion object {

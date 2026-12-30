@@ -5,12 +5,17 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Binder
+import androidx.core.net.toUri
 
 /**
  * 只读配置提供者。
  *
  * 模块代码运行在 system_server 进程里，无法直接读取模块 App 的私有 SharedPreferences，
  * 因此由 App 进程暴露一个只读 provider，system_server 侧定时查询并缓存。
+ *
+ * provider 是 exported 的，所以按调用方 uid 门禁：只允许本应用与 system_server 读取，
+ * 其它应用拿到空游标；返回内容也剔除外部控制口令（通知签名密钥只交给 system_server）。
  */
 class ConfigProvider : ContentProvider() {
 
@@ -23,8 +28,12 @@ class ConfigProvider : ContentProvider() {
         selectionArgs: Array<out String>?,
         sortOrder: String?
     ): Cursor {
+        val uid = Binder.getCallingUid()
+        if (!Config.isAllowedProviderCaller(uid, android.os.Process.myUid())) {
+            return MatrixCursor(arrayOf(COLUMN_JSON))
+        }
         val ctx = context
-        val json = if (ctx == null) Config().toJson() else Config.load(ctx).toJson()
+        val json = if (ctx == null) Config().toJson() else Config.load(ctx).redactedForProvider().toJson()
         return MatrixCursor(arrayOf(COLUMN_JSON)).apply { addRow(arrayOf<Any>(json)) }
     }
 
@@ -45,6 +54,6 @@ class ConfigProvider : ContentProvider() {
         /** 跟随 applicationId，避免与旧包名同时安装时 authority 冲突 */
         val AUTHORITY: String = "${BuildConfig.APPLICATION_ID}.config"
         const val COLUMN_JSON = "json"
-        val CONTENT_URI: Uri = Uri.parse("content://$AUTHORITY/config")
+        val CONTENT_URI: Uri = "content://$AUTHORITY/config".toUri()
     }
 }

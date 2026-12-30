@@ -1,9 +1,10 @@
 package com.vpnautoswitch.module
 
+
 /**
  * 同一个包 / 同一个 Wi-Fi 同时命中「开」和「关」两组规则。
  *
- * 运行时的处理是「关」优先（见 EnginePolicy.foregroundKind），所以冲突不会让模块出错，
+ * 运行时的处理是「关」优先（见 foregroundKind），所以冲突不会让模块出错，
  * 只会让用户觉得「明明选了却没反应」。这里把它变成可见的提示，并在保存时顺手消解。
  */
 data class RuleConflict(

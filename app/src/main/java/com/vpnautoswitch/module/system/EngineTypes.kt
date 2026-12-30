@@ -1,5 +1,6 @@
 package com.vpnautoswitch.module.system
 
+
 /**
  * 引擎在异步链路之间传递的小型数据对象。
  *

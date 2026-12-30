@@ -1,4 +1,3 @@
-// Material 3 风格的条状组件：只做「扁平」这一件事，配色由 M3 调色板给
 package com.vpnautoswitch.module.ui.hyper
 
 import androidx.compose.runtime.Composable

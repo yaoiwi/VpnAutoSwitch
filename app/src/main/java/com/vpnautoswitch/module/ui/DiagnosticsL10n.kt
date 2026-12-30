@@ -1,5 +1,6 @@
 package com.vpnautoswitch.module.ui
 
+
 /**
  * 质检（一键自检）与诊断报告的双语文案。
  *
@@ -178,6 +179,7 @@ internal val DIAG_EN: Map<String, String> = mapOf(
     "运行中（旧代码）" to "Running (old code)",
     "已暂停" to "Paused",
     "运行中" to "Running",
+    "待命中" to "Standby",
     "超过 90 秒没有收到系统框架心跳，去 LSPosed 里检查作用域并重启" to
         "No system_server heartbeat for over 90 s; check the LSPosed scope and reboot",
     "心跳已中断，最后一次是 %s前" to "Heartbeat lost; last seen %s ago",

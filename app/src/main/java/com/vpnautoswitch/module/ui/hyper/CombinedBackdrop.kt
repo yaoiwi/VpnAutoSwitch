@@ -1,4 +1,3 @@
-// Adapted from the compose-miuix-ui IosLiquidGlassNavigationBar example (Apache-2.0).
 package com.vpnautoswitch.module.ui.hyper
 
 import androidx.compose.runtime.Composable

@@ -2,6 +2,7 @@ package com.vpnautoswitch.module.ui
 
 import android.app.Activity
 import android.content.Context
+import androidx.core.content.edit
 import com.vpnautoswitch.module.Config
 import java.util.Locale
 
@@ -37,7 +38,7 @@ object L10n {
     fun setLanguage(context: Context, value: String) {
         chosen = value
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY, value).apply()
+            .edit { putString(KEY, value) }
         (context as? Activity)?.recreate()
     }
 
@@ -91,6 +92,7 @@ object L10n {
         "1.13.0：新增实验性「退出后自动断开」——目标应用退到后台、进程还活着时 10 秒后断开 VPN，分屏、小窗、画中画、前台服务仍算在场，切回来会取消；默认关闭，在「设置 → 退出后自动断开」开启并勾选生效应用。\\n" to "1.13.0: added experimental \"Disconnect after leaving\" — when a target app goes to the background while its process stays alive, the VPN disconnects after 10 s; split screen, floating windows and picture-in-picture still count as in use, foreground services keep counting as present, and returning cancels it; off by default, enable under Settings → Disconnect after leaving and tick active apps.",
         "2. 在「应用」页选择目标应用、默认 VPN 客户端；需要反向联动时再选「打开时关闭 VPN」的列表。\n" to "2. Select target apps and the default VPN client in Apps; add an Off-when-opened list for reverse linkage if needed.\n",
         "2.0.0：退出后自动断开改成「全局总开关 + 生效应用名单」——设置页独立分类里打开总开关，再到「生效应用」列表勾选目标应用，只有勾选的应用退出后才断；未勾选（含从未设置过）的应用默认不生效，总开关关闭时一律不生效。旧版单应用覆盖里的开启项会自动迁入名单。注意这仍是实验性功能，依赖各 ROM 的进程分级实现，可能有误断、漏断等 bug，没有需要的用户最好不要开启。关于页环境光着色器改为独立实现，第三方许可全文见「关于 → 第三方许可全文」。\\n" to "2.0.0: \"Disconnect after leaving\" now uses a global master switch plus an active-app list — turn on the switch in its own settings section, then tick target apps under Active apps; only ticked apps disconnect after leaving. Unticked apps (including never-configured ones) do nothing by default, and nothing works while the master switch is off. Enabled items from the old per-app override migrate into the list automatically. Note this is still experimental and depends on each ROM's process classification, so false or missed disconnects are possible; users without a real need should leave it off. The About-page ambient glow shader is now an independent implementation; see About → Third-party licenses for the full notices.",
+        "2.0.3：安全加固——配置 provider 与系统镜像不再泄漏外部控制口令，provider 仅允许本应用与 system_server 读取；Android 14 以下状态通知广播增加共享密钥签名校验，防止伪造通知。快捷磁贴标题与副标题也跟随应用内语言，切换语言即时刷新；通知权限被拒时回弹开关并提示；清理 Lint 告警、升级依赖并拆分大文件。\\n" to "2.0.3: Security hardening — the config provider and the system mirror no longer expose the external control token, and the provider only serves this app and system_server; status notification broadcasts are signed with a shared key on Android 14 and below to prevent forged notifications. Quick Settings tile title and subtitle now follow the in-app language and refresh immediately on switch; denying notification permission reverts the toggle with a hint; Lint warnings cleaned, dependencies upgraded and large files split.\\n",
         "2.0.2：英文界面补全常驻状态通知与模块侧提示——通知标题与正文、通知渠道、暂停/恢复按钮，以及 VPN 开关和规则组切换的 Toast 都会跟随语言；主页状态轮询改为仅前台运行，首屏与配置写入改为异步，导出配置不再包含外部控制口令。\\n" to "2.0.2: English UI now covers the ongoing status notification and module-side prompts — notification title/text, channel, Pause/Resume action, plus VPN on/off and rule-switch toasts all follow the language; the Home status poll now runs in the foreground only, first-screen loading and config writes are asynchronous, and exported configs no longer include the external control token.\\n",
         "2.0.1：英文界面补全「一键自检」与诊断报告——检查项、一句话结论、规则说明、卡点、失败归因、首页状态卡和日志分类标签都会随语言切换；模块写入的运行日志仍保持中文，便于对照排查。\\n" to "2.0.1: English UI now covers Self-check and the diagnostics report — check items, verdicts, rule details, blockers, failure causes, the Home status card and log category tabs all follow the language; runtime logs written by the module stay in Chinese for troubleshooting.\\n",
         "3. 打开目标应用 → 自动连接 VPN；从最近任务里划掉它 → 自动断开（默认即使进程还在）。\n" to "3. Open a target app → VPN connects; swipe it from recents → VPN disconnects (by default even if the process is alive).\n",
@@ -220,6 +222,7 @@ object L10n {
         "在内容区左右滑动即可切换页面" to "Swipe left or right in the content area to switch pages",
         "在设定时段内自动连接 VPN，不用打开目标应用。可作为纯时段触发，也可叠加在应用规则上。" to "Connect the VPN automatically during the set hours without opening a target app. Works alone or alongside app rules.",
         "在通知栏显示 VPN 是否连接、命中了哪条规则" to "Show whether the VPN is connected and which rule matched in the notification bar",
+        "未获得通知权限，常驻状态通知已保持关闭" to "Notification permission denied; the ongoing status notification remains off",
         "备份与恢复" to "Backup & restore",
         "复制 %s 条" to "Copy %s items",
         "复制 0 条" to "Copy 0 items",

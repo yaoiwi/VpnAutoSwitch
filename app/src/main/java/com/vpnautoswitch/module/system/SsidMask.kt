@@ -1,5 +1,6 @@
 package com.vpnautoswitch.module.system
 
+
 /**
  * 把 Wi-Fi 名称遮一遮，用在日志和诊断报告里。
  *

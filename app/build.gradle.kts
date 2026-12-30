@@ -14,8 +14,8 @@ fun signingValue(env: String, prop: String): String? =
         ?: signingProps.getProperty(prop)?.takeIf { it.isNotBlank() }
 
 // 版本只在这里维护；CI 通过 :app:printVersionName 读取，避免解析脚本
-val appVersionCode = 167
-val appVersionName = "2.0.2"
+val appVersionCode = 168
+val appVersionName = "2.0.3"
 
 val storePath = signingValue("KEYSTORE_FILE", "storeFile")
 val storePwd = signingValue("KEYSTORE_PASSWORD", "storePassword")
@@ -186,13 +186,14 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.4")
     implementation("top.yukonga.miuix.kmp:miuix-icons-android:0.9.4")
     implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.4")
-    implementation("org.jetbrains.compose.runtime:runtime-android:1.12.0")
-    implementation("org.jetbrains.compose.foundation:foundation-android:1.12.0")
-    implementation("org.jetbrains.compose.ui:ui-android:1.12.0")
+    implementation("org.jetbrains.compose.runtime:runtime-android:1.13.0")
+    implementation("org.jetbrains.compose.foundation:foundation-android:1.13.0")
+    implementation("org.jetbrains.compose.ui:ui-android:1.13.0")
     implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.core:core-ktx:1.19.0")
 
     testImplementation("junit:junit:4.13.2")
     // 单测跑在 JVM 上，android.jar 里的 org.json 只是会抛「Stub!」的空壳。
     // 配置的序列化 / 迁移全靠 JSONObject，用一个真实实现才能测到真东西
-    testImplementation("org.json:json:20240303")
+    testImplementation("org.json:json:20261213")
 }

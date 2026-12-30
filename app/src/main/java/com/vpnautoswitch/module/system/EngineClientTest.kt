@@ -20,7 +20,7 @@ internal fun Engine.testClient(ctx: Context, pkg: String, mode: String) {
             RuntimeDiagnostics.publishClientTest(ctx, pkg, mode, "failure", "没有选择 VPN 客户端")
             return
         }
-        !EnginePolicy.isConfiguredClient(cfg, pkg) -> {
+        !isConfiguredClient(cfg, pkg) -> {
             RuntimeDiagnostics.publishClientTest(
                 ctx, pkg, mode, "failure", "VPN 客户端已变化，请重新打开适配向导"
             )
@@ -94,7 +94,7 @@ internal fun Engine.pollClientTest(
                     ctx, pkg, mode, "running", "已连上，正在确认连接能保持…",
                 )
             }
-            EnginePolicy.clientTestStillHolding(clientTestUpAt, now) -> {
+            clientTestStillHolding(clientTestUpAt, now) -> {
                 // 一次测试成功只说明「此刻有隧道」，不说明是这次启动建起来的：service 方式
                 // 尤其不可靠——`startForegroundService` 返回非空只表示系统收下了这次调用，
                 // FlClash 的服务起来后并不建隧道（21:19:30 started → 21:19:32「进程仍在，

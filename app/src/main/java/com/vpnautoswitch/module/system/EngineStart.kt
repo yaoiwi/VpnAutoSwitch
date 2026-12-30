@@ -128,7 +128,7 @@ internal fun Engine.ensureVpn(
         if (firstUp) connectedAt = nowUp
         // 连稳了才清掉抖动重试的计数：否则「连上—掉—连上—掉」会一直重连下去。
         // 「稳」的门槛要比抖动窗口长，否则窗口内的掉落永远算不完次数。
-        if (nowUp - connectedAt >= EnginePolicy.STABLE_CONNECTION_MS) {
+        if (nowUp - connectedAt >= STABLE_CONNECTION_MS) {
             flapRetries = 0
             // 掉线补偿计数同理：只有「稳稳连了一段」才认为客户端是正常的，
             // 否则「连上—掉—连上—掉」会被反复救，变成耗电循环
@@ -160,7 +160,7 @@ internal fun Engine.ensureVpn(
         // 标记，不能当「隧道是旧的」——走 service 的客户端必然 adopt，1.11.1 因此把所有
         // service 方式都判死了。改用 firstUp 区分：新建的隧道即使 adopt 也归因；只有
         // 「既有隧道 + adopt」才否决（那才是客户端自恢复、本轮命令没起作用）。
-        val attributable = EnginePolicy.canAttributeExternalMode(pendingMode, firstUp, adopted)
+        val attributable = canAttributeExternalMode(pendingMode, firstUp, adopted)
         if (pendingMode != null && !pendingFresh) {
             log(
                 ctx,
@@ -213,7 +213,7 @@ internal fun Engine.ensureVpn(
                     log(ctx, LogCat.START, "off cancelled but vpn stayed up -> skip the 'enabled' toast")
                 // 刚断开的一两秒内又连上：多半是客户端自动重连，或系统按常驻设置把它拉了回来。
                 // 用户刚点的是「关闭」，这时提示「已开启」与他的操作正好相反，宁可不说。
-                !EnginePolicy.isFreshOff(SystemClock.elapsedRealtime() - lastOffAt) ->
+                !isFreshOff(SystemClock.elapsedRealtime() - lastOffAt) ->
                     toast(ctx, "VPN 已开启", cfg.toastEnabled)
                 else ->
                     log(ctx, LogCat.START, "vpn came back right after off -> skip the 'enabled' toast")
@@ -253,21 +253,21 @@ internal fun Engine.ensureVpn(
         // 否则 userOff 一挂上，用户得退出应用再打开才会重连（日志里干等几十秒就是这个）。
         // 目标应用还停在前台时窗口放到 6 秒：用户明明开着应用，掉落几乎不会是手动断开，
         // 而 2 秒窗口常被采样误差顶到边界（15:02:57 连上、15:02:59 掉就属于这种）。
-        if (autoSession && !clientJustStopped && EnginePolicy.isStartupFlap(
+        if (autoSession && !clientJustStopped && isStartupFlap(
                 connectedForMs = connectedFor,
                 retries = flapRetries,
                 maxRetries = MAX_FLAP_RETRIES,
                 windowMs = if (aliveTargets.isNotEmpty()) {
-                    EnginePolicy.TARGET_FLAP_MS
+                    TARGET_FLAP_MS
                 } else {
-                    EnginePolicy.STARTUP_FLAP_MS
+                    STARTUP_FLAP_MS
                 },
             )
         ) {
             flapRetries++
             externalAttempts = 0
             // 补偿重试不走 6 秒的外部控制冷却：把上次动手时刻往前挪，几百毫秒后就能再试
-            lastApplyAt = EnginePolicy.rewindForRetry(
+            lastApplyAt = rewindForRetry(
                 now = now,
                 lastApplyAt = lastApplyAt,
                 cooldownMs = EXTERNAL_ONLY_GUARD_MS,
@@ -288,7 +288,7 @@ internal fun Engine.ensureVpn(
         // 唯一例外：用户刚从磁贴主动停了服务（clientJustStopped），那不是断流，别重连。
         val clientAlive = isProcessAlive(ctx, cfg.vpnPackage)
         if (
-            EnginePolicy.shouldRecoverAfterDrop(
+            shouldRecoverAfterDrop(
                 // 用户在客户端里点断开的那一刻，前台是客户端而不是目标应用，
                 // 所以这条判据不会把他刚关掉的又拉回来
                 targetForeground = lastForeground in aliveTargets,
@@ -301,7 +301,7 @@ internal fun Engine.ensureVpn(
             clientDropRetries++
             externalAttempts = 0
             // 和抖动重试一样绕开 6 秒冷却，几百毫秒后就能重新发起
-            lastApplyAt = EnginePolicy.rewindForRetry(
+            lastApplyAt = rewindForRetry(
                 now = now,
                 lastApplyAt = lastApplyAt,
                 cooldownMs = EXTERNAL_ONLY_GUARD_MS,
@@ -350,7 +350,7 @@ internal fun Engine.ensureVpn(
         // 不补的话 v2rayNG 这类 START_STICKY 服务几秒后就把自己 bind 回来，
         // 用户点完关闭磁贴看到的就是「服务又开了」。用户重新打开目标应用时
         // ensureVpn 会 release，不影响正常恢复。
-        if (EnginePolicy.shouldSuppressClientAfterStayOff(clientAlive, cfg.vpnPackage)) {
+        if (shouldSuppressClientAfterStayOff(clientAlive, cfg.vpnPackage)) {
             ClientStartGuard.suppress(cfg.vpnPackage, now, CLIENT_START_GUARD_MS)
             log(
                 ctx,
@@ -410,15 +410,15 @@ internal fun Engine.ensureVpn(
             log(ctx, LogCat.START, "cleared stopped state for ${cfg.vpnPackage} (after force stop)")
         }
 
-        if (!EnginePolicy.cooldownReady(now, lastApplyAt, EXTERNAL_ONLY_GUARD_MS)) return
+        if (!cooldownReady(now, lastApplyAt, EXTERNAL_ONLY_GUARD_MS)) return
         if (externalAttempts >= MAX_EXTERNAL_ATTEMPTS &&
-            !EnginePolicy.cooldownReady(now, lastApplyAt, REAPPLY_SLOW_MS)
+            !cooldownReady(now, lastApplyAt, REAPPLY_SLOW_MS)
         ) return
 
         // 进程还活着，说明上一次启动请求已经被系统接受，隧道正在建。
         // 这时候再发一次启动，客户端会当成新连接把正在建的推倒重来——
         // 日志里「启动两次 → 7~11 秒才通、通了又掉」就是这么来的。
-        if (EnginePolicy.waitForClientInit(
+        if (waitForClientInit(
                 alreadyStarted = externalAttempts > 0,
                 sinceStartMs = now - lastStartAt,
                 processAlive = isProcessAlive(ctx, cfg.vpnPackage),
@@ -548,14 +548,14 @@ internal fun Engine.ensureVpn(
         return
     }
 
-    val interval = EnginePolicy.reapplyInterval(
+    val interval = reapplyInterval(
         reapplyCount = reapplyCount,
         maxFastReapply = MAX_FAST_REAPPLY,
         fastMs = REAPPLY_GUARD_MS,
         slowMs = REAPPLY_SLOW_MS,
         firstMs = REAPPLY_FIRST_MS,
     )
-    if (!EnginePolicy.cooldownReady(now, lastApplyAt, interval)) return
+    if (!cooldownReady(now, lastApplyAt, interval)) return
 
     if (active && settingPointsToUs) {
         // 上一次关闭时如果强制停止过客户端，它会被系统标记成 stopped，
@@ -639,99 +639,3 @@ internal fun Engine.ensureVpn(
     }
     if (!ok) noteFailure(ctx, cfg)
 }
-
-/**
- * 让客户端自己启动 VPN（Clash 系导出的 `ACTION_START_CLASH` 入口）。
- * @return 是否已经发起（发起了就不再重复写 always-on 设置）
- */
-internal fun Engine.tryExternalStart(ctx: Context, cfg: Config, now: Long): Boolean {
-    if (cfg.vpnPackage.isEmpty()) return false
-    if (externalAttempts >= MAX_EXTERNAL_ATTEMPTS) return false
-    if (!EnginePolicy.cooldownReady(now, lastExternalAt, EXTERNAL_COOLDOWN_MS)) return false
-    // 先给 always-on 一次机会，别一上来就拉 Activity
-    if (reapplyCount < 1) return false
-
-    // 记「实际走通的方式」而不是一律 activity：FlClash 没有 START_CLASH，
-    // 这条路径实际只是启动了 VpnService（日志 03:12:23 → 03:12:28 就是这么连上的），
-    // 记错之后下一轮会去弹它的界面。
-    val mode = ExternalControl.startMode(ctx, cfg.vpnPackage)
-    if (mode == null) {
-        externalAttempts = MAX_EXTERNAL_ATTEMPTS
-        return false
-    }
-    externalAttempts++
-    lastExternalAt = now
-    markPendingExternalMode(mode)
-    log(ctx, LogCat.START, "always-on did not connect -> external control START (via $mode)")
-    return true
-}
-
-/**
- * always-on 设置生效了但隧道起不来时，改为点 VPN 客户端自己的快捷磁贴。
- * @return 是否已经点了磁贴（点了就不再重复写设置）
- */
-internal fun Engine.tryQuickTile(ctx: Context, cfg: Config, now: Long): Boolean {
-    if (tileAttempts >= MAX_TILE_ATTEMPTS) return false
-    if (!EnginePolicy.cooldownReady(now, lastTileClickAt, TILE_COOLDOWN_MS)) return false
-
-    val tile = QuickTiles.find(ctx, cfg.vpnPackage)
-    if (tile == null) {
-        if (tileAttempts == 0) {
-            log(ctx, LogCat.START, "${cfg.vpnPackage} has no QS tile, cannot auto start it")
-        }
-        tileAttempts = MAX_TILE_ATTEMPTS
-        return false
-    }
-
-    lastTileClickAt = now
-    tileAttempts++
-    log(ctx, LogCat.START, "always-on did not connect, click QS tile (attempt $tileAttempts)")
-    return QuickTiles.click(ctx, tile)
-}
-
-/**
- * 记一次「这一轮没能把 VPN 弄起来」。
- *
- * 除了计数，还要在第一次攒够次数时给出**归因**：系统拒绝、进程没留住、
- * 进程在但没隧道、还是这个客户端从没成功连过。以前只有一句「不响应系统常驻 VPN，
- * 也点不了快捷磁贴」，用户照那句去放开自启和电池优化，实际原因却可能是
- * 「从来没授权过」——方向完全错了。
- *
- * 归因查询（PackageManager + Settings）只在提示那一刻做一次，不进重试循环。
- */
-internal fun Engine.noteFailure(ctx: Context, cfg: Config, hint: String? = null) {
-    failureStreak++
-    if (!failureLogged && failureStreak >= FAILURE_HINT_AT) {
-        failureLogged = true
-        val now = SystemClock.elapsedRealtime()
-        val facts = Packages.factsOf(ctx, cfg.vpnPackage)
-        val readiness = ReadinessPolicy.assess(facts)
-        val outcome = freshStartOutcome(now)
-        val everConnected = ExternalControl.everConnected(ctx, cfg.vpnPackage)
-        val cause = FailureCausePolicy.classify(readiness, outcome, everConnected)
-        val text = FailureCausePolicy.describe(
-            cause,
-            CauseContext(
-                label = ClientRecipes.labelOf(cfg.vpnPackage),
-                readiness = readiness,
-                attempts = maxOf(externalAttempts, reapplyCount),
-                clientMode = ExternalControl.modeOf(ctx, cfg.vpnPackage).orEmpty(),
-                outcome = outcome,
-                everConnected = everConnected,
-            ),
-        )
-        RuntimeDiagnostics.publishFailure(
-            ctx = ctx,
-            stage = "enable",
-            vpnPackage = cfg.vpnPackage,
-            failureStreak = failureStreak,
-            cause = cause.name,
-            hint = hint ?: text,
-        )
-        log(ctx, LogCat.START, hint ?: "已连续 $failureStreak 次没能建立 VPN：$text")
-    } else {
-        // 每轮都要留一条记录：自检里「最近失败」的时间和次数靠它
-        RuntimeDiagnostics.publishFailure(ctx, "enable", cfg.vpnPackage, failureStreak)
-    }
-}
-

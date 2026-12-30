@@ -10,6 +10,7 @@ import android.provider.Settings
 import com.vpnautoswitch.module.BuildConfig
 import com.vpnautoswitch.module.Config
 import com.vpnautoswitch.module.ModuleContract
+import com.vpnautoswitch.module.NotifySignature
 import org.json.JSONObject
 
 /**
@@ -54,7 +55,7 @@ internal object StatusNotification {
     ) {
         clearLegacy(ctx)
         if (!cfg.statusNotification || !cfg.enabled || cfg.vpnPackage.isEmpty()) {
-            cancel(ctx)
+            cancel(ctx, cfg)
             return
         }
         // 由调用方给：接管标记或真实隧道任一成立都算连着（只读标记会把客户端
@@ -85,7 +86,10 @@ internal object StatusNotification {
         val since = if (connected) sinceMs else 0L
         // 先落盘再广播：万一广播这一下失败，App 下次启动还能从这份内容补上
         writeState(ctx, true, "VPN 自动开关", text, cfg.vpnPackage, since, paused)
-        if (send(ctx, true, "VPN 自动开关", text, cfg.vpnPackage, since, paused)) {
+        // 密钥还没生成（App 尚未打开过）时不发广播：Android 14 以下会被接收方拒收，
+        // 等用户打开一次 App 生成密钥后，下一次状态变化或打开 App 的 replay 会补上
+        if (cfg.notifyKey.isEmpty()) return
+        if (send(ctx, true, "VPN 自动开关", text, cfg.vpnPackage, since, paused, cfg.notifyKey)) {
             lastKey = key
             if (!loggedSent) {
                 loggedSent = true
@@ -94,12 +98,14 @@ internal object StatusNotification {
         }
     }
 
-    fun cancel(ctx: Context) {
+    fun cancel(ctx: Context, cfg: Config) {
         clearLegacy(ctx)
         if (lastKey == null) return
         lastKey = null
         writeState(ctx, false, "", "", "", 0L, false)
-        send(ctx, false, "", "", "", 0L, false)
+        if (cfg.notifyKey.isNotEmpty()) {
+            send(ctx, false, "", "", "", 0L, false, cfg.notifyKey)
+        }
     }
 
     /**
@@ -186,6 +192,7 @@ internal object StatusNotification {
         pkg: String,
         since: Long,
         paused: Boolean,
+        key: String,
     ): Boolean = try {
         val intent = Intent(ModuleContract.ACTION_STATUS_NOTIFY)
             .setClassName(BuildConfig.APPLICATION_ID, STATUS_RECEIVER)
@@ -197,6 +204,10 @@ internal object StatusNotification {
             .putExtra(ModuleContract.EXTRA_STATUS_PKG, pkg)
             .putExtra(ModuleContract.EXTRA_STATUS_SINCE, since)
             .putExtra(ModuleContract.EXTRA_STATUS_PAUSED, paused)
+            .putExtra(
+                ModuleContract.EXTRA_NOTIFY_SIG,
+                NotifySignature.sign(key, on, title, text, pkg, since, paused),
+            )
         ctx.sendBroadcast(intent)
         true
     } catch (t: Throwable) {

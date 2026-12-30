@@ -55,7 +55,7 @@ internal fun Engine.verifyOffStep(
     expectedPackage: String,
     generation: Int,
     allowActivity: Boolean,
-    plan: List<EnginePolicy.StopStep>,
+    plan: List<StopStep>,
 ) {
     if (!closeChainValid(ctx, expectedPackage, generation)) return
     val cfg = ConfigRepo.get(ctx)
@@ -67,7 +67,7 @@ internal fun Engine.verifyOffStep(
     }
 
     // 2) 客户端导出的 STOP_CLASH 入口
-    if (allowActivity && EnginePolicy.StopStep.ACTIVITY in plan &&
+    if (allowActivity && StopStep.ACTIVITY in plan &&
         cfg.allowVpnUi && expectedPackage.isNotEmpty() &&
         ExternalControl.stop(ctx, expectedPackage)
     ) {
@@ -86,19 +86,19 @@ internal fun Engine.verifyOffStep(
     // 3) 快捷磁贴。磁贴是切换语义：主链点完还没生效，关后守卫再点一次就把它又打开了，
     //    所以这里的第二次点击必须挡掉，宁可直接进强停。
     val now = SystemClock.elapsedRealtime()
-    val tileAllowed = EnginePolicy.tileToggleAllowed(
+    val tileAllowed = tileToggleAllowed(
         now = now,
         lastToggleAt = lastTileToggleAt,
         guardMs = TILE_TOGGLE_GUARD_MS,
     )
-    if (EnginePolicy.StopStep.TILE in plan && !tileAllowed) {
+    if (StopStep.TILE in plan && !tileAllowed) {
         log(
             ctx,
             "verify: tile toggled ${now - lastTileToggleAt}ms ago, " +
                 "skip the second toggle (would turn the vpn back on)",
         )
     }
-    val tile = if (EnginePolicy.StopStep.TILE in plan && tileAllowed) {
+    val tile = if (StopStep.TILE in plan && tileAllowed) {
         QuickTiles.find(ctx, expectedPackage)
     } else {
         null
@@ -138,7 +138,7 @@ internal fun Engine.finishVerifyOff(
     expectedPackage: String,
     generation: Int,
     attempt: Int,
-    plan: List<EnginePolicy.StopStep>,
+    plan: List<StopStep>,
 ) {
     if (!closeChainValid(ctx, expectedPackage, generation)) return
     val cfg = ConfigRepo.get(ctx)
@@ -174,7 +174,7 @@ internal fun Engine.finishVerifyOff(
         }
     }
 
-    if (EnginePolicy.StopStep.FORCE_STOP !in plan ||
+    if (StopStep.FORCE_STOP !in plan ||
         !cfg.forceStopVpn || expectedPackage.isEmpty()
     ) {
         // 「保留客户端进程」时上面只跑了温和手段；确实关不掉才允许强停一次，
@@ -186,7 +186,7 @@ internal fun Engine.finishVerifyOff(
             log(ctx, LogCat.STOP, "verify: 温和手段没关掉，改为强制停止（稍后会重新预热进程）")
             finishVerifyOff(
                 ctx, expectedPackage, generation, attempt,
-                listOf(EnginePolicy.StopStep.FORCE_STOP),
+                listOf(StopStep.FORCE_STOP),
             )
             return
         }
@@ -316,7 +316,7 @@ internal fun Engine.isVpnOnForDisplay(ctx: Context): Boolean {
     if (hasVpnTransport(ctx)) return true
     val startedAt = connectStartedAt
     return startedAt != 0L &&
-        SystemClock.elapsedRealtime() - startedAt < EnginePolicy.DISPLAY_CONNECTING_MS
+        SystemClock.elapsedRealtime() - startedAt < DISPLAY_CONNECTING_MS
 }
 
 /**
@@ -324,7 +324,7 @@ internal fun Engine.isVpnOnForDisplay(ctx: Context): Boolean {
  *
  * 只在 [hasVpnTransport] 明确为 false 时计数：它查不到网络信息时会返回 true，
  * 这时什么都不做，宁可让标记留着。连接窗口内（[connectStartedAt] 非 0）同样不算，
- * 免得把正在建的隧道判死。撑过 [EnginePolicy.STALE_ACTIVE_MS] 才清。
+ * 免得把正在建的隧道判死。撑过 [STALE_ACTIVE_MS] 才清。
  */
 internal fun Engine.sweepStaleActive(ctx: Context) {
     if (!VpnSwitcher.isActive(ctx.contentResolver) || connectStartedAt != 0L) {
@@ -340,14 +340,14 @@ internal fun Engine.sweepStaleActive(ctx: Context) {
         staleActiveSince = now
         return
     }
-    if (!EnginePolicy.staleActiveExpired(now, staleActiveSince)) return
+    if (!staleActiveExpired(now, staleActiveSince)) return
     staleActiveSince = 0L
     VpnSwitcher.markIdle(ctx)
     log(
         ctx,
         LogCat.DIAG,
         "active flag cleared: marked on but no tunnel for " +
-            "${EnginePolicy.STALE_ACTIVE_MS / 1000}s (client dropped it itself)",
+            "${STALE_ACTIVE_MS / 1000}s (client dropped it itself)",
     )
 }
 

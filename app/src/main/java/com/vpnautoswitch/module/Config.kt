@@ -1,6 +1,7 @@
 package com.vpnautoswitch.module
 
 import android.content.Context
+import androidx.core.content.edit
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -182,6 +183,15 @@ data class Config(
      */
     val language: String = LANGUAGE_SYSTEM,
     /**
+     * 状态通知广播的签名密钥。
+     *
+     * App 首次启动时随机生成，只经受限 ConfigProvider 提供给 system_server；
+     * Android 14 以下拿不到广播发送方 uid，模块发通知广播时带上用它算出的签名，
+     * 接收方校验通过才认，避免本机其它应用伪造或撤掉常驻通知。
+     * 不写进 Settings.Secure 镜像（那里全局可读）。
+     */
+    val notifyKey: String = "",
+    /**
      * Tasker / MacroDroid 外部控制口令。
      *
      * 空字符串表示不启用外部控制（默认）：ExternalCommandReceiver 会直接忽略所有广播。
@@ -335,10 +345,17 @@ data class Config(
         if (closeOnBackgroundApps.isNotEmpty()) {
             o.put("closeOnBgApps", JSONArray(closeOnBackgroundApps.sorted()))
         }
-        if (externalToken.isNotEmpty()) o.put("extToken", externalToken)
         o.put("lang", language)
+        if (notifyKey.isNotEmpty()) o.put("nkey", notifyKey)
+        if (externalToken.isNotEmpty()) o.put("extToken", externalToken)
         return o.toString()
     }
+
+    /** 供受限 ConfigProvider 返回：外部控制口令不外流，签名密钥只给 system_server */
+    fun redactedForProvider(): Config = copy(externalToken = "")
+
+    /** 供 Settings.Secure 镜像：那里全局可读，口令与通知签名密钥都不能落盘 */
+    fun redactedForMirror(): Config = copy(externalToken = "", notifyKey = "")
 
     companion object {
         const val PREFS_NAME = "vpn_autoswitch_config"
@@ -364,8 +381,10 @@ data class Config(
          *   会把 true 项迁进名单，旧版模块读到新字段只会忽略数组。
          * 11：多了界面语言（lang），供 system_server 侧的 Toast 跟随 App 语言。
          *   缺省 system，旧模块读到只会忽略这个键。
+         * 12：多了状态通知广播签名密钥（nkey），供 Android 14 以下校验广播来源。
+         *   缺省空，旧模块读到只会忽略这个键。
          */
-        const val SCHEMA = 11
+        const val SCHEMA = 12
 
         /** 界面语言：跟随系统 */
         const val LANGUAGE_SYSTEM = "system"
@@ -380,6 +399,10 @@ data class Config(
             LANGUAGE_ZH, LANGUAGE_EN -> raw
             else -> LANGUAGE_SYSTEM
         }
+
+        /** 配置 provider 的调用方白名单：只允许本应用与 system_server */
+        fun isAllowedProviderCaller(callingUid: Int, selfUid: Int): Boolean =
+            callingUid == selfUid || callingUid == android.os.Process.SYSTEM_UID
 
         /** 界面风格：HyperOS / Miuix 那套 */
         const val THEME_HYPER = "hyper"
@@ -477,6 +500,7 @@ data class Config(
                     closeOnBackgroundApps = readBackgroundApps(o),
                     externalToken = o.optString("extToken", ""),
                     language = normalizeLanguage(o.optString("lang", LANGUAGE_SYSTEM)),
+                    notifyKey = o.optString("nkey", ""),
                     darkMode = when (o.optString("darkMode", "system")) {
                         "dark" -> "dark"
                         "light" -> "light"
@@ -592,9 +616,7 @@ data class Config(
             // apply 而不是 commit：ConfigProvider 在同一进程读 SharedPreferences 内存值，
             // 写完立刻可见；磁盘落盘交给系统调度，避免主线程改设置时同步等 IO
             ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .putString(KEY_JSON, config.toJson())
-                .apply()
+                .edit { putString(KEY_JSON, config.toJson()) }
         }
     }
 }
