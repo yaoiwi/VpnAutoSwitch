@@ -19,6 +19,7 @@ import com.vpnautoswitch.module.system.HEARTBEAT_KEY
 import com.vpnautoswitch.module.system.HookCounts
 import com.vpnautoswitch.module.system.MODULE_VERSION_KEY
 import com.vpnautoswitch.module.system.ModuleLog
+import com.vpnautoswitch.module.system.PauseStore
 import com.vpnautoswitch.module.system.RuntimeDiagnostics
 import com.vpnautoswitch.module.system.SSID_KEY
 import com.vpnautoswitch.module.system.SSID_STATE_KEY
@@ -154,7 +155,9 @@ data class Diagnostics(
             RuntimeDiagnostics.TIMING_KEY,
             RuntimeDiagnostics.HOOKS_KEY,
             RuntimeDiagnostics.CONFIG_SOURCE_KEY,
+            ModuleContract.PAUSED_STATE_KEY,
             ModuleContract.PAUSED_KEY,
+            ModuleContract.PAUSED_UNTIL_KEY,
             ModuleContract.STATUS_STATE_KEY,
             "always_on_vpn_app",
             "vpn_autoswitch_active",
@@ -163,6 +166,7 @@ data class Diagnostics(
         fun load(context: Context, config: Config, heavy: Boolean = true): Diagnostics {
             val cr = context.contentResolver
             val now = System.currentTimeMillis()
+            val pauseState = PauseStore.read(context)
             val heartbeat = try {
                 Settings.Secure.getLong(cr, "vpn_autoswitch_heartbeat", 0L)
             } catch (t: Throwable) {
@@ -238,16 +242,8 @@ data class Diagnostics(
                     BuildConfig.VERSION_CODE,
                     now,
                 ),
-                paused = try {
-                    Settings.Secure.getInt(cr, ModuleContract.PAUSED_KEY, 0) == 1
-                } catch (t: Throwable) {
-                    false
-                },
-                pausedUntil = try {
-                    Settings.Secure.getLong(cr, ModuleContract.PAUSED_UNTIL_KEY, 0L)
-                } catch (t: Throwable) {
-                    0L
-                },
+                paused = pauseState.paused,
+                pausedUntil = pauseState.until,
                 notifyOn = notify?.optBoolean("on", false) ?: false,
                 notifyAt = notify?.optLong("at", 0L) ?: 0L,
                 notifyText = notify?.optString("text").orEmpty(),

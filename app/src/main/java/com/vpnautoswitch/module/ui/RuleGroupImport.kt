@@ -56,10 +56,17 @@ internal fun parseRuleGroupExport(raw: String): VpnRule? {
                 }
             }
             line.startsWith("Wi-Fi 条件：") || line.startsWith("Wi-Fi condition: ") -> {
-                val value = line.substringAfter("：").takeIf { it != line }
-                    ?: line.removePrefix("Wi-Fi condition: ")
+                val chinese = line.startsWith("Wi-Fi 条件：")
+                val value = if (chinese) {
+                    line.removePrefix("Wi-Fi 条件：")
+                } else {
+                    line.removePrefix("Wi-Fi condition: ")
+                }
                 if (value.isNotBlank() && value != "不限" && value != "Any" && value != "Any network") {
-                    value.split("、", ",").map { it.trim() }.filter { it.isNotEmpty() }.forEach { wifi += it }
+                    // 按导出时的语言选分隔符：英文导出的列表用逗号，中文用顿号。
+                    // 按逗号拆中文文本会把带逗号的 SSID 拆坏，反之亦然
+                    val sep = if (chinese) "、" else ","
+                    value.split(sep).map { it.trim() }.filter { it.isNotEmpty() }.forEach { wifi += it }
                 }
             }
             line.startsWith("目标应用（") || line.startsWith("Target apps (") -> inTargets = true

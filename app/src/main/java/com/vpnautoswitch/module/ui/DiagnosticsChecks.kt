@@ -565,7 +565,7 @@ internal fun moduleStateLabel(state: DiagnosticsPolicy.ModuleState): String = wh
 
 internal fun ruleLabel(rule: String): String = when (rule) {
     "disabled" -> L("模块未生效")
-    "paused" -> L("磁贴已暂停")
+    "paused" -> L("自动联动已暂停")
     "wifiOff" -> L("Wi-Fi 关闭规则")
     "wifiOn" -> L("Wi-Fi 开启规则")
     "offTarget" -> L("打开即关闭")

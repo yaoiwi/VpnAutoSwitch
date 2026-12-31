@@ -8,7 +8,8 @@ import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
-import java.util.Calendar
+import com.vpnautoswitch.module.system.PausePolicy
+import com.vpnautoswitch.module.system.PauseStore
 import com.vpnautoswitch.module.ui.L
 import com.vpnautoswitch.module.ui.L10n
 import com.vpnautoswitch.module.ui.Lf
@@ -47,12 +48,17 @@ class TileMenuActivity : ComponentActivity() {
             labels += L("恢复联动")
             actions += { send(ModuleContract.ACTION_TOGGLE_PAUSE) }
         } else {
+            val now = System.currentTimeMillis()
+            // 7 点前说「明早」会让人以为是第二天，实际只到当天 7 点；按当前时刻换说法
+            val morningLabel =
+                if (PausePolicy.beforeHour(now, 7)) L("暂停到 7 点") else L("暂停到明早 7 点")
+            val morningMinutes = PausePolicy.minutesUntilHour(now, 7)
             labels += L("暂停 15 分钟")
             actions += { sendPause(15) }
             labels += L("暂停 1 小时")
             actions += { sendPause(60) }
-            labels += L("暂停到明早 7 点")
-            actions += { sendPause(minutesUntilMorning()) }
+            labels += morningLabel
+            actions += { sendPause(morningMinutes) }
         }
         labels += if (current == "auto") {
             Lf("%s（当前）", L("自动选择规则组"))
@@ -92,25 +98,7 @@ class TileMenuActivity : ComponentActivity() {
         )
     }
 
-    private fun isPaused(): Boolean = try {
-        Settings.Secure.getInt(contentResolver, ModuleContract.PAUSED_KEY, 0) == 1
-    } catch (t: Throwable) {
-        false
-    }
-
-    /** 到下一个早上 7 点还有多少分钟（现在是 7 点前就算今天 7 点） */
-    private fun minutesUntilMorning(): Int {
-        val now = System.currentTimeMillis()
-        val cal = Calendar.getInstance().apply {
-            timeInMillis = now
-            set(Calendar.HOUR_OF_DAY, 7)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        if (cal.timeInMillis <= now) cal.add(Calendar.DAY_OF_YEAR, 1)
-        return (((cal.timeInMillis - now) + 59_999L) / 60_000L).toInt().coerceAtLeast(1)
-    }
+    private fun isPaused(): Boolean = PauseStore.read(this).paused
 
     private fun sendGroup(group: String) {
         sendBroadcast(

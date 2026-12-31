@@ -10,6 +10,9 @@ object ModuleContract {
     /** 定时暂停自动联动；extra [EXTRA_PAUSE_MINUTES] 为分钟数，0 表示一直暂停到手动恢复 */
     const val ACTION_PAUSE_FOR = "com.vpnautoswitch.module.action.PAUSE_FOR"
 
+    /** 定时暂停到期时由 AlarmManager 唤醒模块自身（只在 system_server 内部注册接收器） */
+    const val ACTION_PAUSE_EXPIRED = "com.vpnautoswitch.module.action.PAUSE_EXPIRED"
+
     /** 定时暂停的分钟数（Int）；也用于外部广播 EXTERNAL_PAUSE 指定暂停时长 */
     const val EXTRA_PAUSE_MINUTES = "pause_minutes"
 
@@ -134,10 +137,13 @@ object ModuleContract {
      */
     const val STATUS_STATE_KEY = "vpn_autoswitch_status_notify"
 
-    /** 暂停标记，由 system_server 写入，App 与磁贴只读 */
+    /** 完整暂停状态：`0` 或 `1|<到期毫秒>`（到期 0 = 手动暂停），由 system_server 一次写入，App 与磁贴只读 */
+    const val PAUSED_STATE_KEY = "vpn_autoswitch_paused_state"
+
+    /** 暂停标记（旧版键，2.2.2 起仅作降级兼容的镜像） */
     const val PAUSED_KEY = "vpn_autoswitch_paused"
 
-    /** 定时暂停的到期时刻（毫秒，墙钟）；0 表示一直暂停到手动恢复 */
+    /** 定时暂停的到期时刻（旧版键，2.2.2 起仅作降级兼容的镜像） */
     const val PAUSED_UNTIL_KEY = "vpn_autoswitch_paused_until"
 
     /**

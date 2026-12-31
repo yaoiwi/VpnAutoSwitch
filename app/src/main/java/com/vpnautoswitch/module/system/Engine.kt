@@ -457,7 +457,7 @@ internal object Engine {
     internal var wasOnWifiOffRule = false
 
     /**
-     * 当前是否处在时段开启窗口内（由 [scheduleTick] 在边界重算）。
+     * 当前是否处在时段开启窗口内（由 [refreshSchedule] 与 [onScheduleBoundary] 重算）。
      *
      * 和 SSID 一样属于「环境触发条件」：窗口内没有目标应用也能把 VPN 拉起来。
      */
@@ -509,6 +509,8 @@ internal object Engine {
     internal var rebootReceiverRegistered = false
     /** 电量广播接收器是否已注册（独立于 reboot receiver，见 EngineBoot） */
     internal var batteryReceiverRegistered = false
+    /** 定时暂停唤醒闹钟的接收器是否已注册（见 EngineBoot） */
+    internal var pauseAlarmReceiverRegistered = false
     internal var booted = false
 
     /** 上一次记「配置读不到」的时间，用于去重（参见 [noteConfigMissing]） */
@@ -516,9 +518,6 @@ internal object Engine {
 
     /** 每 5 秒对账一次；具体逻辑在 EngineWatch.kt 的 [watchdogTick] 里 */
     internal val watchdog = Runnable { watchdogTick() }
-
-    /** 时段边界到点时重评估；具体逻辑在 EngineSchedule.kt */
-    internal val scheduleTick = Runnable { onScheduleBoundary() }
 
     /** 定时暂停到期时自动恢复；具体逻辑在 EnginePause.kt */
     internal val pauseTick = Runnable { onPauseExpired() }

@@ -56,7 +56,8 @@ internal fun Engine.handleForeground(pkg: String) {
         return
     }
 
-    if (automationPaused) return
+    // 定时暂停到期了就先清掉状态（本次前台事件就是最新现场，直接按它继续处理）
+    if (automationPaused && !expirePauseIfDue(ctx)) return
 
     // 打开「关闭 VPN」列表里的应用：VPN 只要还连着就断开，
     // 并且在它退出之前一直压制自动开启（避免看门狗 5 秒后又把 VPN 拉起来）。

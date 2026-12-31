@@ -49,6 +49,8 @@ class RuleGroupImportTest {
             wifiOn = setOf("HomeWiFi", "HomeWiFi|AA:BB:CC:DD:EE:FF"),
         )
         val text = ruleGroupExportText(original) { "Tailscale" }
+        // 英文导出用英文逗号分隔多个 Wi-Fi，不再混用中文顿号
+        assertTrue(text.contains("Wi-Fi condition: HomeWiFi, HomeWiFi|AA:BB:CC:DD:EE:FF"))
         val parsed = parseRuleGroupExport(text)!!
         assertEquals("NAS", parsed.label)
         assertFalse(parsed.enabled)

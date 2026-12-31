@@ -54,7 +54,7 @@ class RuleSimulatorTest {
     fun `default group app still counts as target`() {
         val out = RuleSimulator.simulate(base, SimInput(foreground = "org.mozilla.firefox"))
         assertEquals("target", out.rule)
-        assertFalse(out.steps.any { it.gate == SimGate.NETWORK_DISABLED })
+        assertEquals(SimGate.TARGET, out.steps.last().gate)
     }
 
     @Test

@@ -78,23 +78,28 @@ internal fun RuleSimulatorDialog(
         L("三") to Calendar.WEDNESDAY, L("四") to Calendar.THURSDAY, L("五") to Calendar.FRIDAY,
         L("六") to Calendar.SATURDAY,
     )
-    val minute = SchedulePolicy.parse(timeText) ?: 0
+    val minute = SchedulePolicy.parse(timeText)
     val day = days.firstOrNull() ?: nowCal.get(Calendar.DAY_OF_WEEK)
     val battery = batteryText.toIntOrNull()?.coerceIn(0, 100) ?: 80
-    val input = SimInput(
-        foreground = foreground,
-        // 只把用户选中的前台应用当作「在场」；把配置里所有目标应用都当成活着的话，
-        // 无论选什么都恒命中「目标应用」，模拟器就失去意义了
-        alive = foreground?.let { setOf(it) } ?: emptySet(),
-        ssid = ssid.takeIf { it.isNotBlank() },
-        transport = transport,
-        charging = charging,
-        batteryLevel = battery,
-        dayOfWeek = day,
-        minuteOfDay = minute,
-    )
+    // 时间填错时不推演、直接提示错误，别把非法输入悄悄当成 00:00 去算
     val outcome = remember(cfg, foreground, transport, ssid, charging, battery, minute, day) {
-        RuleSimulator.simulate(cfg, input)
+        minute?.let {
+            RuleSimulator.simulate(
+                cfg,
+                SimInput(
+                    foreground = foreground,
+                    // 只把用户选中的前台应用当作「在场」；把配置里所有目标应用都当成活着的话，
+                    // 无论选什么都恒命中「目标应用」，模拟器就失去意义了
+                    alive = foreground?.let { fg -> setOf(fg) } ?: emptySet(),
+                    ssid = ssid.takeIf { s -> s.isNotBlank() },
+                    transport = transport,
+                    charging = charging,
+                    batteryLevel = battery,
+                    dayOfWeek = day,
+                    minuteOfDay = it,
+                ),
+            )
+        }
     }
     val matches = remember(appQuery, state.apps) {
         val q = appQuery.trim().lowercase()
@@ -227,7 +232,8 @@ internal fun RuleSimulatorDialog(
                         val on = value in days
                         AppButton(
                             text = if (on) "✓$label" else label,
-                            onClick = { days = if (on) days - value else setOf(value) },
+                            // 单选语义：点已选中的那天保持选中，别让「一天都没选」被悄悄当成今天
+                            onClick = { if (!on) days = setOf(value) },
                             modifier = Modifier.weight(1f).padding(horizontal = 1.dp),
                         )
                     }
@@ -242,33 +248,41 @@ internal fun RuleSimulatorDialog(
                         .background(colors.surfaceContainerHigh)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
-                    Text(
-                        text = Lf("结论：%s", DiagnosticsPolicy.ruleLabel(outcome.rule)),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = diagText(outcome.detail),
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                        color = colors.onSurfaceVariantSummary,
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    outcome.steps.dropLast(1).forEach { step ->
+                    if (outcome == null) {
                         Text(
-                            text = "✓ " + gateLabel(step.gate),
-                            fontSize = 11.sp,
-                            lineHeight = 16.sp,
+                            text = L("时间格式不对，请填 HH:mm，例如 09:00"),
+                            fontSize = 13.sp,
+                            color = colors.error,
+                        )
+                    } else {
+                        Text(
+                            text = Lf("结论：%s", DiagnosticsPolicy.ruleLabel(outcome.rule)),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = diagText(outcome.detail),
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
                             color = colors.onSurfaceVariantSummary,
                         )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        outcome.steps.dropLast(1).forEach { step ->
+                            Text(
+                                text = "✓ " + gateLabel(step.gate),
+                                fontSize = 11.sp,
+                                lineHeight = 16.sp,
+                                color = colors.onSurfaceVariantSummary,
+                            )
+                        }
+                        Text(
+                            text = "→ " + gateLabel(outcome.steps.last().gate),
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp,
+                            color = colors.primary,
+                        )
                     }
-                    Text(
-                        text = "→ " + gateLabel(outcome.steps.last().gate),
-                        fontSize = 11.sp,
-                        lineHeight = 16.sp,
-                        color = colors.primary,
-                    )
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))

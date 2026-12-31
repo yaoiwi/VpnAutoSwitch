@@ -15,6 +15,8 @@ import android.os.Looper
 import android.provider.Settings
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import com.vpnautoswitch.module.system.PausePolicy
+import com.vpnautoswitch.module.system.PauseStore
 import com.vpnautoswitch.module.ui.L
 import com.vpnautoswitch.module.ui.L10n
 import com.vpnautoswitch.module.ui.Lf
@@ -46,11 +48,16 @@ class VpnTileService : TileService() {
         L10n.init(this)
         if (!observing) {
             contentResolver.registerContentObserver(
+                Settings.Secure.getUriFor(ModuleContract.PAUSED_STATE_KEY),
+                false,
+                pauseObserver,
+            )
+            // 旧模块 / 降级期间只写旧键，一并观察；两个键都在 PauseStore 里有回退读取
+            contentResolver.registerContentObserver(
                 Settings.Secure.getUriFor(ModuleContract.PAUSED_KEY),
                 false,
                 pauseObserver,
             )
-            // 定时暂停的到期时刻：到点模块会改 PAUSED_KEY，这里多观察一份方便显示剩余时间变化
             contentResolver.registerContentObserver(
                 Settings.Secure.getUriFor(ModuleContract.PAUSED_UNTIL_KEY),
                 false,
@@ -140,22 +147,13 @@ class VpnTileService : TileService() {
         false
     }
 
-    private fun isPaused(): Boolean = try {
-        Settings.Secure.getInt(contentResolver, ModuleContract.PAUSED_KEY, 0) == 1
-    } catch (t: Throwable) {
-        false
-    }
+    private fun isPaused(): Boolean = PauseStore.read(this).paused
 
     /** 暂停中的副标题：定时暂停显示剩余分钟，手动暂停只写「已暂停」 */
     private fun pausedSubtitle(): String {
-        val until = try {
-            Settings.Secure.getLong(contentResolver, ModuleContract.PAUSED_UNTIL_KEY, 0L)
-        } catch (t: Throwable) {
-            0L
-        }
-        val left = until - System.currentTimeMillis()
-        if (left <= 0L) return L("已暂停")
-        val minutes = ((left + 59_999L) / 60_000L).toInt().coerceAtLeast(1)
+        val until = PauseStore.read(this).until
+        val minutes = PausePolicy.remainingMinutes(until, System.currentTimeMillis())
+        if (minutes <= 0) return L("已暂停")
         return Lf("已暂停 %s 分钟", minutes)
     }
 

@@ -13,6 +13,17 @@ internal object AppChangelog {
 
     val entries: List<Entry> = listOf(
         Entry(
+            "2.2.2",
+            "2.2.2：修复暂停恢复后可能误断 VPN（恢复时重建存活目标并重新拉起看门狗）；" +
+                "定时暂停改用系统唤醒闹钟，并在前台、网络与时段事件里补做到期校验，锁屏休眠时也能到点恢复；" +
+                "时段边界与暂停到期按实际毫秒计算，不再晚几十秒；规则模拟器与引擎共用同一份判定链，时间填错会直接提示、星期改为单选；" +
+                "诊断报告补充暂停恢复时刻与规则组时段，「磁贴已暂停」改为「自动联动已暂停」；单组导出的英文 Wi-Fi 列表改用英文逗号，暂停状态合并存成一个设置键。",
+            "2.2.2: Fixed resuming a pause potentially disconnecting the VPN (alive targets are rebuilt and the watchdog restarted on resume); " +
+                "timed pauses now use a system wake alarm plus lazy expiry checks on foreground, network and schedule events, so they resume on time even while the screen is off; " +
+                "schedule boundaries and pause expiry are computed to the millisecond; the rule simulator and the engine now share one decision chain, and the simulator reports an invalid time and uses single-select weekdays; " +
+                "the diagnostics report adds the pause resume time and rule-group schedules, the paused label now reads \"automation paused\", English group export separates Wi-Fi names with commas, and pause state is stored in a single settings key.",
+        ),
+        Entry(
             "2.2.1",
             "2.2.1：修复规则模拟器把配置里的全部目标应用都当成「在场」，导致几乎总是显示命中「目标应用」；" +
                 "单组导出 / 导入现在包含规则组的时段（起止时间与星期），导入也会拒绝「未选择」客户端；" +

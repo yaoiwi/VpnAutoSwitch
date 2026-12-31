@@ -6,6 +6,7 @@ import com.vpnautoswitch.module.Config
 import com.vpnautoswitch.module.system.DeviceInfo
 import com.vpnautoswitch.module.system.HookHealth
 import com.vpnautoswitch.module.system.LogPolicy
+import com.vpnautoswitch.module.system.SchedulePolicy
 import com.vpnautoswitch.module.system.hookReport
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -313,6 +314,19 @@ internal object DiagnosticsReport {
                 appendLine(Lf("客户端状态：%s", readinessLabel(diagnostics.readiness)))
             }
             appendLine(Lf("隧道：%s", if (diagnostics.vpnConnected) L("已连接") else L("未连接")))
+            if (diagnostics.paused) {
+                val resumeAt = diagnostics.pausedUntil
+                if (resumeAt > now) {
+                    appendLine(
+                        Lf(
+                            "自动联动已暂停（%s 恢复）",
+                            SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(resumeAt)),
+                        )
+                    )
+                } else {
+                    appendLine(L("自动联动已暂停"))
+                }
+            }
             appendLine(
                 Lf(
                     "always-on：%s · 接管：%s",
@@ -391,14 +405,25 @@ internal object DiagnosticsReport {
                 config.rules.forEach { rule ->
                     val wifi = if (rule.wifiOn.isEmpty()) "" else Lf(" · Wi-Fi %s 个", rule.wifiOn.size)
                     val off = if (rule.enabled) "" else L(" · 已停用")
+                    val sched = if (!rule.scheduleEnabled) {
+                        ""
+                    } else {
+                        Lf(
+                            " · 时段 %s–%s（%s）",
+                            SchedulePolicy.format(rule.scheduleStart),
+                            SchedulePolicy.format(rule.scheduleEnd),
+                            scheduleDaysText(rule.scheduleDays),
+                        )
+                    }
                     appendLine(
                         Lf(
-                            "规则组「%s」：%s · %s 个应用%s%s",
+                            "规则组「%s」：%s · %s 个应用%s%s%s",
                             rule.displayName(),
                             rule.vpnPackage,
                             rule.targets.size,
                             wifi,
                             off,
+                            sched,
                         )
                     )
                 }

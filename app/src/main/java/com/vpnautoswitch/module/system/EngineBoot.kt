@@ -1,5 +1,6 @@
 package com.vpnautoswitch.module.system
 
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -446,12 +447,42 @@ internal fun Engine.registerRebootReceiver(ctx: Context): Boolean {
         // REBOOT_PERMISSION，共用那个 receiver 会被广播权限挡掉。这里不设广播权限，
         // 只按 action 接收，Android 14+ 仍需显式声明导出标志。
         registerBatteryReceiver(ctx)
+        registerPauseAlarmReceiver(ctx)
         return true
     } catch (t: Throwable) {
         // LSPosed 往往比 AMS 上线早，这时 registerReceiver 会 NPE。这属于预期内的
         // 「还没就绪」，retryBoot 两秒后会再来，所以别写成 failed——那看起来像坏了。
         log(ctx, LogCat.BOOT, "reboot receiver not ready yet (${t.javaClass.simpleName}), retry in 2s")
         return false
+    }
+}
+
+/**
+ * 注册定时暂停到期闹钟的接收器。
+ *
+ * 由 AlarmManager 的 PendingIntent 触发；本进程自己发出的广播，用 NOT_EXPORTED
+ * （Android 14+ 只要不是系统广播就必须显式声明）。注册失败不致命：到期还有
+ * 事件入口的懒校验兜底。
+ */
+@SuppressLint("UnspecifiedRegisterReceiverFlag")
+internal fun Engine.registerPauseAlarmReceiver(ctx: Context) {
+    if (pauseAlarmReceiverRegistered) return
+    val receiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == ModuleContract.ACTION_PAUSE_EXPIRED) onPauseExpired()
+        }
+    }
+    try {
+        val filter = IntentFilter(ModuleContract.ACTION_PAUSE_EXPIRED)
+        if (Build.VERSION.SDK_INT >= 33) {
+            ctx.registerReceiver(receiver, filter, null, handler, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            ctx.registerReceiver(receiver, filter, null, handler)
+        }
+        pauseAlarmReceiverRegistered = true
+        log(ctx, LogCat.BOOT, "pause alarm receiver registered")
+    } catch (t: Throwable) {
+        log(ctx, LogCat.BOOT, "pause alarm receiver not ready (${t.javaClass.simpleName})")
     }
 }
 

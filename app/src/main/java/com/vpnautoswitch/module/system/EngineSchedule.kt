@@ -47,8 +47,8 @@ internal fun Engine.refreshSchedule(ctx: Context, cfg: Config): Boolean {
  */
 internal fun Engine.adjustScheduleTimer(ctx: Context, cfg: Config) {
     val token = ++scheduleToken
-    handler.removeCallbacks(scheduleTick)
-    val (day, minute) = SchedulePolicy.snapshot(System.currentTimeMillis())
+    val now = System.currentTimeMillis()
+    val (day, minute) = SchedulePolicy.snapshot(now)
     val waits = ArrayList<Int>(cfg.rules.size + 1)
     if (cfg.scheduleEnabled) {
         waits += SchedulePolicy.minutesToBoundary(
@@ -64,10 +64,10 @@ internal fun Engine.adjustScheduleTimer(ctx: Context, cfg: Config) {
     }
     if (waits.isEmpty()) return
     val waitMinutes = waits.min()
-    handler.postDelayed(scheduleTick, waitMinutes * 60_000L)
-    // token 只是占位：重排时旧回调已被 remove，这里自增让任何漏网的旧回调自行作废
-    @Suppress("UNUSED_VARIABLE")
-    val currentToken = token
+    // 边界落在整分钟：按「当前分钟已经过了多少秒」扣掉，不然 10:59:30 算出的边界会到 11:00:30 才触发（最多晚 59 秒）
+    val delayMs = (waitMinutes * 60_000L - (now % 60_000L)).coerceAtLeast(1_000L)
+    // token 校验代替 removeCallbacks：旧回调即使漏网，到点发现 token 变了也会自行作废
+    handler.postDelayed({ if (token == scheduleToken) onScheduleBoundary() }, delayMs)
 }
 
 /** 边界到点：重算窗口，按进入/离开分别动作，然后排下一次 */
@@ -97,7 +97,11 @@ internal fun Engine.onScheduleBoundary() {
         log(ctx, LogCat.NET, "schedule boundary -> ${if (nowIn) "entered" else "left"} window")
     }
 
-    if (automationPaused || !cfg.enabled) {
+    if (automationPaused && !expirePauseIfDue(ctx)) {
+        adjustScheduleTimer(ctx, cfg)
+        return
+    }
+    if (!cfg.enabled) {
         adjustScheduleTimer(ctx, cfg)
         return
     }

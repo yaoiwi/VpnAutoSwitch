@@ -281,7 +281,7 @@ internal fun Engine.handleNetworkChanged() {
         return
     }
     if (!cfg.enabled) return
-    if (automationPaused) return
+    if (automationPaused && !expirePauseIfDue(ctx)) return
 
     // 指定 Wi-Fi 规则优先于「网络类型总开关」
     val hit = refreshWifiSuppression(ctx, cfg)

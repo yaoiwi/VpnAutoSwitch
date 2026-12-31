@@ -1,48 +1,43 @@
 package com.vpnautoswitch.module.system
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
-import android.provider.Settings
+import android.content.Intent
+import com.vpnautoswitch.module.Config
 import com.vpnautoswitch.module.ModuleContract
 
 // 暂停联动：快捷磁贴 / 通知 / 磁贴菜单 / 外部广播
 //
 // 暂停分两种：手动暂停（一直保持到再次点恢复）和定时暂停（到点自动恢复）。
-// 定时暂停把到期时刻写在 Settings.Secure 里，模块进程重启或开机后也能还原；
-// 到期由 handler 定时恢复，重启错过的时间点则在 restorePause() 里直接判定过期。
+// 状态存在 Settings.Secure 的一个键里（0 或 1|<到期毫秒>），模块进程重启或开机后
+// 也能还原；到期有两条路：AlarmManager 的唤醒闹钟（休眠时也能准点）和事件入口的
+// 懒校验（闹钟被 ROM 吞掉、或者模块当时没跑起来时的兜底）。
 
-internal fun Engine.readPaused(ctx: Context): Boolean = try {
-    Settings.Secure.getInt(ctx.contentResolver, ModuleContract.PAUSED_KEY, 0) == 1
-} catch (t: Throwable) {
-    false
-}
+internal fun Engine.readPaused(ctx: Context): Boolean = PauseStore.read(ctx).paused
 
 /** 读定时暂停的到期时刻；0 表示没有定时（手动暂停） */
-internal fun readPausedUntil(ctx: Context): Long = try {
-    Settings.Secure.getLong(ctx.contentResolver, ModuleContract.PAUSED_UNTIL_KEY, 0L)
-} catch (t: Throwable) {
-    0L
-}
+internal fun readPausedUntil(ctx: Context): Long = PauseStore.read(ctx).until
 
 /**
  * 开机 / 模块重载时还原暂停状态。
  *
  * 定时暂停在模块没运行期间已经到期的，直接清掉标记恢复自动化；还没到期的
- * 重新排上到期定时器。
+ * 重新排上到期定时器与唤醒闹钟。
  */
 internal fun Engine.restorePause(ctx: Context) {
-    val paused = readPaused(ctx)
-    val until = readPausedUntil(ctx)
+    val state = PauseStore.read(ctx)
     val now = System.currentTimeMillis()
-    if (paused && until > 0L && until <= now) {
-        writePauseState(ctx, paused = false, until = 0L)
+    if (PausePolicy.isExpired(state, now)) {
+        PauseStore.write(ctx, PauseState(paused = false))
         automationPaused = false
         pausedUntil = 0L
         log(ctx, LogCat.DIAG, "pause expired while module was not running -> resume")
         return
     }
-    automationPaused = paused
-    pausedUntil = if (paused) until else 0L
-    if (paused && until > now) schedulePauseExpiry()
+    automationPaused = state.paused
+    pausedUntil = if (state.paused) state.until else 0L
+    if (state.paused && state.until > now) schedulePauseExpiry()
 }
 
 /**
@@ -68,23 +63,25 @@ internal fun Engine.pauseFor(ctx: Context, minutes: Int) {
  * @param label 日志里谁触发的（tile / menu / external / timer）
  */
 internal fun Engine.setPauseState(ctx: Context, paused: Boolean, until: Long, label: String) {
-    if (!writePauseState(ctx, paused, until)) {
+    val target = if (paused) until.coerceAtLeast(0L) else 0L
+    if (!PauseStore.write(ctx, PauseState(paused, target))) {
         log(ctx, LogCat.DIAG, "toggle pause failed: settings write rejected")
         return
     }
     val wasPaused = automationPaused
     automationPaused = paused
-    pausedUntil = if (paused) until else 0L
+    pausedUntil = if (paused) target else 0L
     if (paused) {
-        // 丢掉排队中的自动化动作，保持当前 VPN 状态不动
+        // 丢掉排队中的自动化动作，保持当前 VPN 状态不动。
+        // 别清 aliveTargets：暂停期间不处理前台/进程事件，恢复时还要靠它（以及重建）
+        // 判断「目标应用还在后台活着、VPN 该留着」，清掉再恢复会把还在用的 VPN 断掉
         offToken++
         startToken++
-        aliveTargets.clear()
         offAppForeground = null
         stopWatchdog()
-        if (until > 0L) {
+        if (target > 0L) {
             schedulePauseExpiry()
-            log(ctx, LogCat.DIAG, "automation paused by $label until ${until / 1000}s")
+            log(ctx, LogCat.DIAG, "automation paused by $label until ${target / 1000}s")
         } else {
             cancelPauseExpiry()
             log(ctx, LogCat.DIAG, "automation paused by $label")
@@ -99,21 +96,31 @@ internal fun Engine.setPauseState(ctx: Context, paused: Boolean, until: Long, la
     publishRuntime(ctx)
 }
 
-private fun Engine.writePauseState(ctx: Context, paused: Boolean, until: Long): Boolean = try {
-    Settings.Secure.putInt(ctx.contentResolver, ModuleContract.PAUSED_KEY, if (paused) 1 else 0)
-    Settings.Secure.putLong(
-        ctx.contentResolver,
-        ModuleContract.PAUSED_UNTIL_KEY,
-        if (paused) until else 0L,
-    )
-    true
-} catch (t: Throwable) {
-    false
+/**
+ * 事件入口的懒校验：定时暂停已经到期就当场清掉状态并返回 true，
+ * 由调用方按本次事件（新的前台 / 网络变化 / 时段边界）继续对账。
+ *
+ * 这里不走 resumeAutomation：那会拿旧前台重新对账，可能把状态往反方向拨一次，
+ * 而当前正在处理的这个事件本身就是最新的现场。
+ */
+internal fun Engine.expirePauseIfDue(ctx: Context): Boolean {
+    if (!automationPaused || pausedUntil <= 0L) return false
+    if (System.currentTimeMillis() < pausedUntil) return false
+    if (!PauseStore.write(ctx, PauseState(paused = false))) return false
+    automationPaused = false
+    pausedUntil = 0L
+    cancelPauseExpiry()
+    log(ctx, LogCat.DIAG, "scheduled pause expired -> resume on event")
+    return true
 }
 
-/** 恢复自动化：按当前前台 / 网络重新对账，和旧版恢复逻辑保持一致 */
+/** 恢复自动化：重建存活目标后按当前前台 / 网络重新对账，并确保看门狗继续跑 */
 private fun Engine.resumeAutomation(ctx: Context) {
     val cfg = ConfigRepo.get(ctx)
+    // 暂停期间不处理事件，aliveTargets 可能已经过时：按当前进程表重建一次
+    rebuildAliveTargets(ctx, cfg)
+    refreshSchedule(ctx, cfg)
+    refreshWifiSuppression(ctx, cfg)
     val foreground = lastForeground
     if (foreground != null &&
         foreground != cfg.vpnPackage &&
@@ -129,7 +136,23 @@ private fun Engine.resumeAutomation(ctx: Context) {
         !(hasIdleTrigger(cfg) && isNetworkAllowed(cfg))
     ) {
         turnOff("automation resumed without target")
+    } else {
+        // 暂停时看门狗已经停掉，恢复后要重新拉起，否则后面不会有人继续对账
+        startWatchdog()
     }
+}
+
+/** 按当前进程表重建存活目标；读不到进程列表（或列表为空）时保留原集合 */
+private fun Engine.rebuildAliveTargets(ctx: Context, cfg: Config) {
+    val procs = runningProcesses(ctx)?.takeIf { it.isNotEmpty() } ?: return
+    val all = cfg.allTargets()
+    val alive = all.filterTo(LinkedHashSet()) { pkg ->
+        procs.any { it.processName == pkg || it.processName.startsWith("$pkg:") }
+    }
+    // 当前前台若是目标也算在内：进程表偶尔落后于前台回调
+    lastForeground?.takeIf { it in all }?.let { alive += it }
+    aliveTargets.clear()
+    aliveTargets.addAll(alive)
 }
 
 private fun Engine.schedulePauseExpiry() {
@@ -141,17 +164,54 @@ private fun Engine.schedulePauseExpiry() {
     } else {
         handler.postDelayed(pauseTick, delay)
     }
+    if (pausedUntil > 0L) schedulePauseAlarm(pausedUntil)
 }
 
 private fun Engine.cancelPauseExpiry() {
     pauseToken++
     handler.removeCallbacks(pauseTick)
+    cancelPauseAlarm()
 }
+
+/**
+ * 排一个真正能唤醒设备的闹钟。
+ *
+ * Handler 的 postDelayed 只在设备醒着时生效：夜里锁屏休眠后到期定时器要等下次
+ * 唤醒才跑，「暂停到明早 7 点」就变成「亮屏后才恢复」。AlarmManager 的 RTC_WAKEUP
+ * + setAndAllowWhileIdle 才能在 Doze 里叫醒。
+ */
+private fun Engine.schedulePauseAlarm(triggerAt: Long) {
+    val ctx = context() ?: return
+    try {
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pauseAlarmIntent(ctx))
+    } catch (t: Throwable) {
+        log(ctx, LogCat.DIAG, "pause alarm schedule failed: ${t.javaClass.simpleName}")
+    }
+}
+
+private fun Engine.cancelPauseAlarm() {
+    val ctx = context() ?: return
+    try {
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        am.cancel(pauseAlarmIntent(ctx))
+    } catch (t: Throwable) {
+        // 取消失败无影响：到期回调自己会按 pausedUntil 判断是否真的到期
+    }
+}
+
+private fun Engine.pauseAlarmIntent(ctx: Context): PendingIntent = PendingIntent.getBroadcast(
+    ctx,
+    0,
+    Intent(ModuleContract.ACTION_PAUSE_EXPIRED).setPackage(ctx.packageName),
+    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+)
 
 /** 定时暂停到期：恢复自动化 */
 internal fun Engine.onPauseExpired() {
     if (!automationPaused || pausedUntil <= 0L) return
     if (System.currentTimeMillis() < pausedUntil) {
+        // 闹钟比到期时刻早了一点点（ROM 的提前唤醒），按剩余时间重排
         schedulePauseExpiry()
         return
     }

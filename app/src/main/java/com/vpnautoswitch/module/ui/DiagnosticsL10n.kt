@@ -38,8 +38,11 @@ internal object DiagnosticsL10n {
                 else -> "VPN 未连接"
             }
         )
-        return if (rest.startsWith(" · ")) prefix + " · " + dynamic(rest.removePrefix(" · "))
-        else prefix + rest
+        if (rest.startsWith(" · ")) return prefix + " · " + dynamic(rest.removePrefix(" · "))
+        // 定时暂停的通知正文带恢复时刻：自动联动已暂停（08:00 恢复）
+        val resume = Regex("^（(.+?) 恢复）$").matchEntire(rest)
+        if (resume != null) return "$prefix (resumes at ${resume.groupValues[1]})"
+        return prefix + rest
     }
 
     private fun hintText(raw: String): String? {
@@ -394,7 +397,6 @@ internal val DIAG_EN: Map<String, String> = mapOf(
     "心跳已过期" to "Heartbeat expired",
     "从未注入" to "Never injected",
     "模块未生效" to "Module inactive",
-    "磁贴已暂停" to "Tile paused",
     "Wi-Fi 关闭规则" to "Wi-Fi off rule",
     "Wi-Fi 开启规则" to "Wi-Fi on rule",
     "打开即关闭" to "Off when opened",
@@ -445,6 +447,7 @@ internal val DIAG_EN: Map<String, String> = mapOf(
     " · Wi-Fi %s 个" to " · %s Wi-Fi",
     " · 已停用" to " · disabled",
     "规则组「%s」：%s · %s 个应用%s%s" to "Rule group \"%s\": %s · %s apps%s%s",
+    "规则组「%s」：%s · %s 个应用%s%s%s" to "Rule group \"%s\": %s · %s apps%s%s%s",
     "配置来源：%s" to "Config source: %s",
     "实时（provider）" to "Live (provider)",
     "镜像（写于 %s）" to "Mirror (written %s ago)",

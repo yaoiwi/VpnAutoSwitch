@@ -11,7 +11,8 @@ import java.util.Calendar
  * 外部控制口令或通知密钥——这份文本本来就打算发出去。
  */
 internal fun ruleGroupExportText(rule: VpnRule, labelOf: (String) -> String): String {
-    val wifi = if (rule.wifiOn.isEmpty()) L("不限") else rule.wifiOn.sorted().joinToString("、")
+    val sep = if (L10n.usesEnglish()) ", " else "、"
+    val wifi = if (rule.wifiOn.isEmpty()) L("不限") else rule.wifiOn.sorted().joinToString(sep)
     val clientName = rule.vpnPackage.takeIf { it.isNotEmpty() }?.let(labelOf).orEmpty()
     return buildString {
         appendLine(L("VpnAutoSwitch 规则组导出"))
