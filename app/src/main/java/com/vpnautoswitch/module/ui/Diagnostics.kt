@@ -13,6 +13,7 @@ import android.provider.Settings
 import com.vpnautoswitch.module.BuildConfig
 import com.vpnautoswitch.module.Config
 import com.vpnautoswitch.module.ModuleContract
+import com.vpnautoswitch.module.StatusSnapshot
 import com.vpnautoswitch.module.apps.AppsRepository
 import com.vpnautoswitch.module.system.ExternalControl
 import com.vpnautoswitch.module.system.HEARTBEAT_KEY
@@ -180,7 +181,7 @@ data class Diagnostics(
             val runtime = readJson(cr, RuntimeDiagnostics.RUNTIME_KEY)
             val failure = readJson(cr, RuntimeDiagnostics.FAILURE_KEY)
             val timing = readJson(cr, RuntimeDiagnostics.TIMING_KEY)
-            val notify = readJson(cr, ModuleContract.STATUS_STATE_KEY)
+            val notify = readStatusSnapshot(cr, config.notifyKey)
             val hooks = readJson(cr, RuntimeDiagnostics.HOOKS_KEY)
             val configSrc = readJson(cr, RuntimeDiagnostics.CONFIG_SOURCE_KEY)
             val inspection = if (heavy) AppsRepository.inspectVpn(context, config.vpnPackage) else null
@@ -318,6 +319,19 @@ data class Diagnostics(
             key: String,
         ): JSONObject? = try {
             Settings.Secure.getString(cr, key)?.let { JSONObject(it) }
+        } catch (t: Throwable) {
+            null
+        }
+
+        /** 状态快照可能用共享密钥加密过，旧版本明文也兼容 */
+        private fun readStatusSnapshot(
+            cr: android.content.ContentResolver,
+            key: String,
+        ): JSONObject? = try {
+            StatusSnapshot.decode(
+                Settings.Secure.getString(cr, ModuleContract.STATUS_STATE_KEY),
+                key,
+            )
         } catch (t: Throwable) {
             null
         }

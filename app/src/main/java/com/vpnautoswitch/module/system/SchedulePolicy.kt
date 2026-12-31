@@ -58,6 +58,10 @@ internal object SchedulePolicy {
      *
      * 在窗口内返回到终点的剩余分钟；在窗口外返回到起点的等待分钟。永远至少返回 1，
      * 免得边界那一分钟反复触发。调用方据此 postDelayed。
+     *
+     * 直接找「状态真正翻转」的那个候选时刻（起点 / 终点），而不是按当天推公式：
+     * 跨午夜又限定星期时，终点当天是否算在窗口里取决于前一天，公式很容易漏掉
+     * 中间要跳过的一整周，退化成每分钟都返回 1 反复重排定时器。
      */
     fun minutesToBoundary(
         dayOfWeek: Int,
@@ -66,36 +70,26 @@ internal object SchedulePolicy {
         start: Int,
         end: Int,
     ): Int {
-        val inside = inWindow(dayOfWeek, minuteOfDay, days, start, end)
-        // 最多往后找 8 天（一周七天 + 跨午夜的一天余量），总能碰到下一个边界
-        for (offset in 0..8) {
+        // 起点等于终点按空窗口处理（inWindow 恒为 false），没有边界可言
+        if (start == end) return MINUTES_PER_DAY
+        fun stateAt(absMinute: Int): Boolean {
+            val offset = Math.floorDiv(absMinute, MINUTES_PER_DAY)
+            val minute = absMinute - offset * MINUTES_PER_DAY
             val day = shiftDay(dayOfWeek, offset)
-            val dayAllowed = days.isEmpty() || day in days
-            val prevAllowed = days.isEmpty() || previousDay(day) in days
-            if (start <= end) {
-                if (!dayAllowed) continue
-                if (offset == 0) {
-                    if (inside && minuteOfDay < end) return (end - minuteOfDay).coerceAtLeast(1)
-                    if (!inside && minuteOfDay < start) return (start - minuteOfDay).coerceAtLeast(1)
-                    if (!inside && minuteOfDay >= end) continue
-                } else {
-                    return (start + offset * MINUTES_PER_DAY - minuteOfDay).coerceAtLeast(1)
-                }
-            } else {
-                // 跨午夜：窗口是当天 start..24h 与次日 0..end
-                if (offset == 0) {
-                    if (inside && minuteOfDay >= start) return (MINUTES_PER_DAY - minuteOfDay).coerceAtLeast(1)
-                    if (inside && minuteOfDay < end) return (end - minuteOfDay).coerceAtLeast(1)
-                    if (!inside && minuteOfDay < start) return (start - minuteOfDay).coerceAtLeast(1)
-                    // minuteOfDay in [end, start) 且不在窗口：等当天 start
-                    return (start - minuteOfDay).coerceAtLeast(1)
-                } else {
-                    if (dayAllowed) return (start + offset * MINUTES_PER_DAY - minuteOfDay).coerceAtLeast(1)
-                    if (prevAllowed) return (offset * MINUTES_PER_DAY + end - minuteOfDay).coerceAtLeast(1)
-                }
+            return inWindow(day, minute, days, start, end)
+        }
+        // 最多往后找 10 天（一周 + 跨午夜余量），一定能碰到下一个翻转点
+        var best = Int.MAX_VALUE
+        for (d in 0..9) {
+            val base = d * MINUTES_PER_DAY
+            val candidates = intArrayOf(base + start, base + end, base)
+            for (b in candidates) {
+                if (b <= minuteOfDay || b >= best) continue
+                if (stateAt(b) != stateAt(b - 1)) best = b
             }
         }
-        return MINUTES_PER_DAY
+        if (best == Int.MAX_VALUE) return MINUTES_PER_DAY
+        return (best - minuteOfDay).coerceAtLeast(1)
     }
 
     /** 从某一刻取出 Calendar 的星期与当天分钟 */

@@ -4,6 +4,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -32,6 +33,41 @@ class SecurityHardeningTest {
         assertFalse(json.has("extTokenHash"))
         assertFalse(json.has("nkey"))
         assertEquals(Config.SCHEMA, json.getInt("schema"))
+    }
+
+    @Test
+    fun `foreign or future config json is rejected`() {
+        assertNull(Config.parse("""{"app":"other-app","schema":14}"""))
+        assertNull(Config.parse("""{"app":"vpn-autoswitch","schema":${Config.SCHEMA + 1}}"""))
+        // 缺 app / schema 的旧格式仍按历史行为接受
+        assertTrue(Config.parse("{}") != null)
+        assertTrue(Config.parse("""{"app":"vpn-autoswitch","schema":8}""") != null)
+    }
+
+    @Test
+    fun `share redaction masks wifi names in default and rule groups`() {
+        val cfg = Config(
+            vpnPackage = "com.v2ray.ang",
+            wifiOn = setOf("HomeWiFi"),
+            wifiOff = setOf("OfficeWiFi"),
+            rules = listOf(VpnRule(id = "g1", vpnPackage = "com.other", wifiOn = setOf("CafeFree"))),
+        )
+        val shared = cfg.redactedForShare()
+        assertFalse(shared.wifiOn.contains("HomeWiFi"))
+        assertFalse(shared.wifiOff.contains("OfficeWiFi"))
+        assertFalse(shared.rules.first().wifiOn.contains("CafeFree"))
+        // 镜像仍保留原值，否则开机读镜像时 Wi-Fi 规则会全部失配
+        assertEquals(setOf("HomeWiFi"), cfg.redactedForMirror().wifiOn)
+    }
+
+    @Test
+    fun `state broadcast signature covers extended fields`() {
+        val key = ExternalTokens.hash("token")
+        val fields = listOf("true", "target", "123", "false", "pkg", "reason", "g1", "group", "auto", "true", "80")
+        val sig = NotifySignature.signFields(key, fields)
+        assertTrue(NotifySignature.verifyFields(key, sig, fields))
+        assertFalse(NotifySignature.verifyFields(key, sig, fields.dropLast(1) + "81"))
+        assertTrue(NotifySignature.signFields("", fields).isEmpty())
     }
 
     @Test

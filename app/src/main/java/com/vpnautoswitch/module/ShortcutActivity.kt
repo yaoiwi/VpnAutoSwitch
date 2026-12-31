@@ -12,8 +12,9 @@ import com.vpnautoswitch.module.ui.Lf
  * 桌面快捷方式的执行入口。
  *
  * 桌面快捷方式只能拉起 Activity，所以借这个透明 Activity 发广播给 system_server。
- * 每次都会弹一次确认：ShortcutActivity 必须导出，桌面才能启动；不确认的话
- * 任何第三方应用都能悄悄替用户点「立即断开」。
+ * 桌面要求 Activity 导出，但导出后任何第三方应用都能用同名 intent 把确认框拉起来。
+ * 除了每次确认外，还用 App 私有配置里的随机密钥（[Config.notifyKey]）做启动令牌：
+ * 动态快捷方式的 intent 里带着它，第三方猜不到，伪造拉起会在 onCreate 里静默退出。
  */
 class ShortcutActivity : ComponentActivity() {
 
@@ -23,6 +24,12 @@ class ShortcutActivity : ComponentActivity() {
         val action = intent.getStringExtra(ShortcutPublisher.EXTRA_SHORTCUT_ACTION).orEmpty()
         val groupId = intent.getStringExtra(ShortcutPublisher.EXTRA_GROUP)
         val cfg = Config.load(this)
+        // 令牌匹配才继续：桌面快捷方式由 ShortcutPublisher 写入当前 notifyKey
+        val token = intent.getStringExtra(ShortcutPublisher.EXTRA_SHORTCUT_TOKEN).orEmpty()
+        if (cfg.notifyKey.isEmpty() || token != cfg.notifyKey) {
+            finish()
+            return
+        }
 
         val message: String
         val run: () -> Unit

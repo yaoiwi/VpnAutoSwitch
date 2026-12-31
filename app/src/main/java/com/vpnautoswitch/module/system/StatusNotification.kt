@@ -11,6 +11,7 @@ import com.vpnautoswitch.module.BuildConfig
 import com.vpnautoswitch.module.Config
 import com.vpnautoswitch.module.ModuleContract
 import com.vpnautoswitch.module.NotifySignature
+import com.vpnautoswitch.module.StatusSnapshot
 import org.json.JSONObject
 
 /**
@@ -31,6 +32,7 @@ import org.json.JSONObject
 internal object StatusNotification {
 
     private var lastKey: String? = null
+    private var cancelSent = false
     private var loggedFailure = false
     private var loggedSent = false
     private var legacyCleared = false
@@ -54,7 +56,9 @@ internal object StatusNotification {
         paused: Boolean = false,
     ) {
         clearLegacy(ctx)
-        if (!cfg.statusNotification || !cfg.enabled || cfg.vpnPackage.isEmpty()) {
+        // 只配了规则组、没配默认组客户端也是合法配置：不能拿顶层 vpnPackage 判空，
+        // 否则空闲状态通知会被误撤
+        if (!cfg.statusNotification || !cfg.enabled || !cfg.hasAnyClient()) {
             cancel(ctx, cfg)
             return
         }
@@ -62,9 +66,10 @@ internal object StatusNotification {
         // 自己连上的隧道显示成未连接）
         val connected = on
         // 暂停状态也要进 key：暂停/恢复时正文可能没变，按钮文案却变了。
-        // 定时暂停的到期时刻也进 key，重新计时时通知要跟着更新
+        // 定时暂停的到期时刻也进 key，重新计时时通知要跟着更新；客户端包名也要进，
+        // 切换客户端但规则文案没变时同样要刷新
         val pauseUntil = if (paused) readPausedUntil(ctx) else 0L
-        val key = "$rule|$detail|$connected|$paused|$pauseUntil"
+        val key = "$rule|$detail|$connected|$paused|$pauseUntil|${cfg.vpnPackage}"
         if (key == lastKey) return
 
         // 广播发出去不等于有人收：App 被强停、或者没有通知权限时，这条会石沉大海。
@@ -97,13 +102,15 @@ internal object StatusNotification {
             if (detail.isNotEmpty()) append(" · ").append(detail)
         }
         val since = if (connected) sinceMs else 0L
-        // 先落盘再广播：万一广播这一下失败，App 下次启动还能从这份内容补上
-        writeState(ctx, true, "VPN 自动开关", text, cfg.vpnPackage, since, paused)
-        // 密钥还没生成（App 尚未打开过）时不发广播：Android 14 以下会被接收方拒收，
-        // 等用户打开一次 App 生成密钥后，下一次状态变化或打开 App 的 replay 会补上
+        // 密钥还没生成（App 尚未打开过）时既不发广播也不落快照：广播在 Android 14
+        // 以下会被接收方拒收，明文快照又会把状态写进全局可读的设置；等用户打开一次
+        // App 生成密钥后，下一次状态变化或打开 App 的 replay 会补上
         if (cfg.notifyKey.isEmpty()) return
+        // 先落盘再广播：万一广播这一下失败，App 下次启动还能从这份内容补上
+        writeState(ctx, true, "VPN 自动开关", text, cfg.vpnPackage, since, paused, cfg.notifyKey)
         if (send(ctx, true, "VPN 自动开关", text, cfg.vpnPackage, since, paused, cfg.notifyKey)) {
             lastKey = key
+            cancelSent = false
             if (!loggedSent) {
                 loggedSent = true
                 Engine.log(ctx, LogCat.DIAG, "status notification -> app")
@@ -113,9 +120,12 @@ internal object StatusNotification {
 
     fun cancel(ctx: Context, cfg: Config) {
         clearLegacy(ctx)
-        if (lastKey == null) return
+        // lastKey 为空只说明「本进程还没发过」，不代表上一轮进程没留下旧通知；
+        // 每个进程至少主动撤一次，避免重启后旧通知一直挂着
+        if (lastKey == null && cancelSent) return
         lastKey = null
-        writeState(ctx, false, "", "", "", 0L, false)
+        cancelSent = true
+        writeState(ctx, false, "", "", "", 0L, false, cfg.notifyKey)
         if (cfg.notifyKey.isNotEmpty()) {
             send(ctx, false, "", "", "", 0L, false, cfg.notifyKey)
         }
@@ -162,7 +172,7 @@ internal object StatusNotification {
         "查 App 状态失败: $t"
     }
 
-    /** 把当前内容写进 Secure 设置，App 进程起不来时靠它补发 */
+    /** 把当前内容写进 Secure 设置（用共享密钥加密），App 进程起不来时靠它补发 */
     private fun writeState(
         ctx: Context,
         on: Boolean,
@@ -171,6 +181,7 @@ internal object StatusNotification {
         pkg: String,
         since: Long,
         paused: Boolean,
+        key: String,
     ) {
         try {
             val json = JSONObject()
@@ -184,7 +195,7 @@ internal object StatusNotification {
             Settings.Secure.putString(
                 ctx.contentResolver,
                 ModuleContract.STATUS_STATE_KEY,
-                json.toString(),
+                StatusSnapshot.encode(json, key),
             )
         } catch (t: Throwable) {
             // 写不进也不影响广播这条主通道
@@ -257,9 +268,15 @@ internal object StatusNotification {
         forcedGroup: String = "auto",
         charging: Boolean = false,
         battery: Int = -1,
+        signKey: String = "",
     ) {
-        val key = "$on|$rule|$sinceMs|$paused|$extended|$pkg|$reason|$groupId|$groupName|" +
-            "$forcedGroup|$charging|$battery"
+        // 去重键只包含实际会发出去的字段：没开扩展时客户端/原因怎么变都不该重发
+        val baseKey = "$on|$rule|$sinceMs|$paused"
+        val key = if (extended) {
+            "$baseKey|1|$pkg|$reason|$groupId|$groupName|$forcedGroup|$charging|$battery"
+        } else {
+            "$baseKey|0"
+        }
         if (key == lastStateKey) return
         lastStateKey = key
         try {
@@ -276,6 +293,17 @@ internal object StatusNotification {
                 intent.putExtra(ModuleContract.EXTRA_STATE_FORCED_GROUP, forcedGroup)
                 intent.putExtra(ModuleContract.EXTRA_STATE_CHARGING, charging)
                 intent.putExtra(ModuleContract.EXTRA_STATE_BATTERY, battery)
+                intent.putExtra(
+                    ModuleContract.EXTRA_STATE_SIG,
+                    NotifySignature.signFields(
+                        signKey,
+                        listOf(
+                            on.toString(), rule, sinceMs.toString(), paused.toString(),
+                            pkg, reason, groupId, groupName, forcedGroup,
+                            charging.toString(), battery.toString(),
+                        ),
+                    ),
+                )
             }
             ctx.sendBroadcast(intent)
         } catch (t: Throwable) {

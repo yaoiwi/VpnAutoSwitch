@@ -40,6 +40,9 @@ internal fun Engine.handleForeground(pkg: String) {
     // 不属于任何组就是默认组，行为和以前一样
     val owner = raw.rules.firstOrNull { it.enabled && pkg in it.targets }
     val cfg = if (owner == null) raw else raw.forClient(owner.vpnPackage, owner.id)
+    // 事件入口也重算一次时段窗口与边界定时：休眠期间错过的边界、或配置刚改过，
+    // 不能等看门狗下一拍（甚至看门狗根本没跑）才补
+    refreshSchedule(ctx, raw)
     // 上一次前台不是它 => 这次是「重新打开」，而不是应用内部换页 / 弹窗后 resume。
     // 从 VPN 客户端本身退回来也不算：用户多半是刚在里面点了断开，别立刻给他连回去。
     val freshOpen = isFreshOpen(lastForeground, pkg, cfg.vpnPackage)

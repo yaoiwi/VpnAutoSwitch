@@ -57,6 +57,27 @@ internal object NotifySignature {
         )
     }
 
+    /**
+     * 对任意一组字段做同样的 HMAC 式签名（状态广播等其它通道复用）。
+     * 空密钥或空字段列表返回空串（表示不具备可校验能力）。
+     */
+    fun signFields(key: String, fields: List<String>): String {
+        if (key.isEmpty()) return ""
+        val payload = buildString { fields.forEach { appendField(it) } }
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest((key + "\n" + payload).toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    fun verifyFields(key: String, signature: String?, fields: List<String>): Boolean {
+        if (key.isEmpty() || signature.isNullOrEmpty()) return false
+        val expected = signFields(key, fields)
+        return MessageDigest.isEqual(
+            expected.toByteArray(Charsets.UTF_8),
+            signature.toByteArray(Charsets.UTF_8),
+        )
+    }
+
     private fun canonical(
         on: Boolean,
         title: String,

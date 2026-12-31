@@ -244,7 +244,14 @@ internal fun RuleGroupScreen(state: AppState) {
         RuleImportDialog(
             onDismiss = { importing = false },
             onImport = { rule ->
-                state.save(state.config.copy(rules = state.config.rules + rule))
+                val existingIds = state.config.rules.map { it.id }.toSet()
+                val unique = if (rule.id in existingIds) {
+                    rule.copy(id = VpnRule.newId(existing = existingIds))
+                } else {
+                    rule
+                }
+                // 新导入的组排在最前面：旧组先建、匹配顺序在前，不留神就把它抢了
+                state.save(state.config.copy(rules = listOf(unique) + state.config.rules))
                 importing = false
             },
         )
@@ -444,12 +451,7 @@ private fun RuleRow(label: String, value: String, onClick: () -> Unit) {
 /** 规则组时段在卡片上的简述 */
 private fun ruleScheduleSummary(rule: VpnRule): String {
     if (!rule.scheduleEnabled) return L("不限")
-    val days = if (rule.scheduleDays.isEmpty()) {
-        L("每天")
-    } else {
-        val names = arrayOf("日", "一", "二", "三", "四", "五", "六")
-        rule.scheduleDays.sorted().joinToString("") { d -> names[(d - 1).coerceIn(0, 6)] }
-    }
+    val days = scheduleDaysText(rule.scheduleDays)
     return "$days ${com.vpnautoswitch.module.system.SchedulePolicy.format(rule.scheduleStart)}–" +
         com.vpnautoswitch.module.system.SchedulePolicy.format(rule.scheduleEnd)
 }

@@ -130,7 +130,9 @@ internal fun Engine.ruleHit(cfg: Config): GroupHit? {
 internal fun Engine.userOffBlocks(hit: GroupHit?): Boolean {
     if (!userOff) return false
     val blocked = userOffRule ?: return true
-    return hit?.rule?.id == blocked
+    // 默认组的 id 是空串，命不中组时也是 null：两边都按「默认组」比较，
+    // 否则默认组里的手动关闭永远压不住默认组的命中
+    return (hit?.rule?.id ?: "") == blocked
 }
 
 /**
@@ -216,6 +218,7 @@ internal fun Engine.publishRuntime(ctx: Context?) {
             forcedGroup = forcedRuleId ?: "auto",
             charging = batteryCharging,
             battery = if (batteryKnown) batteryLevel else -1,
+            signKey = cfg.externalTokenHash,
         )
 
         // 「命中了规则但没连上」时才有必要解释卡在哪。其余时候不去查包和设置，

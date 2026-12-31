@@ -63,6 +63,22 @@ class SchedulePolicyTest {
     }
 
     @Test
+    fun `cross midnight with restricted weekdays counts the real next boundary`() {
+        // 周一 22:00 → 周二 06:00，只开周一
+        val mondayOnly = setOf(Calendar.MONDAY)
+        val start = 22 * 60
+        val end = 6 * 60
+        // 周一 21:00 还在窗口外：30 分钟后进入
+        assertEquals(60, SchedulePolicy.minutesToBoundary(Calendar.MONDAY, 21 * 60, mondayOnly, start, end))
+        // 周一 23:00 在窗口内：到 24:00 跨过午夜仍处于窗口内，终点是周二 06:00（7 小时）
+        assertEquals(7 * 60, SchedulePolicy.minutesToBoundary(Calendar.MONDAY, 23 * 60, mondayOnly, start, end))
+        // 周二 03:00：还属于周一夜里，3 小时后结束
+        assertEquals(3 * 60, SchedulePolicy.minutesToBoundary(Calendar.TUESDAY, 3 * 60, mondayOnly, start, end))
+        // 周二 12:00：下一个窗口是下周一 22:00，不是每分钟都触发
+        assertEquals(6 * 24 * 60 + 10 * 60, SchedulePolicy.minutesToBoundary(Calendar.TUESDAY, 12 * 60, mondayOnly, start, end))
+    }
+
+    @Test
     fun `format and parse round trip`() {
         assertEquals("09:30", SchedulePolicy.format(9 * 60 + 30))
         assertEquals("00:00", SchedulePolicy.format(0))

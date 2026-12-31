@@ -96,8 +96,41 @@ internal object RuleDecisionEngine {
             else -> cfg.hitGroup(facts.probe)
         }
 
+        // 「指定 Wi-Fi 开 VPN」与全局时段是环境触发，不受目标应用约束，但同样要过
+        // 网络类型与手动关闭闸门——否则模拟器和看门狗说得不一致
+        val wifiOnHit = hit?.reason == REASON_WIFI
+        val defaultWifiOn = hit == null && facts.probe.ssid != null && facts.probe.isWifi &&
+            WifiRule.matchesAny(cfg.wifiOn, facts.probe.ssid, facts.probe.bssid)
+        val scheduleOn = hit == null && facts.scheduleEnabled && facts.inWindow
+        val idleTrigger = wifiOnHit || defaultWifiOn || scheduleOn
+
+        // 下面都只关心「命中组自己的目标」：别的组留在后台的应用不该替这一组做决定。
+        // 模拟器里只填了前台应用：默认组没有 hitGroup 命中时把前台本身算进存活集合，
+        // 并且只统计默认组自己的目标，随便打开一个应用不能算命中。
+        val fg = facts.probe.foreground
+        val defaultMatched = if (hit == null && fg != null && fg in cfg.targets) setOf(fg) else emptySet()
+        val alive = if (hit == null) {
+            (facts.probe.aliveTargets + defaultMatched).filter { it in cfg.targets }.toSet()
+        } else {
+            hit.matched.toSet()
+        }
+        val driving = if (hit == null) alive else hit.matched.toSet()
+        val effective = if (hit == null) cfg else cfg.forClient(hit.rule.vpnPackage, hit.rule.id)
+        // 环境触发（Wi-Fi 开启规则 / 全局时段）没有应用在驱动时只看网络类型总开关，
+        // 不能让某个存活应用的「仅 Wi-Fi」覆盖替这条规则做决定
+        val netDriving = if (idleTrigger) emptySet() else driving
+        if (!networkAllowed(effective, facts.transport, netDriving)) {
+            return end("networkDisabled", "当前网络类型已关闭自动开关", SimGate.NETWORK_DISABLED)
+        }
+        steps += SimStep(SimGate.NETWORK_DISABLED)
+        val hitRuleId = hit?.rule?.id.orEmpty()
+        if (facts.userOff && (facts.userOffRule == null || facts.userOffRule == hitRuleId)) {
+            return end("userOff", "已手动关闭，等待重新打开目标应用", SimGate.MANUAL_OFF)
+        }
+        steps += SimStep(SimGate.MANUAL_OFF)
+
         // 「指定 Wi-Fi 开 VPN」压过目标应用：组的 Wi-Fi 规则和默认组的都算
-        if (hit?.reason == REASON_WIFI) {
+        if (wifiOnHit && hit != null) {
             return end(
                 "wifiOn",
                 "Wi-Fi \"${facts.ssidDisplay}\" 命中${groupTag(hit.rule)}的开启规则",
@@ -107,9 +140,7 @@ internal object RuleDecisionEngine {
         }
         // 默认组的 Wi-Fi 规则只在没有组命中时才算数：组一旦命中（应用触发），
         // 看门狗用的是那一组的配置，那里没有这条 Wi-Fi 规则
-        val defaultWifiOn = facts.probe.ssid != null && facts.probe.isWifi &&
-            WifiRule.matchesAny(cfg.wifiOn, facts.probe.ssid, facts.probe.bssid)
-        if (hit == null && defaultWifiOn) {
+        if (defaultWifiOn) {
             return end(
                 "wifiOn",
                 "Wi-Fi \"${facts.ssidDisplay}\" 命中开启规则",
@@ -119,26 +150,11 @@ internal object RuleDecisionEngine {
         }
         steps += SimStep(SimGate.WIFI_ON)
         // 时段窗口内：和 Wi-Fi 开启规则同级，没有目标应用也该开
-        if (hit == null && facts.scheduleEnabled && facts.inWindow) {
+        if (scheduleOn) {
             return end("scheduleOn", "当前处于时段开启窗口", SimGate.GLOBAL_SCHEDULE)
         }
         steps += SimStep(SimGate.GLOBAL_SCHEDULE)
 
-        // 下面都只关心「命中组自己的目标」：别的组留在后台的应用不该替这一组做决定。
-        // 模拟器里只填了前台应用：默认组没有 hitGroup 命中时把前台本身算进存活集合
-        val fg = facts.probe.foreground
-        val defaultMatched = if (hit == null && fg != null && fg in cfg.targets) setOf(fg) else emptySet()
-        val alive = if (hit == null) facts.probe.aliveTargets + defaultMatched else facts.probe.aliveTargets
-        val driving = if (hit == null) alive else hit.matched.toSet()
-        val effective = if (hit == null) cfg else cfg.forClient(hit.rule.vpnPackage, hit.rule.id)
-        if (!networkAllowed(effective, facts.transport, driving)) {
-            return end("networkDisabled", "当前网络类型已关闭自动开关", SimGate.NETWORK_DISABLED)
-        }
-        steps += SimStep(SimGate.NETWORK_DISABLED)
-        if (facts.userOff && (facts.userOffRule == null || hit?.rule?.id == facts.userOffRule)) {
-            return end("userOff", "已手动关闭，等待重新打开目标应用", SimGate.MANUAL_OFF)
-        }
-        steps += SimStep(SimGate.MANUAL_OFF)
         // 已通过上面的网络 / 手动关闭闸门：手动指定的组（含默认组）直接算目标命中
         if (facts.forcedRule != null || facts.forcedDefault) {
             val forcedName = if (facts.forcedDefault) "默认组" else groupTag(facts.forcedRule!!)

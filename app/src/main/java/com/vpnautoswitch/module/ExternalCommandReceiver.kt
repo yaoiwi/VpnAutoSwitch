@@ -48,9 +48,10 @@ class ExternalCommandReceiver : BroadcastReceiver() {
             forward.putExtra(ModuleContract.EXTRA_GROUP, it)
         }
         if (intent.hasExtra(ModuleContract.EXTRA_PAUSE_MINUTES)) {
+            // 第三方 App 可能传 Int / Long / 字符串，统一换算并夹到非负；负数按手动暂停处理
             forward.putExtra(
                 ModuleContract.EXTRA_PAUSE_MINUTES,
-                intent.getIntExtra(ModuleContract.EXTRA_PAUSE_MINUTES, 0),
+                (intent.pauseMinutesExtra() ?: 0).coerceAtLeast(0),
             )
         }
         try {

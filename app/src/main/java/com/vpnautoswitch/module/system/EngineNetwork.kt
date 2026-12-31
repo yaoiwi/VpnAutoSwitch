@@ -280,6 +280,8 @@ internal fun Engine.handleNetworkChanged() {
         noteConfigMissing(ctx, "network")
         return
     }
+    // 网络变化时顺便刷新时段窗口与边界定时：休眠错过边界后用户解锁/切网是常见恢复点
+    refreshSchedule(ctx, cfg)
     if (!cfg.enabled) return
     if (automationPaused && !expirePauseIfDue(ctx)) return
 
@@ -336,6 +338,17 @@ internal fun Engine.handleNetworkChanged() {
     val targets = if (group == null) aliveTargets else group.matched.toSet()
 
     if (WifiRule.matchesAny(effective.wifiOn, ssid, currentBssid)) {
+        // 网络类型总开关同样约束「指定 Wi-Fi 开 VPN」：判定链里这条规则要过
+        // networkAllowed 闸门，这里也保持一致，否则模拟器和实际行为对不上
+        if (!isNetworkAllowed(effective)) {
+            if (isVpnOn(ctx)) {
+                log(ctx, LogCat.NET, "wifi \"${ssidForLog(ctx, ssid)}\" matched, network type disabled -> turn off")
+                turnOff("network type disabled")
+            } else {
+                log(ctx, LogCat.DIAG, "network type disabled, skip enabling")
+            }
+            return
+        }
         log(
             ctx,
             LogCat.NET,

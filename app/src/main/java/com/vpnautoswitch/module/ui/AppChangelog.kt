@@ -13,6 +13,15 @@ internal object AppChangelog {
 
     val entries: List<Entry> = listOf(
         Entry(
+            "2.2.3",
+            "2.2.3：修复默认组「手动关闭」压制失效；时段边界改用系统唤醒闹钟，休眠不再错过切换，跨午夜且限定星期时不再每分钟重排；" +
+                "暂停到期后自动重启看门狗并刷新状态；规则模拟器不再把任意打开的应用当成目标应用；息屏/解锁广播独立注册；" +
+                "补齐诊断规则标签，状态快照加密保存、诊断包遮罩 Wi-Fi 名称；外部暂停兼容 0/负数与不同数值类型；导入规则组置顶并避免 id 冲突。",
+            "2.2.3: Fixed manual disconnect suppression for the default group; schedule boundaries now use a system wake alarm so sleeping devices do not miss switches, and crossing midnight with restricted weekdays no longer reschedules every minute; " +
+                "pause expiry restarts the watchdog and refreshes the reported state; the rule simulator no longer counts any foreground app as a target; screen/unlock broadcasts are registered separately; " +
+                "diagnostics rule labels are complete, the status snapshot is encrypted and the diagnostics bundle masks Wi-Fi names; external pause handles zero/negative minutes and numeric types; imported rule groups are placed first and avoid id collisions.",
+        ),
+        Entry(
             "2.2.2",
             "2.2.2：修复暂停恢复后可能误断 VPN（恢复时重建存活目标并重新拉起看门狗）；" +
                 "定时暂停改用系统唤醒闹钟，并在前台、网络与时段事件里补做到期校验，锁屏休眠时也能到点恢复；" +

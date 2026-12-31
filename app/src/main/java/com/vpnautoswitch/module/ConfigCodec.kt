@@ -17,6 +17,12 @@ internal object ConfigCodec {
         if (raw.isNullOrEmpty()) return null
         return try {
             val o = JSONObject(raw)
+            // 别的应用 / 别的格式的 JSON 不要当成自己的配置解析；旧配置没有 app 键仍接受
+            val app = o.optString("app", "")
+            if (app.isNotEmpty() && app != "vpn-autoswitch") return null
+            // 未来版本的配置结构可能改过字段含义，读不懂就别猜，让调用方回退旧镜像
+            val schema = o.optInt("schema", 0)
+            if (schema > Config.SCHEMA) return null
             val set = readSet(o.optJSONArray("targets"))
             val offSet = readSet(o.optJSONArray("offTargets"))
             Config(
@@ -111,11 +117,13 @@ internal object ConfigCodec {
     private fun readRules(arr: JSONArray?): List<VpnRule> {
         if (arr == null) return emptyList()
         val out = ArrayList<VpnRule>(arr.length())
+        val seen = HashSet<String>(arr.length())
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
             val id = o.optString("id", "")
             val pkg = o.optString("vpn", "")
-            if (id.isEmpty() || pkg.isEmpty()) continue
+            // 重复 id 会让切换和诊断认错组，只保留第一条
+            if (id.isEmpty() || pkg.isEmpty() || !seen.add(id)) continue
             out.add(
                 VpnRule(
                     id = id,

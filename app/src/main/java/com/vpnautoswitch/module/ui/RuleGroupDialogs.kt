@@ -292,9 +292,9 @@ internal fun RuleScheduleDialog(
     var days by remember(rule.id) { mutableStateOf(rule.scheduleDays) }
     var timeError by remember(rule.id) { mutableStateOf(false) }
     val dayLabels = listOf(
-        L("日") to Calendar.SUNDAY, L("一") to Calendar.MONDAY, L("二") to Calendar.TUESDAY,
-        L("三") to Calendar.WEDNESDAY, L("四") to Calendar.THURSDAY, L("五") to Calendar.FRIDAY,
-        L("六") to Calendar.SATURDAY,
+        L("周日") to Calendar.SUNDAY, L("周一") to Calendar.MONDAY, L("周二") to Calendar.TUESDAY,
+        L("周三") to Calendar.WEDNESDAY, L("周四") to Calendar.THURSDAY, L("周五") to Calendar.FRIDAY,
+        L("周六") to Calendar.SATURDAY,
     )
 
     fun save() {

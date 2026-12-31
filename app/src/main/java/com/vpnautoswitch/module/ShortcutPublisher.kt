@@ -20,6 +20,8 @@ internal object ShortcutPublisher {
     private const val PREFIX = "vas_"
     const val EXTRA_SHORTCUT_ACTION = "shortcut_action"
     const val EXTRA_GROUP = "shortcut_group"
+    /** 启动校验令牌：用 App 私有配置里的随机密钥，第三方应用伪造 intent 也拉不起来 */
+    const val EXTRA_SHORTCUT_TOKEN = "shortcut_token"
     const val ACTION_CONNECT = "connect"
     const val ACTION_DISCONNECT = "disconnect"
     const val ACTION_PAUSE_1H = "pause_1h"
@@ -37,7 +39,7 @@ internal object ShortcutPublisher {
                 Triple("pause1h", L("暂停 1 小时"), ACTION_PAUSE_1H),
             )
             fixed.take(max).forEachIndexed { index, (id, label, action) ->
-                list += shortcut(context, id, label, action, index)
+                list += shortcut(context, config, id, label, action, index)
             }
             config.rules
                 .filter { it.enabled && it.vpnPackage.isNotEmpty() }
@@ -46,6 +48,7 @@ internal object ShortcutPublisher {
                     val name = rule.displayName()
                     list += shortcut(
                         context,
+                        config,
                         "group_${rule.id}",
                         Lf("切到 %s", name),
                         ACTION_SWITCH_GROUP,
@@ -70,6 +73,7 @@ internal object ShortcutPublisher {
 
     private fun shortcut(
         context: Context,
+        config: Config,
         id: String,
         label: String,
         action: String,
@@ -79,6 +83,7 @@ internal object ShortcutPublisher {
         val intent = Intent(context, ShortcutActivity::class.java)
             .setAction(ShortcutActivity.ACTION_SHORTCUT)
             .putExtra(EXTRA_SHORTCUT_ACTION, action)
+            .putExtra(EXTRA_SHORTCUT_TOKEN, config.notifyKey)
             .apply { if (groupId != null) putExtra(EXTRA_GROUP, groupId) }
         val builder = ShortcutInfo.Builder(context, PREFIX + id)
             .setShortLabel(label)

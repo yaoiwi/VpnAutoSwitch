@@ -249,7 +249,7 @@ internal fun LazyListScope.settingsItems(
                     val days = if (state.config.scheduleDays.isEmpty()) {
                         L("每天")
                     } else {
-                        val names = mapOf(1 to L("日"), 2 to L("一"), 3 to L("二"), 4 to L("三"), 5 to L("四"), 6 to L("五"), 7 to L("六"))
+                        val names = mapOf(1 to L("周日"), 2 to L("周一"), 3 to L("周二"), 4 to L("周三"), 5 to L("周四"), 6 to L("周五"), 7 to L("周六"))
                         state.config.scheduleDays.sorted().joinToString("") { names[it] ?: "?" }
                     }
                     "$days ${com.vpnautoswitch.module.system.SchedulePolicy.format(state.config.scheduleStart)}–" +

@@ -48,19 +48,26 @@ data class VpnRule(
         o.put("vpn", vpnPackage)
         o.put("targets", JSONArray(targets.toList()))
         o.put("wifiOn", JSONArray(wifiOn.toList()))
-        if (scheduleEnabled) {
-            o.put("schedOn", true)
-            o.put("schedStart", scheduleStart)
-            o.put("schedEnd", scheduleEnd)
-            if (scheduleDays.isNotEmpty()) {
-                o.put("schedDays", JSONArray(scheduleDays.sorted().toList()))
-            }
-        }
+        // 时段字段总是写出：关掉「时段生效」时只翻转 schedOn，起止与星期要保留着，
+        // 否则用户关一下再开就丢了自己填的时间
+        o.put("schedOn", scheduleEnabled)
+        o.put("schedStart", scheduleStart)
+        o.put("schedEnd", scheduleEnd)
+        o.put("schedDays", JSONArray(scheduleDays.sorted().toList()))
         return o
     }
 
     companion object {
-        /** 新建一组时用的 id：时间戳足够，用户不会在一毫秒内建两个组 */
-        fun newId(at: Long = System.currentTimeMillis()): String = "g$at"
+        /**
+         * 新建一组时用的 id：时间戳足够，用户不会在一毫秒内建两个组；
+         * 传入已有 id 集合时顺延后缀避免冲突（导入、复制时用）。
+         */
+        fun newId(at: Long = System.currentTimeMillis(), existing: Set<String> = emptySet()): String {
+            val base = "g$at"
+            if (base !in existing) return base
+            var n = 2
+            while ("$base-$n" in existing) n++
+            return "$base-$n"
+        }
     }
 }

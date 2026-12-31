@@ -76,7 +76,8 @@ internal object RuleSimulator {
             probe = RuleProbe(
                 ssid = ssid,
                 isWifi = input.transport == 1,
-                aliveTargets = input.alive,
+                // 配置之外的应用即使被填进「在场」也不该参与命中
+                aliveTargets = input.alive.filter { it in cfg.allTargets() }.toSet(),
                 foreground = input.foreground,
                 bssid = input.bssid,
                 dayOfWeek = input.dayOfWeek,

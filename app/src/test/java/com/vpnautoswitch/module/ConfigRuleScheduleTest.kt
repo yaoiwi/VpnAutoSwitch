@@ -37,13 +37,33 @@ class ConfigRuleScheduleTest {
     }
 
     @Test
-    fun `disabled schedule is not written and old rule defaults off`() {
-        val r = VpnRule(id = "g1", vpnPackage = "com.example.work")
+    fun `disabling a schedule keeps its time and weekdays`() {
+        val r = VpnRule(
+            id = "g1",
+            vpnPackage = "com.example.work",
+            scheduleEnabled = false,
+            scheduleStart = 10 * 60,
+            scheduleEnd = 20 * 60,
+            scheduleDays = setOf(Calendar.MONDAY, Calendar.FRIDAY),
+        )
         val obj = r.toJson()
-        assertFalse(obj.has("schedOn"))
-        assertFalse(obj.has("schedStart"))
-        // 老配置没有时段字段：读出来保持关闭，默认值不干扰既有行为
+        // 关闭时也写出字段：只翻转 schedOn，用户填过的时间与星期不会因此丢失
+        assertFalse(obj.getBoolean("schedOn"))
+        assertEquals(10 * 60, obj.getInt("schedStart"))
+        assertEquals(20 * 60, obj.getInt("schedEnd"))
         val back = Config.parse(rule(r).toJson())?.rules?.firstOrNull()!!
+        assertFalse(back.scheduleEnabled)
+        assertEquals(10 * 60, back.scheduleStart)
+        assertEquals(20 * 60, back.scheduleEnd)
+        assertEquals(setOf(Calendar.MONDAY, Calendar.FRIDAY), back.scheduleDays)
+    }
+
+    @Test
+    fun `old rule without schedule fields defaults off`() {
+        val o = JSONObject(rule(VpnRule(id = "g1", vpnPackage = "com.example.work")).toJson())
+        val r = o.getJSONArray("rules").getJSONObject(0)
+        listOf("schedOn", "schedStart", "schedEnd", "schedDays").forEach { r.remove(it) }
+        val back = Config.parse(o.toString())?.rules?.firstOrNull()!!
         assertFalse(back.scheduleEnabled)
         assertEquals(9 * 60, back.scheduleStart)
         assertEquals(18 * 60, back.scheduleEnd)

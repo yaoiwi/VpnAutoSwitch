@@ -466,8 +466,8 @@ internal object Engine {
     /** 当前落在时段窗口内的规则组 id 签名（逗号分隔，按列表顺序）；空串表示没有 */
     internal var groupScheduleKey = ""
 
-    /** 时段边界定时器的 token，配置变更或重新调度时自增，作废旧的定时 */
-    internal var scheduleToken = 0
+    /** 下一次时段边界定时安排的墙钟时刻；用来跳过重复排程（避免每次刷新都重设 Handler / 闹钟） */
+    internal var scheduleNextAt = 0L
 
     /**
      * 当前是否被低电量压制（环境触发条件，和 wifiSuppressed 同级）。
@@ -509,8 +509,12 @@ internal object Engine {
     internal var rebootReceiverRegistered = false
     /** 电量广播接收器是否已注册（独立于 reboot receiver，见 EngineBoot） */
     internal var batteryReceiverRegistered = false
+    /** 系统广播（息屏 / 亮屏 / 解锁）接收器是否已注册（见 EngineBoot） */
+    internal var screenReceiverRegistered = false
     /** 定时暂停唤醒闹钟的接收器是否已注册（见 EngineBoot） */
     internal var pauseAlarmReceiverRegistered = false
+    /** 时段边界唤醒闹钟的接收器是否已注册（见 EngineBoot） */
+    internal var scheduleAlarmReceiverRegistered = false
     internal var booted = false
 
     /** 上一次记「配置读不到」的时间，用于去重（参见 [noteConfigMissing]） */
@@ -521,5 +525,8 @@ internal object Engine {
 
     /** 定时暂停到期时自动恢复；具体逻辑在 EnginePause.kt */
     internal val pauseTick = Runnable { onPauseExpired() }
+
+    /** 时段边界到点；具体逻辑在 EngineSchedule.kt */
+    internal val scheduleTick = Runnable { onScheduleBoundary() }
 
 }

@@ -50,10 +50,10 @@ internal fun Engine.togglePause(ctx: Context) {
 }
 
 /** 暂停指定分钟数；minutes <= 0 表示一直暂停到手动恢复 */
-internal fun Engine.pauseFor(ctx: Context, minutes: Int) {
+internal fun Engine.pauseFor(ctx: Context, minutes: Int, label: String = "menu") {
     val until = if (minutes > 0) System.currentTimeMillis() + minutes * 60_000L else 0L
     // 已经暂停时再点「暂停 15 分钟」是重新计时，保持暂停状态不动
-    setPauseState(ctx, paused = true, until = until, label = "menu")
+    setPauseState(ctx, paused = true, until = until, label = label)
 }
 
 /**
@@ -77,6 +77,15 @@ internal fun Engine.setPauseState(ctx: Context, paused: Boolean, until: Long, la
         // 判断「目标应用还在后台活着、VPN 该留着」，清掉再恢复会把还在用的 VPN 断掉
         offToken++
         startToken++
+        // 作废任何排着队的关闭验证链（刚点断开又立刻暂停时，后半段强停不该继续跑）
+        offGeneration++
+        offToastPending = false
+        closeChainRunning = false
+        closeChainStartedAt = 0L
+        pendingGuard = null
+        pendingPrewarm = null
+        offGuardToken++
+        guardUntil = 0L
         offAppForeground = null
         stopWatchdog()
         if (target > 0L) {
@@ -111,6 +120,10 @@ internal fun Engine.expirePauseIfDue(ctx: Context): Boolean {
     pausedUntil = 0L
     cancelPauseExpiry()
     log(ctx, LogCat.DIAG, "scheduled pause expired -> resume on event")
+    // 暂停期间看门狗是停着的；到期后不管这次事件最后走到哪个分支，都要有人继续对账，
+    // 同时立刻刷新一次对外状态，别让通知/诊断还挂着「已暂停」
+    startWatchdog()
+    publishRuntime(ctx)
     return true
 }
 
@@ -188,6 +201,11 @@ private fun Engine.schedulePauseAlarm(triggerAt: Long) {
     } catch (t: Throwable) {
         log(ctx, LogCat.DIAG, "pause alarm schedule failed: ${t.javaClass.simpleName}")
     }
+}
+
+/** 接收器晚注册成功时补排一次暂停到期闹钟 */
+internal fun Engine.reschedulePauseAlarm() {
+    if (automationPaused && pausedUntil > 0L) schedulePauseAlarm(pausedUntil)
 }
 
 private fun Engine.cancelPauseAlarm() {

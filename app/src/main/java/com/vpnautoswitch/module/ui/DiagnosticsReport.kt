@@ -498,7 +498,7 @@ internal object DiagnosticsReport {
         append(buildText(diagnostics, config, fullLog = true))
         appendLine()
         appendLine()
-        appendLine(L("脱敏配置（不含外部口令摘要与通知密钥）："))
-        append(config.redactedForMirror().toJson())
+        appendLine(L("脱敏配置（Wi-Fi 名称已遮罩，不含外部口令摘要与通知密钥）："))
+        append(config.redactedForShare().toJson())
     }
 }

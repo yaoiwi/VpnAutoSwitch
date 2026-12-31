@@ -372,6 +372,22 @@ data class Config(
     /** 供 Settings.Secure 镜像：那里全局可读，口令摘要与通知签名密钥都不能落盘 */
     fun redactedForMirror(): Config = copy(externalTokenHash = "", notifyKey = "")
 
+    /**
+     * 供诊断包 / 对外分享：除了密钥与口令摘要，还把所有 Wi-Fi 名称遮罩。
+     *
+     * SSID 常常带着姓名、住址、公司名，和日志里当前网络一样按 [SsidMask] 遮。
+     * 镜像本身不能遮（开机读镜像时要拿它做 Wi-Fi 匹配），所以单独开这一个出口。
+     */
+    fun redactedForShare(): Config {
+        fun mask(set: Set<String>): Set<String> =
+            set.mapTo(LinkedHashSet()) { com.vpnautoswitch.module.system.SsidMask.of(it) }
+        return redactedForMirror().copy(
+            wifiOn = mask(wifiOn),
+            wifiOff = mask(wifiOff),
+            rules = rules.map { it.copy(wifiOn = mask(it.wifiOn)) },
+        )
+    }
+
     companion object {
         const val PREFS_NAME = "vpn_autoswitch_config"
         internal const val KEY_JSON = "config_json"

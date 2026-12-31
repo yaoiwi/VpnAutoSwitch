@@ -62,6 +62,7 @@ internal fun Engine.onScreenUnlocked(ctx: Context) {
     screenOffActive = false
     val cfg = ConfigRepo.get(ctx)
     if (!cfg.enabled || cfg.vpnPackage.isEmpty()) return
+    refreshSchedule(ctx, cfg)
     log(ctx, LogCat.DIAG, "unlocked -> auto connect available again")
     if (aliveTargets.isNotEmpty() || hasIdleTrigger(cfg)) {
         ensureVpn(ctx, cfg)
@@ -98,6 +99,7 @@ internal fun Engine.onUserUnlocked(ctx: Context) {
         // 配置在锁屏期间已经从镜像拿到了，这里没什么可等的。但解锁前后网络状态
         // 往往变过（Wi-Fi 这时才真正可用），补一次评估，省得规则等到下次切换才认。
         handler.post {
+            ConfigRepo.getOrNull(ctx)?.let { refreshSchedule(ctx, it) }
             handleNetworkChanged()
             publishRuntime(ctx)
         }

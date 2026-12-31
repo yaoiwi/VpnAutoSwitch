@@ -52,7 +52,6 @@ internal object PauseStore {
                 ModuleContract.PAUSED_STATE_KEY,
                 PausePolicy.encode(normalized),
             )
-            true
         } catch (t: Throwable) {
             false
         }

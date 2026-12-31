@@ -59,8 +59,8 @@ internal fun ScheduleDialog(state: AppState, onDismiss: () -> Unit) {
     var endText by remember { mutableStateOf(SchedulePolicy.format(cfg.scheduleEnd)) }
     var offOutside by remember { mutableStateOf(cfg.scheduleOffOutside) }
     var days by remember { mutableStateOf(cfg.scheduleDays) }
-    val dayLabels = listOf(L("日") to Calendar.SUNDAY, L("一") to Calendar.MONDAY, L("二") to Calendar.TUESDAY,
-        L("三") to Calendar.WEDNESDAY, L("四") to Calendar.THURSDAY, L("五") to Calendar.FRIDAY, L("六") to Calendar.SATURDAY)
+    val dayLabels = listOf(L("周日") to Calendar.SUNDAY, L("周一") to Calendar.MONDAY, L("周二") to Calendar.TUESDAY,
+        L("周三") to Calendar.WEDNESDAY, L("周四") to Calendar.THURSDAY, L("周五") to Calendar.FRIDAY, L("周六") to Calendar.SATURDAY)
 
     fun save() {
         val start = SchedulePolicy.parse(startText)
@@ -329,7 +329,7 @@ internal fun ExternalControlDialog(state: AppState, onDismiss: () -> Unit) {
             Text(
                 L("广播：com.vpnautoswitch.module.action.EXTERNAL_ON / EXTERNAL_OFF / EXTERNAL_QUERY / EXTERNAL_PAUSE / EXTERNAL_RESUME / EXTERNAL_SWITCH_GROUP\n") +
                     L("extra：external_token = <上方口令>；切换规则组时再加 group = <规则组 id 或名称>，留空或 auto 恢复自动切组\n") +
-                    L("状态变化会发 com.vpnautoswitch.action.VPN_STATE_CHANGED（state_on / state_rule / state_since / state_paused；设置口令后另带 state_pkg / state_reason / state_group / state_group_name / state_forced_group / state_charging / state_battery）。"),
+                    L("状态变化会发 com.vpnautoswitch.action.VPN_STATE_CHANGED（state_on / state_rule / state_since / state_paused；设置口令后另带 state_pkg / state_reason / state_group / state_group_name / state_forced_group / state_charging / state_battery / state_sig）。"),
                 fontSize = 11.sp, color = colors.onSurfaceVariantSummary,
             )
             Spacer(Modifier.height(14.dp))

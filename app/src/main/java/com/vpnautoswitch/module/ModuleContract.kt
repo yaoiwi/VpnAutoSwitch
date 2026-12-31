@@ -13,6 +13,9 @@ object ModuleContract {
     /** 定时暂停到期时由 AlarmManager 唤醒模块自身（只在 system_server 内部注册接收器） */
     const val ACTION_PAUSE_EXPIRED = "com.vpnautoswitch.module.action.PAUSE_EXPIRED"
 
+    /** 时段边界到点时由 AlarmManager 唤醒模块自身（只在 system_server 内部注册接收器） */
+    const val ACTION_SCHEDULE_BOUNDARY = "com.vpnautoswitch.module.action.SCHEDULE_BOUNDARY"
+
     /** 定时暂停的分钟数（Int）；也用于外部广播 EXTERNAL_PAUSE 指定暂停时长 */
     const val EXTRA_PAUSE_MINUTES = "pause_minutes"
 
@@ -68,6 +71,9 @@ object ModuleContract {
 
     /** 当前使用的 VPN 客户端包名，未选择时为空 */
     const val EXTRA_STATE_PKG = "state_pkg"
+
+    /** 扩展字段的签名（HMAC，密钥为外部控制口令摘要）；监听方可据此校验广播确实来自本模块 */
+    const val EXTRA_STATE_SIG = "state_sig"
 
     /** 自动联动是否处于暂停 */
     const val EXTRA_STATE_PAUSED = "state_paused"
@@ -153,4 +159,17 @@ object ModuleContract {
      * 那只是「模块进程还在跑」——模块一直跑，所以划掉应用、VPN 已经关了，磁贴却始终亮着。
      */
     const val ACTIVE_KEY = "vpn_autoswitch_active"
+}
+
+/**
+ * 读取 [ModuleContract.EXTRA_PAUSE_MINUTES]：外部自动化 App 可能传 Int、Long 或字符串，
+ * 统一换算成 Int；没带或无法解析时返回 null。
+ */
+internal fun android.content.Intent.pauseMinutesExtra(): Int? {
+    val raw = extras?.get(ModuleContract.EXTRA_PAUSE_MINUTES) ?: return null
+    return when (raw) {
+        is Number -> raw.toInt()
+        is String -> raw.trim().toIntOrNull()
+        else -> null
+    }
 }

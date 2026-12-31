@@ -57,6 +57,22 @@ class DiagnosticsPolicyTest {
             DiagnosticsPolicy.expectedVpn("wifiOn"),
         )
         assertEquals(
+            DiagnosticsPolicy.ExpectedVpn.ON,
+            DiagnosticsPolicy.expectedVpn("scheduleOn"),
+        )
+        assertEquals(
+            DiagnosticsPolicy.ExpectedVpn.OFF,
+            DiagnosticsPolicy.expectedVpn("scheduleOff"),
+        )
+        assertEquals(
+            DiagnosticsPolicy.ExpectedVpn.OFF,
+            DiagnosticsPolicy.expectedVpn("batteryLow"),
+        )
+        assertEquals(
+            DiagnosticsPolicy.ExpectedVpn.OFF,
+            DiagnosticsPolicy.expectedVpn("chargeOnly"),
+        )
+        assertEquals(
             DiagnosticsPolicy.ExpectedVpn.OFF,
             DiagnosticsPolicy.expectedVpn("offTarget"),
         )

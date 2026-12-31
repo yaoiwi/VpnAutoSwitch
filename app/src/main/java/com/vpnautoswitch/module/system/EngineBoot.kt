@@ -11,6 +11,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import com.vpnautoswitch.module.BuildConfig
 import com.vpnautoswitch.module.ModuleContract
+import com.vpnautoswitch.module.pauseMinutesExtra
 import de.robv.android.xposed.XposedBridge
 
 // 启动与心跳：注入入口、开机引导、配置预热、心跳、广播接收器
@@ -323,7 +324,7 @@ internal fun Engine.registerRebootReceiver(ctx: Context): Boolean {
                 ModuleContract.ACTION_TOGGLE_PAUSE -> togglePause(ctx)
                 ModuleContract.ACTION_PAUSE_FOR -> pauseFor(
                     ctx,
-                    intent.getIntExtra(ModuleContract.EXTRA_PAUSE_MINUTES, 0),
+                    intent.pauseMinutesExtra() ?: 0,
                 )
                 ModuleContract.ACTION_TEST_CLIENT -> testClient(
                     ctx,
@@ -350,14 +351,16 @@ internal fun Engine.registerRebootReceiver(ctx: Context): Boolean {
                     publishRuntime(ctx)
                 }
                 ModuleContract.ACTION_EXTERNAL_PAUSE -> {
-                    val minutes = intent.getIntExtra(ModuleContract.EXTRA_PAUSE_MINUTES, 0)
-                    if (minutes > 0) {
-                        log(ctx, LogCat.BOOT, "external command: pause ${minutes}m")
-                        pauseFor(ctx, minutes)
-                    } else if (!automationPaused) {
-                        log(ctx, LogCat.BOOT, "external command: pause")
-                        togglePause(ctx)
-                    }
+                    // 0 或负数都表示暂停到手动恢复；已经在定时暂停时再发 0 也要转成手动暂停，
+                    // 不能因为「已经暂停着」就把这次请求丢掉
+                    val minutes = (intent.pauseMinutesExtra() ?: 0).coerceAtLeast(0)
+                    log(
+                        ctx,
+                        LogCat.BOOT,
+                        if (minutes > 0) "external command: pause ${minutes}m"
+                        else "external command: pause",
+                    )
+                    pauseFor(ctx, minutes, label = "external")
                 }
                 ModuleContract.ACTION_EXTERNAL_RESUME -> {
                     if (automationPaused) {
@@ -394,11 +397,6 @@ internal fun Engine.registerRebootReceiver(ctx: Context): Boolean {
                         // 忽略
                     }
                 }
-                Intent.ACTION_SCREEN_OFF -> onScreenOff(ctx)
-                Intent.ACTION_SCREEN_ON -> cancelScreenOffTimer(ctx)
-                Intent.ACTION_USER_PRESENT -> onScreenUnlocked(ctx)
-                // 解锁完成：开机时拉不起 App 进程的，在这里补一次
-                Intent.ACTION_USER_UNLOCKED -> onUserUnlocked(ctx)
             }
         }
     }
@@ -422,10 +420,6 @@ internal fun Engine.registerRebootReceiver(ctx: Context): Boolean {
             addAction(ModuleContract.ACTION_EXTERNAL_SWITCH_GROUP)
             addAction(ModuleContract.ACTION_START_PROBE)
             addAction(ModuleContract.ACTION_STOP_PROBE)
-            addAction(Intent.ACTION_SCREEN_OFF)
-            addAction(Intent.ACTION_SCREEN_ON)
-            addAction(Intent.ACTION_USER_PRESENT)
-            addAction(Intent.ACTION_USER_UNLOCKED)
         }
         // Android 14+（targetSdk 34 起）注册非系统广播的接收器必须显式声明导出标志，
         // 否则 registerReceiver 会直接抛 SecurityException —— 表现就是 App 发什么广播都没人收，
@@ -447,7 +441,10 @@ internal fun Engine.registerRebootReceiver(ctx: Context): Boolean {
         // REBOOT_PERMISSION，共用那个 receiver 会被广播权限挡掉。这里不设广播权限，
         // 只按 action 接收，Android 14+ 仍需显式声明导出标志。
         registerBatteryReceiver(ctx)
+        // 息屏 / 亮屏 / 解锁同样是系统广播，不持有本模块的签名权限，必须单独注册
+        registerScreenReceiver(ctx)
         registerPauseAlarmReceiver(ctx)
+        registerScheduleAlarmReceiver(ctx)
         return true
     } catch (t: Throwable) {
         // LSPosed 往往比 AMS 上线早，这时 registerReceiver 会 NPE。这属于预期内的
@@ -465,7 +462,7 @@ internal fun Engine.registerRebootReceiver(ctx: Context): Boolean {
  * 事件入口的懒校验兜底。
  */
 @SuppressLint("UnspecifiedRegisterReceiverFlag")
-internal fun Engine.registerPauseAlarmReceiver(ctx: Context) {
+internal fun Engine.registerPauseAlarmReceiver(ctx: Context, attempt: Int = 0) {
     if (pauseAlarmReceiverRegistered) return
     val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -481,8 +478,87 @@ internal fun Engine.registerPauseAlarmReceiver(ctx: Context) {
         }
         pauseAlarmReceiverRegistered = true
         log(ctx, LogCat.BOOT, "pause alarm receiver registered")
+        // 注册前若已经排上暂停（例如开机还原），补设一次唤醒闹钟
+        reschedulePauseAlarm()
     } catch (t: Throwable) {
         log(ctx, LogCat.BOOT, "pause alarm receiver not ready (${t.javaClass.simpleName})")
+        if (attempt < 30) {
+            handler.postDelayed({ registerPauseAlarmReceiver(ctx, attempt + 1) }, 2_000L)
+        }
+    }
+}
+
+/**
+ * 注册时段边界唤醒闹钟的接收器。
+ *
+ * 和暂停到期一样，由 AlarmManager 触发；设备休眠时 Handler 的 postDelayed 不走，
+ * 没有这个闹钟时段切换就会拖到下一次亮屏。注册失败会在后台重试。
+ */
+@SuppressLint("UnspecifiedRegisterReceiverFlag")
+internal fun Engine.registerScheduleAlarmReceiver(ctx: Context, attempt: Int = 0) {
+    if (scheduleAlarmReceiverRegistered) return
+    val receiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == ModuleContract.ACTION_SCHEDULE_BOUNDARY) onScheduleBoundary()
+        }
+    }
+    try {
+        val filter = IntentFilter(ModuleContract.ACTION_SCHEDULE_BOUNDARY)
+        if (Build.VERSION.SDK_INT >= 33) {
+            ctx.registerReceiver(receiver, filter, null, handler, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            ctx.registerReceiver(receiver, filter, null, handler)
+        }
+        scheduleAlarmReceiverRegistered = true
+        log(ctx, LogCat.BOOT, "schedule alarm receiver registered")
+        rearmScheduleBoundary(ctx)
+    } catch (t: Throwable) {
+        log(ctx, LogCat.BOOT, "schedule alarm receiver not ready (${t.javaClass.simpleName})")
+        if (attempt < 30) {
+            handler.postDelayed({ registerScheduleAlarmReceiver(ctx, attempt + 1) }, 2_000L)
+        }
+    }
+}
+
+/**
+ * 注册系统广播接收器：息屏 / 亮屏 / 解锁。
+ *
+ * 这些系统广播不持有本模块的 signature 权限，和 reboot receiver 共用会被挡掉。
+ * 单独注册、不设广播权限；Android 14+ 仍需显式声明导出标志。
+ */
+@SuppressLint("UnspecifiedRegisterReceiverFlag")
+internal fun Engine.registerScreenReceiver(ctx: Context, attempt: Int = 0) {
+    if (screenReceiverRegistered) return
+    val receiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> onScreenOff(ctx)
+                Intent.ACTION_SCREEN_ON -> cancelScreenOffTimer(ctx)
+                Intent.ACTION_USER_PRESENT -> onScreenUnlocked(ctx)
+                // 解锁完成：开机时拉不起 App 进程的，在这里补一次
+                Intent.ACTION_USER_UNLOCKED -> onUserUnlocked(ctx)
+            }
+        }
+    }
+    try {
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_USER_UNLOCKED)
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            ctx.registerReceiver(receiver, filter, null, handler, Context.RECEIVER_EXPORTED)
+        } else {
+            ctx.registerReceiver(receiver, filter, null, handler)
+        }
+        screenReceiverRegistered = true
+        log(ctx, LogCat.BOOT, "screen receiver registered")
+    } catch (t: Throwable) {
+        log(ctx, LogCat.BOOT, "screen receiver not ready (${t.javaClass.simpleName})")
+        if (attempt < 30) {
+            handler.postDelayed({ registerScreenReceiver(ctx, attempt + 1) }, 2_000L)
+        }
     }
 }
 

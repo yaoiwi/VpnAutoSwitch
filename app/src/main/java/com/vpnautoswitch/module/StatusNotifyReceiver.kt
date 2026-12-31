@@ -88,11 +88,7 @@ class StatusNotifyReceiver : BroadcastReceiver() {
             }
             if (raw.isNullOrEmpty()) return
 
-            val json = try {
-                JSONObject(raw)
-            } catch (t: Throwable) {
-                return
-            }
+            val json = StatusSnapshot.decode(raw, Config.load(context).notifyKey) ?: return
             if (!json.optBoolean("on", false)) {
                 cancel(context)
                 return

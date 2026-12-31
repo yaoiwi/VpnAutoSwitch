@@ -58,6 +58,17 @@ class RuleSimulatorTest {
     }
 
     @Test
+    fun `unrelated foreground app stays idle`() {
+        // 不在任何目标清单里的应用打开着，不能算「目标应用命中」
+        val out = RuleSimulator.simulate(
+            base,
+            SimInput(foreground = "com.example.unrelated", alive = setOf("com.example.unrelated")),
+        )
+        assertEquals("idle", out.rule)
+        assertEquals(SimGate.IDLE, out.steps.last().gate)
+    }
+
+    @Test
     fun `charge only blocks while unplugged`() {
         val cfg = base.copy(chargeOnly = true)
         val unplugged = RuleSimulator.simulate(cfg, SimInput(charging = false, foreground = "com.example.docs"))

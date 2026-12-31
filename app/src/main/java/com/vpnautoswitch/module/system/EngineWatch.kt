@@ -193,6 +193,16 @@ internal fun Engine.watchdogTick() {
             watchdogRunning = false
             return
         }
+        // 网络类型总开关关掉时，环境触发（Wi-Fi 规则 / 时段）也不能硬开
+        if (!isNetworkAllowed(cfg)) {
+            if (active || hasVpnTransport(ctx)) {
+                log(ctx, LogCat.DIAG, "reconcile: network type disabled -> off")
+                turnOff("network type disabled")
+            } else {
+                handler.postDelayed(watchdog, RECONCILE_INTERVAL_MS)
+            }
+            return
+        }
         // 已经连着就只是保持，不再往下走去关它
         if (active || hasVpnTransport(ctx)) {
             handler.postDelayed(watchdog, RECONCILE_INTERVAL_MS)
