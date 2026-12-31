@@ -388,6 +388,12 @@ internal object Engine {
     /** 快捷磁贴暂停自动联动；只影响自动化，不改用户配置 */
     internal var automationPaused = false
 
+    /** 定时暂停的到期时刻（墙钟毫秒）；0 表示手动暂停、不会自动恢复 */
+    internal var pausedUntil = 0L
+
+    /** 定时暂停的到期定时器 token */
+    internal var pauseToken = 0
+
     /** 初始化还没完成时按顺序缓存事件，避免先操作 VPN、随后又被 boot 清理掉 */
     internal val pendingEvents = ArrayDeque<PendingEvent>()
 
@@ -457,6 +463,9 @@ internal object Engine {
      */
     internal var scheduleInWindow = false
 
+    /** 当前落在时段窗口内的规则组 id 签名（逗号分隔，按列表顺序）；空串表示没有 */
+    internal var groupScheduleKey = ""
+
     /** 时段边界定时器的 token，配置变更或重新调度时自增，作废旧的定时 */
     internal var scheduleToken = 0
 
@@ -510,5 +519,8 @@ internal object Engine {
 
     /** 时段边界到点时重评估；具体逻辑在 EngineSchedule.kt */
     internal val scheduleTick = Runnable { onScheduleBoundary() }
+
+    /** 定时暂停到期时自动恢复；具体逻辑在 EnginePause.kt */
+    internal val pauseTick = Runnable { onPauseExpired() }
 
 }

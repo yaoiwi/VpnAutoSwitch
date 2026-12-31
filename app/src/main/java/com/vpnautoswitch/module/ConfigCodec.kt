@@ -124,6 +124,10 @@ internal object ConfigCodec {
                     vpnPackage = pkg,
                     targets = readSet(o.optJSONArray("targets")),
                     wifiOn = readSet(o.optJSONArray("wifiOn")),
+                    scheduleEnabled = o.optBoolean("schedOn", false),
+                    scheduleStart = o.optInt("schedStart", 9 * 60).coerceIn(0, 1439),
+                    scheduleEnd = o.optInt("schedEnd", 18 * 60).coerceIn(0, 1439),
+                    scheduleDays = readDays(o.optJSONArray("schedDays")),
                 ),
             )
         }

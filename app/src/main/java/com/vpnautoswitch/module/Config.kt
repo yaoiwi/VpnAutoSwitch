@@ -401,8 +401,10 @@ data class Config(
          * 13：外部控制口令改为只存摘要（extTokenHash），旧字段 extToken 明文读取时
          *   自动转成摘要；另加 closeOnBgDelay（退出断开等待秒数）与 chargeOnly
          *   （仅充电时自动连接），缺省分别是 10 秒与关。
+         * 14：规则组多了时段生效（schedOn / schedStart / schedEnd / schedDays，组内字段）。
+         *   缺省关，不影响 13 的匹配顺序；旧模块读到会忽略组内这些键，按原规则匹配。
          */
-        const val SCHEMA = 13
+        const val SCHEMA = 14
 
         /** 界面语言：跟随系统 */
         const val LANGUAGE_SYSTEM = "system"

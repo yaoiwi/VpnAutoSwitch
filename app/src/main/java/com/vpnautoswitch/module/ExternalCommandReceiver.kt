@@ -47,6 +47,12 @@ class ExternalCommandReceiver : BroadcastReceiver() {
         intent.getStringExtra(ModuleContract.EXTRA_GROUP)?.let {
             forward.putExtra(ModuleContract.EXTRA_GROUP, it)
         }
+        if (intent.hasExtra(ModuleContract.EXTRA_PAUSE_MINUTES)) {
+            forward.putExtra(
+                ModuleContract.EXTRA_PAUSE_MINUTES,
+                intent.getIntExtra(ModuleContract.EXTRA_PAUSE_MINUTES, 0),
+            )
+        }
         try {
             context.sendBroadcast(forward)
         } catch (t: Throwable) {

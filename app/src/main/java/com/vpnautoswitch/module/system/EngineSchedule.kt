@@ -10,9 +10,17 @@ import com.vpnautoswitch.module.Config
 internal fun Engine.isScheduleActive(cfg: Config): Boolean =
     cfg.scheduleEnabled && scheduleInWindow
 
-/** 有没有任意一个「无目标也要开」的触发条件（Wi-Fi 开启规则 / 时段窗口） */
+/** 有没有任意一个「无目标也要开」的触发条件（Wi-Fi 开启规则 / 时段窗口 / 时段组） */
 internal fun Engine.hasIdleTrigger(cfg: Config): Boolean =
-    isWifiOnActive(cfg) || isScheduleActive(cfg) || forcedRuleOrNull(cfg) != null
+    isWifiOnActive(cfg) || isScheduleActive(cfg) || forcedRuleOrNull(cfg) != null ||
+        ruleHit(cfg)?.reason == REASON_SCHEDULE
+
+/** 当前处于时段窗口内的规则组 id，按列表顺序拼成签名；空串表示没有 */
+internal fun Engine.groupScheduleKeyAt(cfg: Config, day: Int, minute: Int): String =
+    cfg.rules.filter {
+        it.enabled && it.vpnPackage.isNotEmpty() && it.scheduleEnabled &&
+            SchedulePolicy.inWindow(day, minute, it.scheduleDays, it.scheduleStart, it.scheduleEnd)
+    }.joinToString(",") { it.id }
 
 /**
  * 重算当前窗口状态。由看门狗每拍调用，也在边界到点调用。
@@ -21,15 +29,16 @@ internal fun Engine.hasIdleTrigger(cfg: Config): Boolean =
  */
 internal fun Engine.refreshSchedule(ctx: Context, cfg: Config): Boolean {
     val previous = scheduleInWindow
-    val now = if (cfg.scheduleEnabled) {
-        val (day, minute) = SchedulePolicy.snapshot(System.currentTimeMillis())
+    val previousGroups = groupScheduleKey
+    val (day, minute) = SchedulePolicy.snapshot(System.currentTimeMillis())
+    scheduleInWindow = if (cfg.scheduleEnabled) {
         SchedulePolicy.inWindow(day, minute, cfg.scheduleDays, cfg.scheduleStart, cfg.scheduleEnd)
     } else {
         false
     }
-    scheduleInWindow = now
+    groupScheduleKey = groupScheduleKeyAt(cfg, day, minute)
     adjustScheduleTimer(ctx, cfg)
-    return now != previous
+    return scheduleInWindow != previous || groupScheduleKey != previousGroups
 }
 
 /**
@@ -39,11 +48,22 @@ internal fun Engine.refreshSchedule(ctx: Context, cfg: Config): Boolean {
 internal fun Engine.adjustScheduleTimer(ctx: Context, cfg: Config) {
     val token = ++scheduleToken
     handler.removeCallbacks(scheduleTick)
-    if (!cfg.scheduleEnabled) return
     val (day, minute) = SchedulePolicy.snapshot(System.currentTimeMillis())
-    val waitMinutes = SchedulePolicy.minutesToBoundary(
-        day, minute, cfg.scheduleDays, cfg.scheduleStart, cfg.scheduleEnd,
-    )
+    val waits = ArrayList<Int>(cfg.rules.size + 1)
+    if (cfg.scheduleEnabled) {
+        waits += SchedulePolicy.minutesToBoundary(
+            day, minute, cfg.scheduleDays, cfg.scheduleStart, cfg.scheduleEnd,
+        )
+    }
+    cfg.rules.forEach { rule ->
+        if (rule.enabled && rule.vpnPackage.isNotEmpty() && rule.scheduleEnabled) {
+            waits += SchedulePolicy.minutesToBoundary(
+                day, minute, rule.scheduleDays, rule.scheduleStart, rule.scheduleEnd,
+            )
+        }
+    }
+    if (waits.isEmpty()) return
+    val waitMinutes = waits.min()
     handler.postDelayed(scheduleTick, waitMinutes * 60_000L)
     // token 只是占位：重排时旧回调已被 remove，这里自增让任何漏网的旧回调自行作废
     @Suppress("UNUSED_VARIABLE")
@@ -58,22 +78,49 @@ internal fun Engine.onScheduleBoundary() {
         noteConfigMissing(ctx, "schedule")
         return
     }
-    if (!cfg.scheduleEnabled) return
+    val hasGroupSchedule = cfg.rules.any {
+        it.enabled && it.vpnPackage.isNotEmpty() && it.scheduleEnabled
+    }
+    if (!cfg.scheduleEnabled && !hasGroupSchedule) return
 
     val wasIn = scheduleInWindow
+    val wasGroups = groupScheduleKey
     val (day, minute) = SchedulePolicy.snapshot(System.currentTimeMillis())
-    val nowIn = SchedulePolicy.inWindow(
-        day, minute, cfg.scheduleDays, cfg.scheduleStart, cfg.scheduleEnd,
-    )
+    val nowIn = if (cfg.scheduleEnabled) {
+        SchedulePolicy.inWindow(day, minute, cfg.scheduleDays, cfg.scheduleStart, cfg.scheduleEnd)
+    } else {
+        false
+    }
     scheduleInWindow = nowIn
-    log(ctx, LogCat.NET, "schedule boundary -> ${if (nowIn) "entered" else "left"} window")
+    groupScheduleKey = groupScheduleKeyAt(cfg, day, minute)
+    if (cfg.scheduleEnabled) {
+        log(ctx, LogCat.NET, "schedule boundary -> ${if (nowIn) "entered" else "left"} window")
+    }
 
     if (automationPaused || !cfg.enabled) {
         adjustScheduleTimer(ctx, cfg)
         return
     }
 
-    if (nowIn && !wasIn) {
+    // 规则组的时段边界：进入时若没有隧道就按命中组拉起，离开时交给看门狗对账
+    // （目标应用还在就用原组，不在了就切回默认组或断开）
+    if (groupScheduleKey != wasGroups) {
+        log(ctx, LogCat.NET, "group schedule -> ${groupScheduleKey.ifEmpty { "-" }}")
+        val blocked = userOff || wifiSuppressed || offAppForeground != null
+        if (groupScheduleKey.isNotEmpty() && !blocked && !hasVpnTransport(ctx)) {
+            val group = ruleHit(cfg)
+            val effective = if (group == null) cfg else cfg.forClient(group.rule.vpnPackage, group.rule.id)
+            if (isNetworkAllowed(effective)) {
+                log(ctx, LogCat.NET, "group schedule start -> turn on")
+                ensureVpn(ctx, effective, rule = group?.rule)
+                startWatchdog()
+            }
+        } else {
+            startWatchdog()
+        }
+    }
+
+    if (nowIn && !wasIn && cfg.scheduleEnabled) {
         // 进入窗口：和「指定 Wi-Fi 开 VPN」一样，别顶用户手动关、别在关闭应用/关闭网络时开
         val blocked = userOff || wifiSuppressed || offAppForeground != null
         if (!blocked && hasIdleTrigger(cfg)) {

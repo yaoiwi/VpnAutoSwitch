@@ -21,7 +21,16 @@ internal data class RuleProbe(
     val foreground: String? = null,
     /** 当前路由器的 BSSID，供 `SSID|BSSID` 规则精确匹配；读不到为 null */
     val bssid: String? = null,
+    /** 当前星期（Calendar 1..7）与当天分钟，供规则组的时段条件使用；0 表示未提供 */
+    val dayOfWeek: Int = 0,
+    val minuteOfDay: Int = 0,
 )
+
+/** 这一组在 [probe] 的这一刻是否处于自己的时段窗口内 */
+internal fun VpnRule.scheduleActive(probe: RuleProbe): Boolean =
+    scheduleEnabled &&
+        probe.dayOfWeek in 1..7 &&
+        SchedulePolicy.inWindow(probe.dayOfWeek, probe.minuteOfDay, scheduleDays, scheduleStart, scheduleEnd)
 
 /**
  * 命中的组。
@@ -37,6 +46,9 @@ internal data class GroupHit(
 
 internal const val REASON_WIFI = "wifiOn"
 internal const val REASON_TARGET = "target"
+
+/** 组的时段生效（没有应用或 Wi-Fi 明确命中，靠时间窗口选中这一组） */
+internal const val REASON_SCHEDULE = "groupSchedule"
 
 /** 由通知 / 磁贴菜单 / 外部广播手动指定的组（[Engine.forcedRuleId] 生效中） */
 internal const val REASON_FORCED = "forced"
@@ -80,6 +92,12 @@ internal fun Config.hitGroup(probe: RuleProbe): GroupHit? {
             val matched = probe.aliveTargets.filter { it in rule.targets }
             return GroupHit(rule, REASON_TARGET, matched)
         }
+    }
+
+    // 时段组排在最后：Wi-Fi 与组内应用是更具体的条件，时段只负责「这段时间默认用哪组」。
+    // 没有配置时段时这一段永远不命中，行为与旧版完全一致。
+    candidates.firstOrNull { it.scheduleActive(probe) }?.let {
+        return GroupHit(it, REASON_SCHEDULE)
     }
 
     return null

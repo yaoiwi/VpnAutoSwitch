@@ -74,6 +74,9 @@ internal fun RuleGroupScreen(state: AppState) {
     var wifiTarget by remember { mutableStateOf<String?>(null) }
     var appSettingsRule by remember { mutableStateOf<String?>(null) }
     var appSettingsPkg by remember { mutableStateOf<String?>(null) }
+    var scheduleTarget by remember { mutableStateOf<String?>(null) }
+    var importing by remember { mutableStateOf(false) }
+    var simulating by remember { mutableStateOf(false) }
 
     BarBlurHost(enabled = true, captureForEffects = true, liquidGlassEnabled = true) {
         Scaffold(
@@ -149,6 +152,7 @@ internal fun RuleGroupScreen(state: AppState) {
                                 state = state,
                                 rule = rule,
                                 onEditWifi = { wifiTarget = rule.id },
+                                onEditSchedule = { scheduleTarget = rule.id },
                                 onEditApps = {
                                     appSettingsRule = rule.id
                                     appSettingsPkg = null
@@ -164,6 +168,22 @@ internal fun RuleGroupScreen(state: AppState) {
                             onClick = { creating = true },
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            AppButton(
+                                text = L("导入规则组"),
+                                onClick = { importing = true },
+                                modifier = Modifier.weight(1f),
+                            )
+                            AppButton(
+                                text = L("规则模拟器"),
+                                onClick = { simulating = true },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                         Text(
                             text = L("同一个应用只能属于一个组；两组共用一个客户端时，以列表里靠前的那个为准。"),
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
@@ -219,6 +239,41 @@ internal fun RuleGroupScreen(state: AppState) {
     appSettingsPkg?.let { pkg ->
         AppSettingsDialog(state, pkg) { appSettingsPkg = null }
     }
+
+    if (importing) {
+        RuleImportDialog(
+            onDismiss = { importing = false },
+            onImport = { rule ->
+                state.save(state.config.copy(rules = state.config.rules + rule))
+                importing = false
+            },
+        )
+    }
+    if (simulating) {
+        RuleSimulatorDialog(state = state, onDismiss = { simulating = false })
+    }
+
+    scheduleTarget?.let { id ->
+        val rule = state.ruleOf(id)
+        if (rule == null) {
+            scheduleTarget = null
+        } else {
+            RuleScheduleDialog(
+                rule = rule,
+                onDismiss = { scheduleTarget = null },
+                onSave = { enabled, start, end, days ->
+                    state.updateRule(id) {
+                        it.copy(
+                            scheduleEnabled = enabled,
+                            scheduleStart = start,
+                            scheduleEnd = end,
+                            scheduleDays = days,
+                        )
+                    }
+                },
+            )
+        }
+    }
 }
 
 @Composable
@@ -226,6 +281,7 @@ private fun RuleCard(
     state: AppState,
     rule: VpnRule,
     onEditWifi: () -> Unit,
+    onEditSchedule: () -> Unit,
     onEditApps: () -> Unit,
 ) {
     // 删除要点两次：没有撤销，误触一次就把这一组的应用清单丢了
@@ -273,6 +329,11 @@ private fun RuleCard(
                 label = L("Wi-Fi 条件"),
                 value = if (rule.wifiOn.isEmpty()) L("不限") else rule.wifiOn.joinToString("、"),
                 onClick = onEditWifi,
+            )
+            RuleRow(
+                label = L("时段生效"),
+                value = ruleScheduleSummary(rule),
+                onClick = onEditSchedule,
             )
             Spacer(modifier = Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -378,6 +439,19 @@ private fun RuleRow(label: String, value: String, onClick: () -> Unit) {
             modifier = Modifier.weight(1.4f),
         )
     }
+}
+
+/** 规则组时段在卡片上的简述 */
+private fun ruleScheduleSummary(rule: VpnRule): String {
+    if (!rule.scheduleEnabled) return L("不限")
+    val days = if (rule.scheduleDays.isEmpty()) {
+        L("每天")
+    } else {
+        val names = arrayOf("日", "一", "二", "三", "四", "五", "六")
+        rule.scheduleDays.sorted().joinToString("") { d -> names[(d - 1).coerceIn(0, 6)] }
+    }
+    return "$days ${com.vpnautoswitch.module.system.SchedulePolicy.format(rule.scheduleStart)}–" +
+        com.vpnautoswitch.module.system.SchedulePolicy.format(rule.scheduleEnd)
 }
 
 /** 客户端在界面上叫什么：能查到应用名就用应用名，查不到退成包名 */

@@ -70,6 +70,7 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Contacts
+import top.yukonga.miuix.kmp.icon.extended.Download
 import top.yukonga.miuix.kmp.icon.extended.Favorites
 import top.yukonga.miuix.kmp.icon.extended.Home
 import top.yukonga.miuix.kmp.icon.extended.Image
@@ -253,6 +254,13 @@ internal fun AboutPage(
                         endIcon = MiuixIcons.Link,
                         endIconSize = 26.dp,
                     ) { haptic(); openUrl(context, REPO_URL) }
+                    SettingsAction(
+                        title = L("检查更新"),
+                        icon = MiuixIcons.Download,
+                        summary = Lf("当前版本 %s · 打开 GitHub Releases", BuildConfig.VERSION_NAME),
+                        endIcon = MiuixIcons.Link,
+                        endIconSize = 26.dp,
+                    ) { haptic(); openUrl(context, "$REPO_URL/releases/latest") }
                     SettingsAction(
                         title = L("问题反馈"),
                         icon = MiuixIcons.Messages,

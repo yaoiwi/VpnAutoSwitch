@@ -22,6 +22,7 @@ import com.vpnautoswitch.module.Config
 import com.vpnautoswitch.module.ConfigCleaner
 import com.vpnautoswitch.module.ModuleContract
 import com.vpnautoswitch.module.RuleConflicts
+import com.vpnautoswitch.module.ShortcutPublisher
 import com.vpnautoswitch.module.VpnRule
 import com.vpnautoswitch.module.apps.AppInfo
 import com.vpnautoswitch.module.apps.AppsRepository
@@ -97,6 +98,8 @@ class AppState(internal val context: Context) {
 
     init {
         prefs.registerOnSharedPreferenceChangeListener(prefsListener)
+        // 桌面长按快捷方式跟随配置与语言更新
+        ShortcutPublisher.sync(context, config)
         // 首屏用的是轻量快照，这里马上补一次完整读取（日志 + 客户端探测），不阻塞主线程
         refreshDiagnostics()
         // 旧版本没有卸载清理，打开 App 时补一次；删掉包名才能让重装默认关闭
@@ -128,6 +131,7 @@ class AppState(internal val context: Context) {
         if (pruned.vpnPackage != config.vpnPackage) AppsRepository.invalidateInspection()
         config = pruned
         Config.save(context, pruned)
+        ShortcutPublisher.sync(context, pruned)
     }
 
     /** 从二级页面回到主页时要落在哪一页（0 首页 / 1 应用 / 2 设置…） */

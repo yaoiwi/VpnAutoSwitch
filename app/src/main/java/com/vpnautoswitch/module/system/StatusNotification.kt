@@ -61,8 +61,10 @@ internal object StatusNotification {
         // 由调用方给：接管标记或真实隧道任一成立都算连着（只读标记会把客户端
         // 自己连上的隧道显示成未连接）
         val connected = on
-        // 暂停状态也要进 key：暂停/恢复时正文可能没变，按钮文案却变了
-        val key = "$rule|$detail|$connected|$paused"
+        // 暂停状态也要进 key：暂停/恢复时正文可能没变，按钮文案却变了。
+        // 定时暂停的到期时刻也进 key，重新计时时通知要跟着更新
+        val pauseUntil = if (paused) readPausedUntil(ctx) else 0L
+        val key = "$rule|$detail|$connected|$paused|$pauseUntil"
         if (key == lastKey) return
 
         // 广播发出去不等于有人收：App 被强停、或者没有通知权限时，这条会石沉大海。
@@ -77,8 +79,19 @@ internal object StatusNotification {
         }
         lastBlockReason = null
 
+        val pausedText = if (paused) {
+            // 定时暂停：正文带上恢复时刻，通知栏和 App 里都能看到还剩多久
+            val until = readPausedUntil(ctx)
+            if (until > System.currentTimeMillis()) {
+                "自动联动已暂停（${clockOf(until)} 恢复）"
+            } else {
+                "自动联动已暂停"
+            }
+        } else {
+            ""
+        }
         val text = buildString {
-            if (rule == "paused") append("自动联动已暂停") else append(
+            if (rule == "paused") append(pausedText.ifEmpty { "自动联动已暂停" }) else append(
                 if (connected) "VPN 已连接" else "VPN 未连接"
             )
             if (detail.isNotEmpty()) append(" · ").append(detail)
@@ -239,8 +252,14 @@ internal object StatusNotification {
         extended: Boolean,
         pkg: String = "",
         reason: String = "",
+        groupId: String = "",
+        groupName: String = "",
+        forcedGroup: String = "auto",
+        charging: Boolean = false,
+        battery: Int = -1,
     ) {
-        val key = "$on|$rule|$sinceMs|$paused|$extended|$pkg|$reason"
+        val key = "$on|$rule|$sinceMs|$paused|$extended|$pkg|$reason|$groupId|$groupName|" +
+            "$forcedGroup|$charging|$battery"
         if (key == lastStateKey) return
         lastStateKey = key
         try {
@@ -252,6 +271,11 @@ internal object StatusNotification {
             if (extended) {
                 intent.putExtra(ModuleContract.EXTRA_STATE_PKG, pkg)
                 intent.putExtra(ModuleContract.EXTRA_STATE_REASON, reason)
+                intent.putExtra(ModuleContract.EXTRA_STATE_GROUP, groupId)
+                intent.putExtra(ModuleContract.EXTRA_STATE_GROUP_NAME, groupName)
+                intent.putExtra(ModuleContract.EXTRA_STATE_FORCED_GROUP, forcedGroup)
+                intent.putExtra(ModuleContract.EXTRA_STATE_CHARGING, charging)
+                intent.putExtra(ModuleContract.EXTRA_STATE_BATTERY, battery)
             }
             ctx.sendBroadcast(intent)
         } catch (t: Throwable) {
@@ -268,5 +292,11 @@ internal object StatusNotification {
     private const val STATUS_RECEIVER = "com.vpnautoswitch.module.StatusNotifyReceiver"
 
     /** 与 App 侧一致；只用来清理旧版本那条归属 `android` 的通知 */
+    /** 把墙钟毫秒格式化成 HH:mm；时区取系统默认 */
+    private fun clockOf(millis: Long): String {
+        val cal = java.util.Calendar.getInstance().apply { timeInMillis = millis }
+        return "%02d:%02d".format(cal.get(java.util.Calendar.HOUR_OF_DAY), cal.get(java.util.Calendar.MINUTE))
+    }
+
     private const val NOTIFICATION_ID = 0x5650
 }

@@ -47,7 +47,7 @@ object DiagnosticsPolicy {
     enum class ExpectedVpn { ON, OFF, UNKNOWN }
 
     fun expectedVpn(activeRule: String): ExpectedVpn = when (activeRule) {
-        "target", "wifiOn" -> ExpectedVpn.ON
+        "target", "wifiOn", "groupSchedule" -> ExpectedVpn.ON
         "offTarget", "wifiOff", "networkDisabled", "userOff" -> ExpectedVpn.OFF
         else -> ExpectedVpn.UNKNOWN
     }
@@ -69,6 +69,7 @@ object DiagnosticsPolicy {
     fun ruleLabel(rule: String): String = when (rule) {
         "target" -> L("目标应用 → 应连接")
         "wifiOn" -> L("Wi-Fi 规则 → 应连接")
+        "groupSchedule" -> L("规则组时段 → 应连接")
         "offTarget" -> L("打开即关闭 → 应断开")
         "wifiOff" -> L("Wi-Fi 规则 → 应断开")
         "networkDisabled" -> L("当前网络已停用自动开关")

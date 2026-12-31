@@ -7,6 +7,12 @@ object ModuleContract {
     /** 快捷磁贴 / App 请求切换「暂停自动联动」 */
     const val ACTION_TOGGLE_PAUSE = "com.vpnautoswitch.module.action.TOGGLE_PAUSE"
 
+    /** 定时暂停自动联动；extra [EXTRA_PAUSE_MINUTES] 为分钟数，0 表示一直暂停到手动恢复 */
+    const val ACTION_PAUSE_FOR = "com.vpnautoswitch.module.action.PAUSE_FOR"
+
+    /** 定时暂停的分钟数（Int）；也用于外部广播 EXTERNAL_PAUSE 指定暂停时长 */
+    const val EXTRA_PAUSE_MINUTES = "pause_minutes"
+
     /** 通知栏 / 磁贴长按菜单的「立即连接」：执行一次手动连接 */
     const val ACTION_MANUAL_ON = "com.vpnautoswitch.module.action.MANUAL_ON"
 
@@ -66,6 +72,21 @@ object ModuleContract {
     /** 当前规则的简短原因（中文原文，供自动化判断/展示） */
     const val EXTRA_STATE_REASON = "state_reason"
 
+    /** 当前驱动这一拍的规则组 id（默认组为空串） */
+    const val EXTRA_STATE_GROUP = "state_group"
+
+    /** 当前驱动这一拍的规则组名称（默认组为「默认组」） */
+    const val EXTRA_STATE_GROUP_NAME = "state_group_name"
+
+    /** 手动指定的规则组：auto / 空串（强制默认组）/ 组 id */
+    const val EXTRA_STATE_FORCED_GROUP = "state_forced_group"
+
+    /** 是否正在充电 */
+    const val EXTRA_STATE_CHARGING = "state_charging"
+
+    /** 当前电量百分比；未知时为 -1 */
+    const val EXTRA_STATE_BATTERY = "state_battery"
+
     // ---- 客户端启动方式探测。App 发起，模块 hook 到目标客户端被启动时记录入口 ----
     const val ACTION_START_PROBE = "com.vpnautoswitch.module.action.START_PROBE"
     const val ACTION_STOP_PROBE = "com.vpnautoswitch.module.action.STOP_PROBE"
@@ -115,6 +136,9 @@ object ModuleContract {
 
     /** 暂停标记，由 system_server 写入，App 与磁贴只读 */
     const val PAUSED_KEY = "vpn_autoswitch_paused"
+
+    /** 定时暂停的到期时刻（毫秒，墙钟）；0 表示一直暂停到手动恢复 */
+    const val PAUSED_UNTIL_KEY = "vpn_autoswitch_paused_until"
 
     /**
      * 模块是否正接管着 VPN（1 = 已接管且隧道应当在）。

@@ -80,6 +80,14 @@
             </intent-filter>
         </activity>
 
+        <!-- 桌面快捷方式（动态发布）：透明 Activity，确认后发广播给模块 -->
+        <activity
+            android:name=".ShortcutActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@style/Theme.VpnAutoSwitch.Shortcut" />
+
         <!-- 桌面入口：隐藏图标只禁用这个 alias，MainActivity 本身不受影响。
              name 用完整类名（这里 namespace 与 applicationId 不同，写相对名容易踩空），
              需与 LauncherIcon.ALIAS_CLASS 一致 -->

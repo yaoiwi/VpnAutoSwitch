@@ -13,6 +13,18 @@ internal object AppChangelog {
 
     val entries: List<Entry> = listOf(
         Entry(
+            "2.2.0",
+            "2.2.0：新增定时暂停（暂停 15 分钟 / 1 小时 / 到明早 7 点，到点自动恢复，磁贴、通知与首页会显示恢复时间）；" +
+                "规则组可按星期与时段生效——这段时间内没有 Wi-Fi 或本组应用命中时自动用这一组，到边界自动切换；" +
+                "桌面长按图标新增快捷方式（立即连接 / 断开、暂停 1 小时、切换到某规则组，点击后有确认框）；" +
+                "规则组页新增规则模拟器（按引擎判定顺序推演某个应用/时间会走哪一组）与单组规则导入；" +
+                "状态广播补充驱动组、手动指定组、充电与电量字段，关于页新增检查更新入口。",
+            "2.2.0: Timed pause is here (15 minutes / 1 hour / until 7:00 tomorrow, resumes automatically, with the resume time shown on the tile, notification and Home), and rule groups can be limited to weekdays and time windows — the group is used when no Wi-Fi or in-group app matches, switching automatically at window boundaries. " +
+                "Home-screen long-press shortcuts now connect, disconnect, pause for an hour or switch rule groups (with a confirmation dialog); " +
+                "the rule-group page gains a rule simulator that walks the engine's decision order for an app or time, and single-group import from exported text; " +
+                "state broadcasts add driving group, forced group, charging and battery fields, and About gains a check-for-updates entry.",
+        ),
+        Entry(
             "2.1.0",
             "2.1.0：外部控制增强——口令只存摘要，新增主动查询、暂停/恢复与切换规则组广播，状态广播补充客户端与规则字段；" +
                 "常驻通知与磁贴长按菜单可直接开关 VPN、切换规则组；新增「仅在充电时自动连接」，退出后断开等待时间可调；" +

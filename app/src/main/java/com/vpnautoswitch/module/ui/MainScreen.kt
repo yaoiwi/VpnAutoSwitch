@@ -524,6 +524,19 @@ private fun HeroStatusCard(state: AppState) {
             }
             if (state.diagnostics.paused) {
                 Spacer(modifier = Modifier.height(8.dp))
+                val until = state.diagnostics.pausedUntil
+                if (until > System.currentTimeMillis()) {
+                    val clock = remember(until) {
+                        java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+                            .format(java.util.Date(until))
+                    }
+                    Text(
+                        text = Lf("已暂停，%s 自动恢复", clock),
+                        fontSize = 12.sp,
+                        color = colors.onSurfaceVariantSummary,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

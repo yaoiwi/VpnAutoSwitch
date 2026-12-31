@@ -98,6 +98,8 @@ data class Diagnostics(
     val moduleState: DiagnosticsPolicy.ModuleState = DiagnosticsPolicy.ModuleState.NEVER,
     /** 快捷磁贴暂停了自动联动 */
     val paused: Boolean = false,
+    /** 定时暂停的到期时刻（墙钟毫秒）；0 表示手动暂停、不会自动恢复 */
+    val pausedUntil: Long = 0L,
     /** 状态通知：模块最后一次写下的是「要显示」还是「已撤掉」 */
     val notifyOn: Boolean = false,
     /** 模块最后一次更新通知内容的时刻，0 表示从没写过 */
@@ -240,6 +242,11 @@ data class Diagnostics(
                     Settings.Secure.getInt(cr, ModuleContract.PAUSED_KEY, 0) == 1
                 } catch (t: Throwable) {
                     false
+                },
+                pausedUntil = try {
+                    Settings.Secure.getLong(cr, ModuleContract.PAUSED_UNTIL_KEY, 0L)
+                } catch (t: Throwable) {
+                    0L
                 },
                 notifyOn = notify?.optBoolean("on", false) ?: false,
                 notifyAt = notify?.optLong("at", 0L) ?: 0L,

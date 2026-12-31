@@ -84,7 +84,7 @@ internal fun Engine.onBoot(attempt: Int) {
         return
     }
     booted = true
-    automationPaused = readPaused(ctx)
+    restorePause(ctx)
     // 带上版本号和开机时长：升级后忘了重启作用域、或者跑的还是旧包时，
     // 一眼就能看出来；复现「重启后不生效」时也能看出模块是开机多久才就绪的
     log(
@@ -320,6 +320,10 @@ internal fun Engine.registerRebootReceiver(ctx: Context): Boolean {
                 }
                 ACTION_CLEAR_LOG_FULL -> ModuleLog.clearFull(ctx)
                 ModuleContract.ACTION_TOGGLE_PAUSE -> togglePause(ctx)
+                ModuleContract.ACTION_PAUSE_FOR -> pauseFor(
+                    ctx,
+                    intent.getIntExtra(ModuleContract.EXTRA_PAUSE_MINUTES, 0),
+                )
                 ModuleContract.ACTION_TEST_CLIENT -> testClient(
                     ctx,
                     intent.getStringExtra(ModuleContract.EXTRA_CLIENT_PACKAGE).orEmpty(),
@@ -345,7 +349,11 @@ internal fun Engine.registerRebootReceiver(ctx: Context): Boolean {
                     publishRuntime(ctx)
                 }
                 ModuleContract.ACTION_EXTERNAL_PAUSE -> {
-                    if (!automationPaused) {
+                    val minutes = intent.getIntExtra(ModuleContract.EXTRA_PAUSE_MINUTES, 0)
+                    if (minutes > 0) {
+                        log(ctx, LogCat.BOOT, "external command: pause ${minutes}m")
+                        pauseFor(ctx, minutes)
+                    } else if (!automationPaused) {
                         log(ctx, LogCat.BOOT, "external command: pause")
                         togglePause(ctx)
                     }
@@ -399,6 +407,7 @@ internal fun Engine.registerRebootReceiver(ctx: Context): Boolean {
             addAction(ACTION_DUMP_LOG)
             addAction(ACTION_CLEAR_LOG_FULL)
             addAction(ModuleContract.ACTION_TOGGLE_PAUSE)
+            addAction(ModuleContract.ACTION_PAUSE_FOR)
             addAction(ModuleContract.ACTION_MANUAL_ON)
             addAction(ModuleContract.ACTION_MANUAL_OFF)
             addAction(ModuleContract.ACTION_SWITCH_GROUP)

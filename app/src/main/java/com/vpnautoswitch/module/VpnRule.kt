@@ -22,6 +22,19 @@ data class VpnRule(
     val vpnPackage: String = "",
     val targets: Set<String> = emptySet(),
     val wifiOn: Set<String> = emptySet(),
+    /**
+     * 时段生效：这段时间（含星期）内优先用这一组，默认关。
+     *
+     * 优先级低于「Wi-Fi 命中」和「组内应用命中」，高于默认组；和全局「按时段自动开关」
+     * 独立，全局时段是开/关 VPN 的闸门，这里是选哪一组。
+     */
+    val scheduleEnabled: Boolean = false,
+    /** 时段起点：当天第几分钟（0..1439） */
+    val scheduleStart: Int = 9 * 60,
+    /** 时段终点：当天第几分钟；小于起点表示跨午夜 */
+    val scheduleEnd: Int = 18 * 60,
+    /** 允许的星期（Calendar 1..7）；空集合表示每天 */
+    val scheduleDays: Set<Int> = emptySet(),
 ) {
 
     /** 界面上怎么称呼这一组：没起名就用客户端包名，总比「未命名」有信息量 */
@@ -35,6 +48,14 @@ data class VpnRule(
         o.put("vpn", vpnPackage)
         o.put("targets", JSONArray(targets.toList()))
         o.put("wifiOn", JSONArray(wifiOn.toList()))
+        if (scheduleEnabled) {
+            o.put("schedOn", true)
+            o.put("schedStart", scheduleStart)
+            o.put("schedEnd", scheduleEnd)
+            if (scheduleDays.isNotEmpty()) {
+                o.put("schedDays", JSONArray(scheduleDays.sorted().toList()))
+            }
+        }
         return o
     }
 

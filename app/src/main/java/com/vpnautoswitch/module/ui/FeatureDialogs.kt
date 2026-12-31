@@ -329,7 +329,7 @@ internal fun ExternalControlDialog(state: AppState, onDismiss: () -> Unit) {
             Text(
                 L("广播：com.vpnautoswitch.module.action.EXTERNAL_ON / EXTERNAL_OFF / EXTERNAL_QUERY / EXTERNAL_PAUSE / EXTERNAL_RESUME / EXTERNAL_SWITCH_GROUP\n") +
                     L("extra：external_token = <上方口令>；切换规则组时再加 group = <规则组 id 或名称>，留空或 auto 恢复自动切组\n") +
-                    L("状态变化会发 com.vpnautoswitch.action.VPN_STATE_CHANGED（state_on / state_rule / state_pkg / state_paused / state_reason）。"),
+                    L("状态变化会发 com.vpnautoswitch.action.VPN_STATE_CHANGED（state_on / state_rule / state_since / state_paused；设置口令后另带 state_pkg / state_reason / state_group / state_group_name / state_forced_group / state_charging / state_battery）。"),
                 fontSize = 11.sp, color = colors.onSurfaceVariantSummary,
             )
             Spacer(Modifier.height(14.dp))

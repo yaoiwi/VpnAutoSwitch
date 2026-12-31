@@ -113,6 +113,9 @@ internal object DiagnosticsL10n {
         if (raw == "已手动切换到默认组") {
             return "Manually switched to the default group"
         }
+        Regex("^处于组「(.+)」的时段窗口$").matchEntire(raw)?.let {
+            return "Within the schedule window of group \"${it.groupValues[1]}\""
+        }
         Regex("^已手动切换到组「(.+)」$").matchEntire(raw)?.let {
             return "Manually switched to group \"${it.groupValues[1]}\""
         }

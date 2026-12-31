@@ -57,7 +57,7 @@ class ConfigNetworkOverrideTest {
     fun `schema is bumped for the new fields`() {
         // 11 = 界面语言（lang），供 system_server 侧 Toast 跟随 App 语言。
         // 缺省 system，和 10 的行为一致；旧版模块读到只会忽略这个键
-        assertEquals(13, Config.SCHEMA)
+        assertEquals(14, Config.SCHEMA)
         val legacy = Config.parse("""{"app":"vpn-autoswitch","schema":8}""")
         assertFalse(legacy!!.closeOnBackground)
         assertTrue(legacy.closeOnBackgroundApps.isEmpty())

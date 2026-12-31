@@ -8,4 +8,7 @@
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowCloseOnTouchOutside">true</item>
     </style>
+
+    <!-- 桌面快捷方式的中转页：完全透明，只弹确认框 -->
+    <style name="Theme.VpnAutoSwitch.Shortcut" parent="@android:style/Theme.DeviceDefault.Dialog" />
 </resources>

@@ -69,13 +69,18 @@ internal fun ruleTraceText(excluded: List<String>): String =
     if (excluded.isEmpty()) "" else "已排除：" + excluded.joinToString(" · ")
 
 /** 这一拍的现场：组匹配只看 SSID、网络类型、还活着的目标应用和当前前台 */
-internal fun Engine.ruleProbe(): RuleProbe = RuleProbe(
-    ssid = currentSsid,
-    isWifi = lastTransport == 1,
-    aliveTargets = aliveTargets,
-    foreground = lastForeground,
-    bssid = currentBssid,
-)
+internal fun Engine.ruleProbe(): RuleProbe {
+    val (day, minute) = SchedulePolicy.snapshot(System.currentTimeMillis())
+    return RuleProbe(
+        ssid = currentSsid,
+        isWifi = lastTransport == 1,
+        aliveTargets = aliveTargets,
+        foreground = lastForeground,
+        bssid = currentBssid,
+        dayOfWeek = day,
+        minuteOfDay = minute,
+    )
+}
 
 /**
  * 手动指定的规则组对应的 [VpnRule]。
@@ -214,6 +219,10 @@ internal fun Engine.judge(cfg: Config, ctx: Context?): RuleVerdict {
         }
         return verdict("target", "已手动切换到$forcedName")
     }
+    // 时段组只负责「这段时间默认用哪一组」，没有具体应用在驱动
+    if (hit?.reason == REASON_SCHEDULE) {
+        return verdict("groupSchedule", "处于${groupTag(hit.rule)}的时段窗口")
+    }
     if (hit != null && hit.matched.isNotEmpty()) {
         val sample = hit.matched.take(3).joinToString("、")
         val more = if (hit.matched.size > 3) " 等 ${hit.matched.size} 个" else ""
@@ -237,7 +246,8 @@ internal fun Engine.publishRuntime(ctx: Context?) {
         // 这一拍实际该用哪个客户端。多组时顶层 cfg.vpnPackage 只是默认组的：
         // 通知栏的图标、点开的应用、诊断里查的包都得跟着命中组走，否则两个组
         // 用不同客户端时，显示的永远是默认组那个
-        val driving = ruleHit(cfg)
+        val hit = ruleHit(cfg)
+        val driving = hit
             ?.let { cfg.forClient(it.rule.vpnPackage, it.rule.id) }
             ?: cfg.forClient(activePkg, activeRuleId)
         // 通知自己按「规则 + 连接状态」去重，成本只有一次 Settings 读取；
@@ -248,6 +258,7 @@ internal fun Engine.publishRuntime(ctx: Context?) {
             paused = automationPaused,
         )
         // 对外的状态广播独立于通知开关：Tasker / MacroDroid 靠它触发自动化
+        val group = hit?.rule ?: cfg.defaultRule()
         StatusNotification.broadcastState(
             context,
             isVpnOnForDisplay(context),
@@ -257,12 +268,18 @@ internal fun Engine.publishRuntime(ctx: Context?) {
             extended = cfg.externalTokenHash.isNotEmpty(),
             pkg = driving.vpnPackage,
             reason = detail,
+            groupId = group.id,
+            groupName = if (group.id.isEmpty()) "默认组" else group.displayName(),
+            forcedGroup = forcedRuleId ?: "auto",
+            charging = batteryCharging,
+            battery = if (batteryKnown) batteryLevel else -1,
         )
 
         // 「命中了规则但没连上」时才有必要解释卡在哪。其余时候不去查包和设置，
         // 免得每次心跳都多做几次跨进程调用
         val connected = hasVpnTransport(context)
-        val expectedOn = rule == "target" || rule == "wifiOn" || rule == "scheduleOn"
+        val expectedOn = rule == "target" || rule == "wifiOn" || rule == "scheduleOn" ||
+            rule == "groupSchedule"
         // 诊断要针对「这一拍该用哪个客户端」：多组时不能拿顶层那个去查事实，
         // 否则报告里说的客户端和实际要拉的根本不是同一个
         val focus = if (expectedOn) driving else cfg
