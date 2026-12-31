@@ -31,9 +31,14 @@ internal object ShortcutPublisher {
         if (max <= 0) return
         try {
             val list = ArrayList<ShortcutInfo>(max)
-            list += shortcut(context, "connect", L("立即连接"), ACTION_CONNECT, 0)
-            list += shortcut(context, "disconnect", L("立即断开"), ACTION_DISCONNECT, 1)
-            list += shortcut(context, "pause1h", L("暂停 1 小时"), ACTION_PAUSE_1H, 2)
+            val fixed = listOf(
+                Triple("connect", L("立即连接"), ACTION_CONNECT),
+                Triple("disconnect", L("立即断开"), ACTION_DISCONNECT),
+                Triple("pause1h", L("暂停 1 小时"), ACTION_PAUSE_1H),
+            )
+            fixed.take(max).forEachIndexed { index, (id, label, action) ->
+                list += shortcut(context, id, label, action, index)
+            }
             config.rules
                 .filter { it.enabled && it.vpnPackage.isNotEmpty() }
                 .take((max - list.size).coerceAtLeast(0))

@@ -83,11 +83,9 @@ internal fun RuleSimulatorDialog(
     val battery = batteryText.toIntOrNull()?.coerceIn(0, 100) ?: 80
     val input = SimInput(
         foreground = foreground,
-        alive = buildSet {
-            foreground?.let { add(it) }
-            addAll(cfg.targets)
-            cfg.rules.forEach { addAll(it.targets) }
-        },
+        // 只把用户选中的前台应用当作「在场」；把配置里所有目标应用都当成活着的话，
+        // 无论选什么都恒命中「目标应用」，模拟器就失去意义了
+        alive = foreground?.let { setOf(it) } ?: emptySet(),
         ssid = ssid.takeIf { it.isNotBlank() },
         transport = transport,
         charging = charging,

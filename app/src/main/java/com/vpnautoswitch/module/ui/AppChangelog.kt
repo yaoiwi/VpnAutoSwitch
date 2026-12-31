@@ -13,6 +13,16 @@ internal object AppChangelog {
 
     val entries: List<Entry> = listOf(
         Entry(
+            "2.2.1",
+            "2.2.1：修复规则模拟器把配置里的全部目标应用都当成「在场」，导致几乎总是显示命中「目标应用」；" +
+                "单组导出 / 导入现在包含规则组的时段（起止时间与星期），导入也会拒绝「未选择」客户端；" +
+                "规则组时段填错时间格式会给出提示，不再点了保存没反应；桌面快捷方式在数量上限较小时不再超限，并随配置变化刷新。",
+            "2.2.1: Fixed the rule simulator treating every configured target app as running, which made almost every run report a target-app match. " +
+                "Single-group export/import now includes a group's schedule (start/end and weekdays), and import rejects an unset client; " +
+                "the group schedule dialog now reports an invalid time format instead of silently ignoring Save; " +
+                "dynamic shortcuts respect a low shortcut limit and refresh when the config changes outside the app.",
+        ),
+        Entry(
             "2.2.0",
             "2.2.0：新增定时暂停（暂停 15 分钟 / 1 小时 / 到明早 7 点，到点自动恢复，磁贴、通知与首页会显示恢复时间）；" +
                 "规则组可按星期与时段生效——这段时间内没有 Wi-Fi 或本组应用命中时自动用这一组，到边界自动切换；" +

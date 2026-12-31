@@ -1,6 +1,8 @@
 package com.vpnautoswitch.module.ui
 
 import com.vpnautoswitch.module.VpnRule
+import com.vpnautoswitch.module.system.SchedulePolicy
+import java.util.Calendar
 
 /**
  * 解析单组规则导出的纯文本（[ruleGroupExportText] 的输出）。
@@ -19,9 +21,14 @@ internal fun parseRuleGroupExport(raw: String): VpnRule? {
     var label = ""
     var client = ""
     var enabled = true
+    var schedOn = false
+    var schedStart = 9 * 60
+    var schedEnd = 18 * 60
+    var schedDays = emptySet<Int>()
     val wifi = LinkedHashSet<String>()
     val targets = LinkedHashSet<String>()
     var inTargets = false
+    val range = Regex("""(\d{1,2}:\d{2})\s*[-–—~]\s*(\d{1,2}:\d{2})""")
 
     for (line in lines) {
         when {
@@ -32,6 +39,22 @@ internal fun parseRuleGroupExport(raw: String): VpnRule? {
             line.startsWith("Client: ") -> client = line.removePrefix("Client: ")
             line == "状态：已停用" || line == "State: disabled" -> enabled = false
             line == "状态：启用" || line == "State: enabled" -> enabled = true
+            line.startsWith("时段：") || line.startsWith("Schedule: ") -> {
+                val value = line.substringAfter("：").takeIf { it != line }
+                    ?: line.removePrefix("Schedule: ")
+                range.find(value)?.let { m ->
+                    val start = SchedulePolicy.parse(m.groupValues[1])
+                    val end = SchedulePolicy.parse(m.groupValues[2])
+                    if (start != null && end != null) {
+                        schedOn = true
+                        schedStart = start
+                        schedEnd = end
+                    }
+                }
+                Regex("""[（(]([^)）]*)[)）]""").find(value)?.let { m ->
+                    schedDays = parseDays(m.groupValues[1])
+                }
+            }
             line.startsWith("Wi-Fi 条件：") || line.startsWith("Wi-Fi condition: ") -> {
                 val value = line.substringAfter("：").takeIf { it != line }
                     ?: line.removePrefix("Wi-Fi condition: ")
@@ -53,13 +76,41 @@ internal fun parseRuleGroupExport(raw: String): VpnRule? {
             }
         }
     }
-    if (client.isBlank()) return null
+    val pkg = client.trim()
+    if (pkg.isEmpty() || pkg == "未选择" || pkg == "None") return null
     return VpnRule(
         id = VpnRule.newId(),
         label = label.trim(),
         enabled = enabled,
-        vpnPackage = client.trim(),
+        vpnPackage = pkg,
         targets = targets,
         wifiOn = wifi,
+        scheduleEnabled = schedOn,
+        scheduleStart = schedStart,
+        scheduleEnd = schedEnd,
+        scheduleDays = schedDays,
     )
+}
+
+/** 「每天 / 周一、周三 / Mon, Wed」→ Calendar 星期集合；空集合表示每天 */
+private fun parseDays(raw: String): Set<Int> {
+    val text = raw.trim()
+    if (text.isEmpty() || text.contains("每天") || text.contains("every day", ignoreCase = true)) {
+        return emptySet()
+    }
+    val out = LinkedHashSet<Int>()
+    text.split(Regex("[、,，\\s]+")).map { it.trim() }.filter { it.isNotEmpty() }.forEach { token ->
+        val day = when (token.lowercase()) {
+            "日", "周日", "星期日", "sun", "sunday" -> Calendar.SUNDAY
+            "一", "周一", "星期一", "mon", "monday" -> Calendar.MONDAY
+            "二", "周二", "星期二", "tue", "tuesday" -> Calendar.TUESDAY
+            "三", "周三", "星期三", "wed", "wednesday" -> Calendar.WEDNESDAY
+            "四", "周四", "星期四", "thu", "thursday" -> Calendar.THURSDAY
+            "五", "周五", "星期五", "fri", "friday" -> Calendar.FRIDAY
+            "六", "周六", "星期六", "sat", "saturday" -> Calendar.SATURDAY
+            else -> null
+        }
+        if (day != null) out += day
+    }
+    return out
 }

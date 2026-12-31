@@ -67,6 +67,75 @@ class RuleGroupImportTest {
     }
 
     @Test
+    fun `schedule survives a chinese export round trip`() {
+        L10n.selectForTest(L10n.LANG_ZH)
+        val original = VpnRule(
+            id = "g4",
+            label = "办公",
+            vpnPackage = "com.example.work",
+            scheduleEnabled = true,
+            scheduleStart = 9 * 60,
+            scheduleEnd = 18 * 60,
+            scheduleDays = setOf(java.util.Calendar.MONDAY, java.util.Calendar.WEDNESDAY),
+        )
+        val parsed = parseRuleGroupExport(ruleGroupExportText(original) { it })!!
+        assertTrue(parsed.scheduleEnabled)
+        assertEquals(9 * 60, parsed.scheduleStart)
+        assertEquals(18 * 60, parsed.scheduleEnd)
+        assertEquals(setOf(java.util.Calendar.MONDAY, java.util.Calendar.WEDNESDAY), parsed.scheduleDays)
+    }
+
+    @Test
+    fun `schedule survives an english export round trip and overnight windows`() {
+        L10n.selectForTest(L10n.LANG_EN)
+        val original = VpnRule(
+            id = "g5",
+            label = "Night",
+            vpnPackage = "com.example.night",
+            scheduleEnabled = true,
+            scheduleStart = 22 * 60,
+            scheduleEnd = 6 * 60,
+            scheduleDays = emptySet(),
+        )
+        val text = ruleGroupExportText(original) { it }
+        val parsed = parseRuleGroupExport(text)!!
+        assertTrue(parsed.scheduleEnabled)
+        assertEquals(22 * 60, parsed.scheduleStart)
+        assertEquals(6 * 60, parsed.scheduleEnd)
+        assertTrue(parsed.scheduleDays.isEmpty())
+    }
+
+    @Test
+    fun `export without a schedule leaves schedule off`() {
+        L10n.selectForTest(L10n.LANG_ZH)
+        val original = VpnRule(id = "g6", label = "Plain", vpnPackage = "com.example.vpn")
+        val parsed = parseRuleGroupExport(ruleGroupExportText(original) { it })!!
+        assertFalse(parsed.scheduleEnabled)
+    }
+
+    @Test
+    fun `unset client placeholder is rejected`() {
+        val text = """
+            VpnAutoSwitch 规则组导出
+            组名：空客户端
+            客户端：未选择
+            状态：启用
+            Wi-Fi 条件：不限
+        """.trimIndent()
+        assertNull(parseRuleGroupExport(text))
+        assertNull(
+            parseRuleGroupExport(
+                """
+                VpnAutoSwitch rule group export
+                Group: No client
+                Client: None
+                State: enabled
+                """.trimIndent(),
+            ),
+        )
+    }
+
+    @Test
     fun `text without a client package is rejected`() {
         val text = """
             VpnAutoSwitch 规则组导出

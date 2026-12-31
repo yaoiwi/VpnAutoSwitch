@@ -290,6 +290,7 @@ internal fun RuleScheduleDialog(
     var startText by remember(rule.id) { mutableStateOf(SchedulePolicy.format(rule.scheduleStart)) }
     var endText by remember(rule.id) { mutableStateOf(SchedulePolicy.format(rule.scheduleEnd)) }
     var days by remember(rule.id) { mutableStateOf(rule.scheduleDays) }
+    var timeError by remember(rule.id) { mutableStateOf(false) }
     val dayLabels = listOf(
         L("日") to Calendar.SUNDAY, L("一") to Calendar.MONDAY, L("二") to Calendar.TUESDAY,
         L("三") to Calendar.WEDNESDAY, L("四") to Calendar.THURSDAY, L("五") to Calendar.FRIDAY,
@@ -297,8 +298,12 @@ internal fun RuleScheduleDialog(
     )
 
     fun save() {
-        val start = SchedulePolicy.parse(startText) ?: return
-        val end = SchedulePolicy.parse(endText) ?: return
+        val start = SchedulePolicy.parse(startText)
+        val end = SchedulePolicy.parse(endText)
+        if (start == null || end == null) {
+            timeError = true
+            return
+        }
         onSave(enabled, start, end, days)
         onDismiss()
     }
@@ -335,10 +340,26 @@ internal fun RuleScheduleDialog(
             }
             Spacer(modifier = Modifier.height(10.dp))
             Text(L("开始时间（HH:mm）"), fontSize = 12.sp, color = colors.onSurfaceVariantSummary)
-            TextField(value = startText, onValueChange = { startText = it }, modifier = Modifier.fillMaxWidth())
+            TextField(
+                value = startText,
+                onValueChange = { startText = it; timeError = false },
+                modifier = Modifier.fillMaxWidth(),
+            )
             Spacer(modifier = Modifier.height(8.dp))
             Text(L("结束时间（HH:mm，早于开始表示跨午夜）"), fontSize = 12.sp, color = colors.onSurfaceVariantSummary)
-            TextField(value = endText, onValueChange = { endText = it }, modifier = Modifier.fillMaxWidth())
+            TextField(
+                value = endText,
+                onValueChange = { endText = it; timeError = false },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (timeError) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = L("时间格式不对，请填 HH:mm，例如 09:00"),
+                    fontSize = 12.sp,
+                    color = colors.error,
+                )
+            }
             Spacer(modifier = Modifier.height(10.dp))
             Text(L("生效的星期（一个都不选 = 每天）"), fontSize = 12.sp, color = colors.onSurfaceVariantSummary)
             Spacer(modifier = Modifier.height(4.dp))

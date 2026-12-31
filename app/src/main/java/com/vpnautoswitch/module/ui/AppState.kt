@@ -92,7 +92,11 @@ class AppState(internal val context: Context) {
     private val prefsListener =
         android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == Config.KEY_JSON) {
-                mainHandler.post { config = Config.load(context) }
+                mainHandler.post {
+                    val loaded = Config.load(context)
+                    config = loaded
+                    ShortcutPublisher.sync(context, loaded)
+                }
             }
         }
 
