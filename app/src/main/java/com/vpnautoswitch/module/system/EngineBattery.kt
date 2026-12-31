@@ -97,6 +97,10 @@ internal fun Engine.reactToBatteryChange(ctx: Context, changed: Boolean, cfg: Co
     } else if (isChargeOnlyActive(cfg)) {
         offToken++
         turnOff("charge only")
+    } else if (cfg.enabled && cfg.hasAnyClient() && !automationPaused && !screenOffActive) {
+        // 恢复：压制期间 turnOff 已经把看门狗停掉了，这里必须重新拉起来对账，
+        // 否则用户一直插着电/电量回升，VPN 却停在断开状态再也不恢复
+        startWatchdog()
     }
     publishRuntime(ctx)
 }

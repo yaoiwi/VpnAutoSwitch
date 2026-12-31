@@ -511,6 +511,8 @@ internal object Engine {
     internal var batteryReceiverRegistered = false
     /** 系统广播（息屏 / 亮屏 / 解锁）接收器是否已注册（见 EngineBoot） */
     internal var screenReceiverRegistered = false
+    /** 锁屏延时断开唤醒闹钟的接收器是否已注册（见 EngineBoot） */
+    internal var screenAlarmReceiverRegistered = false
     /** 定时暂停唤醒闹钟的接收器是否已注册（见 EngineBoot） */
     internal var pauseAlarmReceiverRegistered = false
     /** 时段边界唤醒闹钟的接收器是否已注册（见 EngineBoot） */

@@ -13,6 +13,17 @@ internal object AppChangelog {
 
     val entries: List<Entry> = listOf(
         Entry(
+            "2.2.4",
+            "2.2.4：修复锁屏延时断开在设备休眠时不执行，改用唤醒闹钟并核验屏幕/耗时，锁屏期间时段边界不再绕过断开状态；" +
+                "电量或「仅充电」恢复后重新拉起看门狗并恢复连接；时段窗口、强制组、规则组时段内退出目标应用不再被误断；" +
+                "前台、网络、预热与切组接力统一遵守时段、锁屏、打开即关闭、电量与网络类型闸门，网络变化也能触发时段/强制组启动；" +
+                "暂停期间「打开即关闭」应用退出会清掉标记；只配规则组时解锁、暂停恢复与配置镜像判定不再失效。",
+            "2.2.4: Fixed the screen-off delayed disconnect not running while the device sleeps (it now uses a wake alarm and re-checks the screen and elapsed time), and schedule boundaries no longer bypass an active screen-off disconnect; " +
+                "battery or charge-only recovery now restarts the watchdog and reconnects; leaving a target app inside a schedule window, forced group or group schedule no longer disconnect the VPN; " +
+                "foreground, network, prewarm and pending-switch paths now honor schedule, screen-off, opened-off-app, battery and network-type gates, and network changes can trigger schedule/forced-group starts; " +
+                "an opened-off-app exiting during pause clears its marker, and groups-only configs no longer break unlock, pause resume or config mirror validation.",
+        ),
+        Entry(
             "2.2.3",
             "2.2.3：修复默认组「手动关闭」压制失效；时段边界改用系统唤醒闹钟，休眠不再错过切换，跨午夜且限定星期时不再每分钟重排；" +
                 "暂停到期后自动重启看门狗并刷新状态；规则模拟器不再把任意打开的应用当成目标应用；息屏/解锁广播独立注册；" +

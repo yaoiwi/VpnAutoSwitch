@@ -445,6 +445,7 @@ internal fun Engine.registerRebootReceiver(ctx: Context): Boolean {
         registerScreenReceiver(ctx)
         registerPauseAlarmReceiver(ctx)
         registerScheduleAlarmReceiver(ctx)
+        registerScreenAlarmReceiver(ctx)
         return true
     } catch (t: Throwable) {
         // LSPosed 往往比 AMS 上线早，这时 registerReceiver 会 NPE。这属于预期内的
@@ -521,6 +522,39 @@ internal fun Engine.registerScheduleAlarmReceiver(ctx: Context, attempt: Int = 0
 }
 
 /**
+ * 注册锁屏延时断开的唤醒闹钟接收器。
+ *
+ * 息屏后设备很快进入休眠，Handler 的 postDelayed 按 uptime 计时会停走，
+ * 「锁屏 N 分钟断开」要等下次亮屏才执行（而亮屏又刚好把计时取消了）。
+ * 用 AlarmManager RTC_WAKEUP 到点唤醒设备执行同一套核验逻辑。
+ */
+@SuppressLint("UnspecifiedRegisterReceiverFlag")
+internal fun Engine.registerScreenAlarmReceiver(ctx: Context, attempt: Int = 0) {
+    if (screenAlarmReceiverRegistered) return
+    val receiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == ModuleContract.ACTION_SCREEN_OFF_TIMEOUT) onScreenOffTimeout(ctx)
+        }
+    }
+    try {
+        val filter = IntentFilter(ModuleContract.ACTION_SCREEN_OFF_TIMEOUT)
+        if (Build.VERSION.SDK_INT >= 33) {
+            ctx.registerReceiver(receiver, filter, null, handler, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            ctx.registerReceiver(receiver, filter, null, handler)
+        }
+        screenAlarmReceiverRegistered = true
+        log(ctx, LogCat.BOOT, "screen off alarm receiver registered")
+        rearmScreenOffAlarm()
+    } catch (t: Throwable) {
+        log(ctx, LogCat.BOOT, "screen off alarm receiver not ready (${t.javaClass.simpleName})")
+        if (attempt < 30) {
+            handler.postDelayed({ registerScreenAlarmReceiver(ctx, attempt + 1) }, 2_000L)
+        }
+    }
+}
+
+/**
  * 注册系统广播接收器：息屏 / 亮屏 / 解锁。
  *
  * 这些系统广播不持有本模块的 signature 权限，和 reboot receiver 共用会被挡掉。
@@ -569,7 +603,7 @@ internal fun Engine.registerScreenReceiver(ctx: Context, attempt: Int = 0) {
  * 带广播权限的 receiver。这里只按 action 收，不设广播权限。失败也只记日志——看门狗每拍
  * 会读一次电量兜底，漏了广播只是从「即时」退化成「最多一个对账周期」，不会失效。
  */
-internal fun Engine.registerBatteryReceiver(ctx: Context) {
+internal fun Engine.registerBatteryReceiver(ctx: Context, attempt: Int = 0) {
     if (batteryReceiverRegistered) return
     val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -599,5 +633,8 @@ internal fun Engine.registerBatteryReceiver(ctx: Context) {
         log(ctx, LogCat.BOOT, "battery receiver registered")
     } catch (t: Throwable) {
         log(ctx, LogCat.BOOT, "battery receiver not ready (${t.javaClass.simpleName})")
+        if (attempt < 30) {
+            handler.postDelayed({ registerBatteryReceiver(ctx, attempt + 1) }, 2_000L)
+        }
     }
 }

@@ -39,14 +39,18 @@ internal fun Engine.prewarm(pkg: String) {
     val cfg = if (owner == null) raw else raw.forClient(owner.vpnPackage, owner.id)
     if (!cfg.enabled || !cfg.hasAnyClient()) return
     if (pkg == cfg.vpnPackage || pkg == BuildConfig.APPLICATION_ID) return
+    // 同时进了目标名单和「打开即关闭」名单时，关闭名单优先，别提前把 VPN 拉起来
+    if (pkg in raw.offTargets) return
     // 开机早期注册的网络回调可能一直没来，这里按当下网络补一次判断：
     // 否则 lastTransport 是 0、wifiSuppressed 还是初始的 false，Wi-Fi 规则等于没配。
     probeNetwork(ctx)
     refreshWifiSuppression(ctx, raw)
+    refreshSchedule(ctx, raw)
     // 手动关闭只压住被关的那一组：prewarm 的是另一组的应用就照常探
     val offBlocked = userOff && (userOffRule == null || userOffRule == owner?.id.orEmpty())
     if (automationPaused || offBlocked || wifiSuppressed || offAppForeground != null) return
     if (screenOffActive) return
+    if (batteryLow || isChargeOnlyActive(raw) || scheduleBlocksAutoStart(raw)) return
     if (!isNetworkAllowed(cfg, pkg)) return
     // 已经连着就不用插手，resumed 之后走正常流程
     if (hasVpnTransport(ctx)) return

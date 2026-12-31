@@ -124,6 +124,11 @@ internal fun Engine.resumePendingSwitch(ctx: Context) {
     } ?: return
     if (rule.vpnPackage.isEmpty()) return
     if (!cfg.enabled || automationPaused || screenOffActive || wifiSuppressed) return
+    // 等关闭确认的这一两秒里时段窗口/电量/「打开即关闭」前台都可能变了，必须重新过闸门
+    refreshSchedule(ctx, cfg)
+    if (offAppForeground != null || batteryLow || isChargeOnlyActive(cfg) ||
+        scheduleBlocksAutoStart(cfg)
+    ) return
     // 现场重新算一遍命中的是谁，而不是拼接「前台 / 存活目标 / SSID」三种条件：
     // 判定顺序（组内 Wi-Fi 优先、前台压过往后台的进程）就在这里，重写一遍迟早会走岔。
     // 命中组已经换人（或者回到没有组的界面）就说明用户不需要这次切换了。
@@ -136,6 +141,12 @@ internal fun Engine.resumePendingSwitch(ctx: Context) {
         )
         return
     }
+    val effective = cfg.forClient(rule.vpnPackage, rule.id)
+    val targets = if (nowHit == null) aliveTargets else nowHit.matched.toSet()
+    if (!anyTargetAllowedOnNetwork(effective, targets)) {
+        log(ctx, LogCat.START, "switch to ${groupTag(rule)} dropped: 当前网络类型已关闭")
+        return
+    }
     // 包名以配置里最新的为准：等待期间用户可能把这一组的客户端换掉了
     log(ctx, LogCat.START, "switch: starting ${rule.vpnPackage} (${groupTag(rule)})")
     // 连上时由 ensureVpn 取走这句话。放在这里而不是 requestSwitch：那会儿隧道刚断，
@@ -144,7 +155,7 @@ internal fun Engine.resumePendingSwitch(ctx: Context) {
     switchToastAt = now
     switchInProgress = true
     try {
-        ensureVpn(ctx, cfg.forClient(rule.vpnPackage, rule.id), rule = rule)
+        ensureVpn(ctx, effective, rule = rule)
     } finally {
         switchInProgress = false
     }

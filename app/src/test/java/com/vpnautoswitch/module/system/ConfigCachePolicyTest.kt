@@ -51,4 +51,15 @@ class ConfigCachePolicyTest {
     fun `a config with only targets is usable`() {
         assertTrue(ConfigCachePolicy.isUsable(Config(targets = setOf("com.twitter.android"))))
     }
+
+    @Test
+    fun `a config with only rule groups is usable`() {
+        val rule = com.vpnautoswitch.module.VpnRule(
+            id = "g1",
+            vpnPackage = "com.example.work",
+            targets = setOf("com.example.docs"),
+        )
+        // 只配了规则组、没配默认客户端：也是合法配置，镜像不能当成空配置丢掉
+        assertTrue(ConfigCachePolicy.isUsable(Config(rules = listOf(rule))))
+    }
 }

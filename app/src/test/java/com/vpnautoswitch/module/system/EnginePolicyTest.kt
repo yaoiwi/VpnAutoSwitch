@@ -1292,4 +1292,14 @@ class EnginePolicyTest {
         // 时钟回拨不当作到点，重新以当前时刻为起点
         assertEquals(500L to false, advanceBackgroundClose(true, false, 500L, 1_000L, 10_000L))
     }
+
+    @Test
+    fun `schedule outside window blocks automatic start`() {
+        // 开着「离开即断开」且不在窗口内：必须挡住所有自动开启入口
+        assertTrue(scheduleBlocksAutoStart(scheduleEnabled = true, scheduleOffOutside = true, inWindow = false))
+        // 在窗口内、或没开「离开即断开」、或时段功能关闭都不挡
+        assertFalse(scheduleBlocksAutoStart(scheduleEnabled = true, scheduleOffOutside = true, inWindow = true))
+        assertFalse(scheduleBlocksAutoStart(scheduleEnabled = true, scheduleOffOutside = false, inWindow = false))
+        assertFalse(scheduleBlocksAutoStart(scheduleEnabled = false, scheduleOffOutside = true, inWindow = false))
+    }
 }

@@ -284,6 +284,8 @@ internal fun Engine.handleNetworkChanged() {
     refreshSchedule(ctx, cfg)
     if (!cfg.enabled) return
     if (automationPaused && !expirePauseIfDue(ctx)) return
+    // 锁屏断开后保持断开，直到解锁；网络变化不能绕过它把 VPN 拉回来
+    if (screenOffActive) return
 
     // 指定 Wi-Fi 规则优先于「网络类型总开关」
     val hit = refreshWifiSuppression(ctx, cfg)
@@ -330,6 +332,16 @@ internal fun Engine.handleNetworkChanged() {
         turnOff("left wifi-on network")
         return
     }
+    // 全局时段「只在这个时段用」：窗口外一律保持断开，压过 Wi-Fi / 目标应用等开启条件
+    if (scheduleBlocksAutoStart(cfg)) {
+        if (isVpnOn(ctx)) {
+            log(ctx, LogCat.NET, "outside schedule window -> turn off")
+            turnOff("outside schedule window")
+        }
+        return
+    }
+    // 「打开即关闭」的应用在前台时任何自动开启都不做，等它退出或目标应用回到前台
+    if (offAppForeground != null) return
     val ssid = currentSsid
     // 连上某个 Wi-Fi 可能是「切到另一组」的理由：旁路由组只配了 Wi-Fi，没配应用。
     // cfg 换成命中组的等效配置，下面的 targets / wifiOn / 客户端都跟着变
@@ -371,6 +383,38 @@ internal fun Engine.handleNetworkChanged() {
             }
             SwitchDecision.NONE -> Unit
         }
+        ensureVpn(ctx, effective, rule = group?.rule)
+        startWatchdog()
+        return
+    }
+
+    // 时段窗口 / 强制规则组 / 规则组时段是「没有目标应用也该开」的环境触发：
+    // 网络切换是常见的恢复点（开机解锁、离开 Wi-Fi 关网络后切回），
+    // 以前这里只处理 Wi-Fi 规则和目标应用，环境触发要等看门狗下一拍甚至根本没人叫醒
+    if (hasIdleTrigger(cfg)) {
+        if (!isNetworkAllowed(effective)) {
+            if (isVpnOn(ctx)) {
+                log(ctx, LogCat.NET, "idle trigger matched, network type disabled -> turn off")
+                turnOff("network type disabled")
+            } else {
+                log(ctx, LogCat.DIAG, "network type disabled, skip idle trigger")
+            }
+            return
+        }
+        when (maybeSwitch(ctx, group?.rule ?: cfg.defaultRule(), isVpnOn(ctx), cfg)) {
+            SwitchDecision.STARTED, SwitchDecision.UNKNOWN -> {
+                startWatchdog()
+                return
+            }
+            SwitchDecision.DEFERRED -> {
+                log(ctx, LogCat.NET, "switch to ${effective.vpnPackage} postponed by cooldown")
+                startWatchdog()
+                return
+            }
+            SwitchDecision.NONE -> Unit
+        }
+        log(ctx, LogCat.NET, "idle trigger -> turn on")
+        offToken++
         ensureVpn(ctx, effective, rule = group?.rule)
         startWatchdog()
         return

@@ -48,7 +48,10 @@ internal fun Engine.watchdogTick() {
         refreshSchedule(ctx, raw)
         val batteryChanged = refreshBattery(ctx, raw)
         if (batteryChanged && (batteryLow || isChargeOnlyActive(raw))) {
+            // turnOff 会停掉看门狗，但电量压制期间要留一条慢速对账线：
+            // 广播丢了/ROM 不发货时还能靠它读到恢复，不然会一直卡在断开状态
             reactToBatteryChange(ctx, true, raw)
+            watchdogRunning = true
             handler.postDelayed(watchdog, RECONCILE_INTERVAL_MS)
             return
         }
@@ -104,10 +107,16 @@ internal fun Engine.watchdogTick() {
     if (leavingWifiOff) {
         val group = ruleHit(raw)
         val effective = if (group == null) raw else raw.forClient(group.rule.vpnPackage, group.rule.id)
-        log(ctx, LogCat.NET, "left wifi-off network -> turn on")
-        ensureVpn(ctx, effective, rule = group?.rule)
-        startWatchdog()
-        return
+        val targets = if (group == null) aliveTargets else group.matched.toSet()
+        // 离开关闭网络后的恢复同样要尊重时段、网络类型与手动关闭：否则在「只在这个时段用」
+        // 的窗口外、或移动数据被关掉时切一下网络就把 VPN 拉起来了
+        val allowed = !scheduleBlocksAutoStart(raw) && anyTargetAllowedOnNetwork(effective, targets)
+        if (allowed) {
+            log(ctx, LogCat.NET, "left wifi-off network -> turn on")
+            ensureVpn(ctx, effective, rule = group?.rule)
+            startWatchdog()
+            return
+        }
     }
 
     if (wifiSuppressed) {

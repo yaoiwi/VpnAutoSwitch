@@ -160,7 +160,11 @@ internal fun Engine.handleForeground(pkg: String) {
         SwitchDecision.NONE -> Unit
     }
 
-    if (isNetworkAllowed(cfg, pkg)) {
+    // 后台/锁屏之后，新一轮规则窗口也可能被「只在这个时段用」压着：此时别把 VPN 拉起来
+    val scheduleBlocked = scheduleBlocksAutoStart(cfg)
+    if (scheduleBlocked) {
+        log(ctx, LogCat.DIAG, "$pkg -> foreground, but outside schedule window keeps vpn off")
+    } else if (isNetworkAllowed(cfg, pkg)) {
         ensureVpn(ctx, cfg, pkg, owner)
     } else {
         log(ctx, LogCat.DIAG, "network type disabled, skip enabling")
@@ -185,11 +189,13 @@ internal fun Engine.logForeground(ctx: Context, pkg: String, freshOpen: Boolean)
 }
 
 internal fun Engine.handleProcessDied(pkg: String, detail: String? = null) {
-    if (automationPaused) return
+    // 「打开即关闭」的应用即使死在暂停期间也要清掉标记，否则恢复后它一直压在
+    // offAppForeground 上，看门狗会以为它还在前台而永远不恢复自动连接
     if (pkg == offAppForeground) {
         offAppForeground = null
         log(context(), "$pkg (off trigger) exited")
     }
+    if (automationPaused) return
     // 刚回到前台的进程不可能已经退出。AMS 清理上一轮残留 ProcessRecord 时也会回调
     // 这个入口，包名完全正确，只是死的是上一次的进程；Chrome 这类多进程应用每次
     // 从被杀状态拉起都会走一遍，日志里就是 launching 和 process died 挤在同一秒。
@@ -430,12 +436,16 @@ internal fun Engine.scheduleOff(ctx: Context?, reason: String, debounceMs: Long 
     handler.postDelayed({
         if (token != offToken) return@postDelayed
         val cfg = ConfigRepo.get(context)
-        val wifiOnActive = cfg.enabled && isWifiOnActive(cfg)
+        // 时段窗口、强制组、Wi-Fi 开启规则都算「没有目标也该保持连接」的触发条件；
+        // 以前这里只认 wifiOnActive，时段窗口里退出目标应用会把 VPN 关掉且不再恢复
+        refreshSchedule(context, cfg)
+        val keepActive = cfg.enabled && !wifiSuppressed &&
+            !scheduleBlocksAutoStart(cfg) && hasIdleTrigger(cfg)
         if (!shouldRunDelayedOff(
                 token,
                 offToken,
                 aliveTargets.isNotEmpty(),
-                wifiOnActive,
+                keepActive,
             )
         ) return@postDelayed
         turnOff(reason)

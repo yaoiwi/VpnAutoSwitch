@@ -16,6 +16,9 @@ object ModuleContract {
     /** 时段边界到点时由 AlarmManager 唤醒模块自身（只在 system_server 内部注册接收器） */
     const val ACTION_SCHEDULE_BOUNDARY = "com.vpnautoswitch.module.action.SCHEDULE_BOUNDARY"
 
+    /** 锁屏延时断开到点时由 AlarmManager 唤醒模块自身（只在 system_server 内部注册接收器） */
+    const val ACTION_SCREEN_OFF_TIMEOUT = "com.vpnautoswitch.module.action.SCREEN_OFF_TIMEOUT"
+
     /** 定时暂停的分钟数（Int）；也用于外部广播 EXTERNAL_PAUSE 指定暂停时长 */
     const val EXTRA_PAUSE_MINUTES = "pause_minutes"
 

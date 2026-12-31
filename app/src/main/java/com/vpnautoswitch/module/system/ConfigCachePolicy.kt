@@ -35,9 +35,13 @@ internal object ConfigCachePolicy {
         return now - savedAt <= maxAgeMs
     }
 
-    /** 镜像内容是否可以拿来当配置用：至少要能看出「用户配过」 */
+    /** 镜像内容是否可以拿来当配置用：至少要能看出「用户配过」（默认组或任一规则组配了客户端/目标） */
     fun isUsable(config: Config?): Boolean =
-        config != null && (config.vpnPackage.isNotEmpty() || config.targets.isNotEmpty())
+        config != null && (
+            config.vpnPackage.isNotEmpty() ||
+                config.targets.isNotEmpty() ||
+                config.rules.any { it.vpnPackage.isNotEmpty() || it.targets.isNotEmpty() }
+            )
 
     /**
      * 从镜像原文里取出配置 JSON。

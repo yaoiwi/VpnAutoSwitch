@@ -143,7 +143,7 @@ private fun Engine.resumeAutomation(ctx: Context) {
     } else {
         handleNetworkChanged()
     }
-    if (!cfg.enabled || cfg.vpnPackage.isEmpty()) {
+    if (!cfg.enabled || !cfg.hasAnyClient()) {
         // 配置本身已停用，不做额外动作
     } else if (aliveTargets.isEmpty() && autoSession &&
         !(hasIdleTrigger(cfg) && isNetworkAllowed(cfg))

@@ -176,6 +176,18 @@ internal fun isNetworkAllowed(transport: Int, allowWifi: Boolean, allowMobile: B
     }
 
 /**
+ * 全局时段配置成「只在这个时段用」且当前不在窗口内时，一切自动开启都必须被挡住。
+ *
+ * 引擎的多个事件入口（前台、网络、预热、解锁、切换接力）都要过同一道闸门，
+ * 以前有的入口漏了，会出现「窗口外打开目标应用先连一下、看门狗下一拍再断开」的抖动。
+ */
+internal fun scheduleBlocksAutoStart(
+    scheduleEnabled: Boolean,
+    scheduleOffOutside: Boolean,
+    inWindow: Boolean,
+): Boolean = scheduleEnabled && scheduleOffOutside && !inWindow
+
+/**
  * 带应用覆盖的网络判定。
  *
  * [mode] 为空表示跟随全局；`any` 无视全局开关——这是有意的：

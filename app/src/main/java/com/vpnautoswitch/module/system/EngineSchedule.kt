@@ -10,6 +10,10 @@ import com.vpnautoswitch.module.ModuleContract
 // 时段触发：仅在边界到点时精确重评估，平时由看门狗顺带刷新窗口状态。
 // 时段是「环境触发条件」，和指定 Wi-Fi 一样：窗口内没有目标应用也能开 VPN。
 
+/** 当前是否被全局时段「只在这个时段用」挡住（外面窗口且开启离开即断开） */
+internal fun Engine.scheduleBlocksAutoStart(cfg: Config): Boolean =
+    scheduleBlocksAutoStart(cfg.scheduleEnabled, cfg.scheduleOffOutside, scheduleInWindow)
+
 /** 当前是否处在时段开启窗口内（含配置开关） */
 internal fun Engine.isScheduleActive(cfg: Config): Boolean =
     cfg.scheduleEnabled && scheduleInWindow
@@ -154,6 +158,13 @@ internal fun Engine.onScheduleBoundary() {
         adjustScheduleTimer(ctx, cfg)
         return
     }
+    // 锁屏断开到点后保持断开，等用户解锁再恢复；时段边界不能绕过它把 VPN 拉回来
+    if (screenOffActive) {
+        adjustScheduleTimer(ctx, cfg)
+        return
+    }
+    // 休眠期间可能换了网络，命中「关闭 Wi-Fi」时按当下网络重算一次
+    refreshWifiSuppression(ctx, cfg)
 
     // 这一拍命中哪一组、有没有被压住，两个分支共用一份判断：
     // 手动关闭只压住被关的那一组（[userOffBlocks]），全局「离开时段就断开」
