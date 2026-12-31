@@ -57,4 +57,13 @@ class BatteryPolicyTest {
         assertTrue(BatteryPolicy.isCharging(0, 5, 2, 5))
         assertFalse(BatteryPolicy.isCharging(0, 3, 2, 5))
     }
+
+    @Test
+    fun `charge only blocks only when enabled, known and unplugged`() {
+        assertTrue(BatteryPolicy.isChargeOnlyBlocked(true, true, false))
+        assertFalse(BatteryPolicy.isChargeOnlyBlocked(true, true, true))
+        assertFalse(BatteryPolicy.isChargeOnlyBlocked(false, true, false))
+        // 读不到电量时不压制，避免刚开机误挡
+        assertFalse(BatteryPolicy.isChargeOnlyBlocked(true, false, false))
+    }
 }

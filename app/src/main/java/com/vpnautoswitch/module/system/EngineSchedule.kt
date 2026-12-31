@@ -12,7 +12,7 @@ internal fun Engine.isScheduleActive(cfg: Config): Boolean =
 
 /** 有没有任意一个「无目标也要开」的触发条件（Wi-Fi 开启规则 / 时段窗口） */
 internal fun Engine.hasIdleTrigger(cfg: Config): Boolean =
-    isWifiOnActive(cfg) || isScheduleActive(cfg)
+    isWifiOnActive(cfg) || isScheduleActive(cfg) || forcedRuleOrNull(cfg) != null
 
 /**
  * 重算当前窗口状态。由看门狗每拍调用，也在边界到点调用。
@@ -78,7 +78,7 @@ internal fun Engine.onScheduleBoundary() {
         val blocked = userOff || wifiSuppressed || offAppForeground != null
         if (!blocked && hasIdleTrigger(cfg)) {
             offToken++
-            val group = cfg.hitGroup(ruleProbe())
+            val group = ruleHit(cfg)
             val effective = if (group == null) cfg else cfg.forClient(group.rule.vpnPackage, group.rule.id)
             if (isNetworkAllowed(effective)) {
                 log(ctx, LogCat.NET, "schedule start window -> turn on")

@@ -9,6 +9,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Process
 import android.provider.Settings
@@ -152,6 +154,9 @@ class StatusNotifyReceiver : BroadcastReceiver() {
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)
                     .setContentIntent(openTarget(context, pkg))
+                    // 立即开关：当前连着就给「立即断开」，没连就给「立即连接」。
+                    // 广播发给 android（模块在 system_server 里注册了接收器）
+                    .addAction(quickToggleAction(context, vpnConnected(context)))
                     // 暂停联动的快捷入口：通知栏直接切，不用打开应用或找磁贴。
                     // 广播发给 android（模块在 system_server 里注册了接收器）
                     .addAction(togglePauseAction(context, paused))
@@ -165,6 +170,43 @@ class StatusNotifyReceiver : BroadcastReceiver() {
             } catch (t: Throwable) {
                 // 通知失败不能影响任何控制逻辑
             }
+        }
+
+        /**
+         * 通知上的「立即连接 / 立即断开」按钮。
+         *
+         * 系统里当前有没有 VPN transport 决定按钮方向和文案；点击后由模块立刻执行，
+         * 不依赖规则命中。连接后规则仍会接管后续联动。
+         */
+        private fun quickToggleAction(context: Context, connected: Boolean): Notification.Action {
+            val action = if (connected) {
+                ModuleContract.ACTION_MANUAL_OFF
+            } else {
+                ModuleContract.ACTION_MANUAL_ON
+            }
+            val intent = Intent(action).setPackage("android")
+            val pi = PendingIntent.getBroadcast(
+                context,
+                if (connected) 3 else 2,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            return Notification.Action.Builder(
+                null,
+                if (connected) L("立即断开") else L("立即连接"),
+                pi,
+            ).build()
+        }
+
+        /** 系统当前有没有 VPN 隧道（有 VPN transport 的网络即视为已连接） */
+        private fun vpnConnected(context: Context): Boolean = try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            cm.allNetworks.any { network ->
+                cm.getNetworkCapabilities(network)
+                    ?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+            }
+        } catch (t: Throwable) {
+            false
         }
 
         /**

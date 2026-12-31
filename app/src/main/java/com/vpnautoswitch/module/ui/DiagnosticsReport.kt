@@ -35,6 +35,12 @@ internal sealed class CheckAction {
 
     /** 滚到下面的运行日志 */
     data object OpenLog : CheckAction()
+
+    /** 打开系统的电池优化白名单列表 */
+    data object OpenBatteryOptimization : CheckAction()
+
+    /** 打开某个应用的通知设置页 */
+    data class OpenNotificationSettings(val pkg: String) : CheckAction()
 }
 
 internal data class CheckItem(
@@ -182,6 +188,7 @@ internal object DiagnosticsReport {
         checks += configSourceCheck(diagnostics, now)
         checks += failureCheck(diagnostics, now)
         checks += notificationCheck(config, diagnostics, now)
+        checks += appAliveCheck(diagnostics, config, now)
         checks += configCheck(config)
 
         return checks
@@ -451,5 +458,22 @@ internal object DiagnosticsReport {
                 )
             }
         }
+    }
+
+    /**
+     * 完整诊断包：全量日志报告 + 脱敏配置。
+     *
+     * 贴 issue 时用户往往只贴报告，维护者还得再要一次配置。这里把两份并进一个文本，
+     * 配置走 [Config.redactedForMirror]（去掉外部口令摘要与通知密钥），可以整体分享。
+     */
+    fun buildBundle(
+        diagnostics: Diagnostics,
+        config: Config,
+    ): String = buildString {
+        append(buildText(diagnostics, config, fullLog = true))
+        appendLine()
+        appendLine()
+        appendLine(L("脱敏配置（不含外部口令摘要与通知密钥）："))
+        append(config.redactedForMirror().toJson())
     }
 }

@@ -331,7 +331,7 @@ internal fun Engine.handleNetworkChanged() {
     val ssid = currentSsid
     // 连上某个 Wi-Fi 可能是「切到另一组」的理由：旁路由组只配了 Wi-Fi，没配应用。
     // cfg 换成命中组的等效配置，下面的 targets / wifiOn / 客户端都跟着变
-    val group = cfg.hitGroup(ruleProbe())
+    val group = ruleHit(cfg)
     val effective = if (group == null) cfg else cfg.forClient(group.rule.vpnPackage, group.rule.id)
     val targets = if (group == null) aliveTargets else group.matched.toSet()
 

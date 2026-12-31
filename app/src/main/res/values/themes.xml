@@ -2,4 +2,10 @@
 <resources>
     <!-- Compose 界面：Activity 只需要一个无 ActionBar 的窗口，配色全部交给 Miuix -->
     <style name="Theme.VpnAutoSwitch" parent="@android:style/Theme.DeviceDefault.NoActionBar" />
+
+    <!-- 磁贴长按菜单：浮在快捷设置面板上的小对话框，不占满全屏 -->
+    <style name="Theme.VpnAutoSwitch.TileDialog" parent="@android:style/Theme.DeviceDefault.Dialog">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
+    </style>
 </resources>

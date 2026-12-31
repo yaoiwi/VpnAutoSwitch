@@ -93,7 +93,7 @@ internal fun LazyListScope.settingsToolsSections(p: SettingsSectionParams) {
             SettingsActionWithArrow(
                 title = L("Tasker / MacroDroid 控制"),
                 icon = MiuixIcons.Notes,
-                summary = if (p.state.config.externalToken.isEmpty()) {
+                summary = if (p.state.config.externalTokenHash.isEmpty()) {
                     L("未启用 · 设口令后可用外部广播开关 VPN")
                 } else {
                     L("已启用 · 外部广播需带匹配口令")
@@ -256,6 +256,16 @@ internal fun LazyListScope.settingsToolsSections(p: SettingsSectionParams) {
                         is CheckAction.OpenAppDetails -> {
                             if (!p.state.openAppDetails(action.pkg)) {
                                 Toast.makeText(p.context, L("打不开应用信息"), Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        CheckAction.OpenBatteryOptimization -> {
+                            if (!p.state.openBatteryOptimization()) {
+                                Toast.makeText(p.context, L("打不开电池优化设置"), Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        is CheckAction.OpenNotificationSettings -> {
+                            if (!p.state.openNotificationSettings(action.pkg)) {
+                                Toast.makeText(p.context, L("打不开通知设置"), Toast.LENGTH_SHORT).show()
                             }
                         }
                     }

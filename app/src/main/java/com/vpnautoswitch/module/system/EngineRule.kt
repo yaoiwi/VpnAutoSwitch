@@ -3,6 +3,7 @@ package com.vpnautoswitch.module.system
 import android.content.Context
 import android.os.SystemClock
 import com.vpnautoswitch.module.Config
+import com.vpnautoswitch.module.VpnRule
 import de.robv.android.xposed.XposedBridge
 
 // 规则描述与运行时快照：只描述状态，不参与控制决策
@@ -77,6 +78,45 @@ internal fun Engine.ruleProbe(): RuleProbe = RuleProbe(
 )
 
 /**
+ * 手动指定的规则组对应的 [VpnRule]。
+ *
+ * - null 表示自动匹配（没有手动指定，或指定的组已被删除 / 停用）
+ * - 返回 id 为空串的默认组表示强制默认组
+ *
+ * 指定的组失效时会顺手把 [forcedRuleId] 清掉，避免界面显示「切到了某组」却一直没生效。
+ */
+internal fun Engine.forcedRuleOrNull(cfg: Config): VpnRule? {
+    val forced = forcedRuleId ?: return null
+    if (forced.isEmpty()) return cfg.defaultRule()
+    val rule = cfg.rules.firstOrNull { it.id == forced && it.enabled && it.vpnPackage.isNotEmpty() }
+    if (rule == null) {
+        forcedRuleId = null
+        return null
+    }
+    return rule
+}
+
+/**
+ * 这一拍驱动引擎的组命中。有手动指定的组时以它为准，否则走自动匹配。
+ *
+ * 强制默认组返回 null（顶层配置就是它的等效配置），由调用方走默认组逻辑；
+ * 判定的「该开」由 [hasIdleTrigger] 与 [judge] 的 forced 分支保证。
+ */
+internal fun Engine.ruleHit(cfg: Config): GroupHit? {
+    if (forcedRuleId == null) return cfg.hitGroup(ruleProbe())
+    val rule = forcedRuleOrNull(cfg)
+    if (rule == null) return cfg.hitGroup(ruleProbe())
+    if (rule.id.isEmpty()) return null
+    val fg = lastForeground
+    val matched = if (fg != null && fg in rule.targets) {
+        listOf(fg)
+    } else {
+        rule.targets.filter { it in aliveTargets }
+    }
+    return GroupHit(rule, REASON_FORCED, matched)
+}
+
+/**
  * 手动关闭还压不压得住这一拍。
  *
  * [Engine.userOffRule] 为空（单组时代、或用户关的是默认组）时压住全部；
@@ -113,6 +153,11 @@ internal fun Engine.judge(cfg: Config, ctx: Context?): RuleVerdict {
         return verdict("batteryLow", "电量 ${batteryLevel}% 偏低，保持断开")
     }
     excluded += "低电量"
+    // 「仅充电时自动连接」：未插电时压过一切开启规则，插电后恢复
+    if (isChargeOnlyActive(cfg)) {
+        return verdict("chargeOnly", "未在充电，仅充电时自动连接")
+    }
+    excluded += "仅充电"
     // 时段窗口外强制断开：和「打开即关闭」同级，压过一切开启规则
     if (cfg.scheduleEnabled && cfg.scheduleOffOutside && !scheduleInWindow) {
         return verdict("scheduleOff", "当前不在时段开启窗口内")
@@ -124,7 +169,7 @@ internal fun Engine.judge(cfg: Config, ctx: Context?): RuleVerdict {
     excluded += "打开即关闭"
 
     // 哪一组在驱动这一拍。组里网络命中本来就排在应用命中之前，见 [Config.hitGroup]
-    val hit = cfg.hitGroup(ruleProbe())
+    val hit = ruleHit(cfg)
 
     // 「指定 Wi-Fi 开 VPN」压过目标应用：组的 Wi-Fi 规则和默认组的都算
     if (hit?.reason == REASON_WIFI) {
@@ -160,6 +205,15 @@ internal fun Engine.judge(cfg: Config, ctx: Context?): RuleVerdict {
         return verdict("userOff", "已手动关闭，等待重新打开目标应用")
     }
     excluded += "手动关闭"
+    // 已通过上面的网络 / 手动关闭闸门：手动指定的组（含默认组）直接算目标命中
+    if (forcedRuleId != null) {
+        val forcedName = when {
+            forcedRuleId == "" -> "默认组"
+            else -> cfg.rules.firstOrNull { it.id == forcedRuleId }
+                ?.let { groupTag(it) } ?: "默认组"
+        }
+        return verdict("target", "已手动切换到$forcedName")
+    }
     if (hit != null && hit.matched.isNotEmpty()) {
         val sample = hit.matched.take(3).joinToString("、")
         val more = if (hit.matched.size > 3) " 等 ${hit.matched.size} 个" else ""
@@ -183,7 +237,7 @@ internal fun Engine.publishRuntime(ctx: Context?) {
         // 这一拍实际该用哪个客户端。多组时顶层 cfg.vpnPackage 只是默认组的：
         // 通知栏的图标、点开的应用、诊断里查的包都得跟着命中组走，否则两个组
         // 用不同客户端时，显示的永远是默认组那个
-        val driving = cfg.hitGroup(ruleProbe())
+        val driving = ruleHit(cfg)
             ?.let { cfg.forClient(it.rule.vpnPackage, it.rule.id) }
             ?: cfg.forClient(activePkg, activeRuleId)
         // 通知自己按「规则 + 连接状态」去重，成本只有一次 Settings 读取；
@@ -195,7 +249,14 @@ internal fun Engine.publishRuntime(ctx: Context?) {
         )
         // 对外的状态广播独立于通知开关：Tasker / MacroDroid 靠它触发自动化
         StatusNotification.broadcastState(
-            context, isVpnOnForDisplay(context), rule, connectedSince(),
+            context,
+            isVpnOnForDisplay(context),
+            rule,
+            connectedSince(),
+            paused = automationPaused,
+            extended = cfg.externalTokenHash.isNotEmpty(),
+            pkg = driving.vpnPackage,
+            reason = detail,
         )
 
         // 「命中了规则但没连上」时才有必要解释卡在哪。其余时候不去查包和设置，

@@ -26,6 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -116,6 +119,7 @@ internal fun SelfCheckDialog(
                                             .padding(top = 6.dp)
                                             .clip(RoundedCornerShape(8.dp))
                                             .background(colors.primary.copy(alpha = 0.10f))
+                                            .semantics { role = Role.Button }
                                             .clickable { onAction(action) }
                                             .padding(horizontal = 10.dp, vertical = 4.dp),
                                     )
@@ -130,7 +134,7 @@ internal fun SelfCheckDialog(
             }
 
             Spacer(modifier = Modifier.height(8.dp))
-            // 五个按钮排成两行。第一行是「拿报告」的三个动作，第二行是「去修 / 关掉」，
+            // 七个按钮分三行：第一行拿报告，第二行重测 / 看日志 / 打开管理器，第三行关闭。
             // 每列等宽，窄屏上也不会互相挤压。
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -162,10 +166,14 @@ internal fun SelfCheckDialog(
                     modifier = Modifier.weight(1f),
                 )
                 AppButton(
-                    text = L("重新检测"),
+                    // 包含全部日志与脱敏配置，给维护者排查用
+                    text = L("完整诊断包"),
                     onClick = {
-                        state.refreshDiagnostics()
-                        Toast.makeText(context, L("已重新检测"), Toast.LENGTH_SHORT).show()
+                        shareText(
+                            context,
+                            L("VpnAutoSwitch 诊断包"),
+                            DiagnosticsReport.buildBundle(state.diagnostics, state.config),
+                        )
                     },
                     modifier = Modifier.weight(1f),
                 )
@@ -176,6 +184,14 @@ internal fun SelfCheckDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                AppButton(
+                    text = L("重新检测"),
+                    onClick = {
+                        state.refreshDiagnostics()
+                        Toast.makeText(context, L("已重新检测"), Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.weight(1f),
+                )
                 AppButton(
                     // 它是跳转不是导出：名字得带动作，不然会被当成复制按钮，点了就在等 toast
                     text = L("看全部日志"),
@@ -198,12 +214,13 @@ internal fun SelfCheckDialog(
                     },
                     modifier = Modifier.weight(1f),
                 )
-                AppButton(
-                    text = L("关闭"),
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
-                )
             }
+            Spacer(modifier = Modifier.height(8.dp))
+            AppButton(
+                text = L("关闭"),
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
@@ -214,6 +231,8 @@ private fun actionLabel(action: CheckAction): String = when (action) {
     CheckAction.OpenLsposed -> L("打开 LSPosed")
     CheckAction.OpenClientAdapter -> L("去客户端适配")
     CheckAction.OpenLog -> L("查看日志")
+    CheckAction.OpenBatteryOptimization -> L("去电池优化设置")
+    is CheckAction.OpenNotificationSettings -> L("打开通知设置")
 }
 
 private fun statusLabel(status: CheckStatus): String = when (status) {

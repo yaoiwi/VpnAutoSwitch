@@ -4,6 +4,7 @@ import com.vpnautoswitch.module.BuildConfig
 import com.vpnautoswitch.module.Config
 import com.vpnautoswitch.module.system.HookCounts
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -194,5 +195,95 @@ class DiagnosticsReportTest {
         assertTrue(text.contains("Hook：startActivity=1"))
         assertTrue(text.contains("配置来源：镜像"))
         assertTrue(text.contains("[WARN] 配置来源"))
+    }
+
+    private fun aliveCheck(
+        ignoreBattery: Boolean = true,
+        restricted: Boolean = false,
+        notifyPermission: Boolean = true,
+        statusNotification: Boolean = false,
+        lastExitReason: String = "",
+        lastExitAt: Long = 0L,
+    ) = DiagnosticsReport.buildChecks(
+        diagnostics = Diagnostics(
+            ignoringBatteryOptimizations = ignoreBattery,
+            backgroundRestricted = restricted,
+            notifyPermission = notifyPermission,
+            lastExitReason = lastExitReason,
+            lastExitAt = lastExitAt,
+        ),
+        config = Config(
+            vpnPackage = "com.example.vpn",
+            statusNotification = statusNotification,
+        ),
+    ).first { it.title == "本应用后台存活" }
+
+    @Test
+    fun `app alive check passes when battery is ignored and background is free`() {
+        val check = aliveCheck()
+        assertEquals(CheckStatus.OK, check.status)
+        assertTrue(check.detail.contains("电池优化：已忽略"))
+    }
+
+    @Test
+    fun `missing battery whitelist warns and links to battery settings`() {
+        val check = aliveCheck(ignoreBattery = false)
+        assertEquals(CheckStatus.WARN, check.status)
+        assertEquals(CheckAction.OpenBatteryOptimization, check.action)
+        assertTrue(check.detail.contains("未加入白名单"))
+    }
+
+    @Test
+    fun `background restriction warns and links to app details`() {
+        val check = aliveCheck(restricted = true)
+        assertEquals(CheckStatus.WARN, check.status)
+        assertEquals(CheckAction.OpenAppDetails(BuildConfig.APPLICATION_ID), check.action)
+        assertTrue(check.detail.contains("已限制本应用的后台活动"))
+    }
+
+    @Test
+    fun `missing notification permission only matters when status notification is on`() {
+        val off = aliveCheck(notifyPermission = false, statusNotification = false)
+        assertEquals(CheckStatus.OK, off.status)
+        val on = aliveCheck(notifyPermission = false, statusNotification = true)
+        assertEquals(CheckStatus.WARN, on.status)
+        assertEquals(CheckAction.OpenNotificationSettings(BuildConfig.APPLICATION_ID), on.action)
+        assertTrue(on.detail.contains("通知权限：未授权"))
+    }
+
+    @Test
+    fun `recent force stop is called out but an old one is only noted`() {
+        val recent = aliveCheck(
+            lastExitReason = "user_stopped",
+            lastExitAt = now - 5 * 60_000L,
+        )
+        assertEquals(CheckStatus.WARN, recent.status)
+        assertTrue(recent.detail.contains("被手动强行停止"))
+
+        val old = aliveCheck(
+            lastExitReason = "user_stopped",
+            lastExitAt = now - 3 * 60 * 60_000L,
+        )
+        assertEquals(CheckStatus.OK, old.status)
+        assertTrue(old.detail.contains("被手动强行停止"))
+    }
+
+    @Test
+    fun `diagnostic bundle appends redacted config without secrets`() {
+        val hash = com.vpnautoswitch.module.ExternalTokens.hash("secret-token")
+        val text = DiagnosticsReport.buildBundle(
+            diagnostics = Diagnostics(log = "line-1\nline-2"),
+            config = Config(
+                vpnPackage = "com.example.vpn",
+                externalTokenHash = hash,
+                notifyKey = "notify-secret-key",
+            ),
+        )
+        assertTrue(text.contains("完整日志"))
+        assertTrue(text.contains("脱敏配置"))
+        assertFalse(text.contains(hash))
+        assertFalse(text.contains("notify-secret-key"))
+        assertFalse(text.contains("extTokenHash"))
+        assertFalse(text.contains("nkey"))
     }
 }

@@ -1,11 +1,14 @@
 package com.vpnautoswitch.module.ui
 
 import android.Manifest
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import com.vpnautoswitch.module.BuildConfig
 import com.vpnautoswitch.module.Config
@@ -118,6 +121,18 @@ data class Diagnostics(
      * 固定成 service 时模块不会走外部控制兜底，失败信息里要据此给出不同的建议。
      */
     val clientMode: String = "",
+    /** 本应用是否已加入电池优化白名单（忽略电池优化） */
+    val ignoringBatteryOptimizations: Boolean = false,
+    /** 系统是否限制了本应用的后台活动（API 28+） */
+    val backgroundRestricted: Boolean = false,
+    /**
+     * 本应用上一次进程结束的原因：user_stopped / low_memory / crash / anr / killed，空表示未知。
+     *
+     * 只有 system_server 侧的心跳不受本应用进程影响；配置镜像、状态通知和自检都靠本应用，
+     * 被强停或后台杀掉之后这些会停摆，所以单拎出来给用户看。
+     */
+    val lastExitReason: String = "",
+    val lastExitAt: Long = 0L,
 ) {
     companion object {
 
@@ -248,7 +263,51 @@ data class Diagnostics(
                 } catch (t: Throwable) {
                     ""
                 },
+                ignoringBatteryOptimizations = try {
+                    val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+                    pm.isIgnoringBatteryOptimizations(context.packageName)
+                } catch (t: Throwable) {
+                    false
+                },
+                backgroundRestricted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    try {
+                        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                        am.isBackgroundRestricted
+                    } catch (t: Throwable) {
+                        false
+                    }
+                } else {
+                    false
+                },
+                lastExitReason = lastExit(context)?.first.orEmpty(),
+                lastExitAt = lastExit(context)?.second ?: 0L,
             )
+        }
+
+        /**
+         * 本应用上一次进程退出的原因与时间（API 30+）。
+         *
+         * 读自己的退出历史不需要权限；低版本没有这个接口，返回 null，界面当作未知处理。
+         */
+        private fun lastExit(context: Context): Pair<String, Long>? {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+            return try {
+                val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                val info = am.getHistoricalProcessExitReasons(context.packageName, 0, 1).firstOrNull()
+                    ?: return null
+                val reason = when (info.reason) {
+                    ApplicationExitInfo.REASON_USER_REQUESTED -> "user_stopped"
+                    ApplicationExitInfo.REASON_LOW_MEMORY -> "low_memory"
+                    ApplicationExitInfo.REASON_CRASH,
+                    ApplicationExitInfo.REASON_CRASH_NATIVE -> "crash"
+                    ApplicationExitInfo.REASON_ANR -> "anr"
+                    ApplicationExitInfo.REASON_SIGNALED -> "killed"
+                    else -> ""
+                }
+                if (reason.isEmpty()) null else reason to info.timestamp
+            } catch (t: Throwable) {
+                null
+            }
         }
 
         private fun readJson(

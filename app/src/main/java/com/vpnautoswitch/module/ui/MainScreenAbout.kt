@@ -87,12 +87,11 @@ import top.yukonga.miuix.kmp.utils.overScrollVertical
 private const val REPO_URL = "https://github.com/yaoiwi/VpnAutoSwitch"
 private const val DEV_URL = "https://github.com/yaoiwi"
 
-private val CHANGELOG_TIPS =
-    L("2.0.3：安全加固——配置 provider 与系统镜像不再泄漏外部控制口令，provider 仅允许本应用与 system_server 读取；Android 14 以下状态通知广播增加共享密钥签名校验，防止伪造通知。快捷磁贴标题与副标题也跟随应用内语言，切换语言即时刷新；通知权限被拒时回弹开关并提示；清理 Lint 告警、升级依赖并拆分大文件。\\n") +
-    L("2.0.2：英文界面补全常驻状态通知与模块侧提示——通知标题与正文、通知渠道、暂停/恢复按钮，以及 VPN 开关和规则组切换的 Toast 都会跟随语言；主页状态轮询改为仅前台运行，首屏与配置写入改为异步，导出配置不再包含外部控制口令。\\n") +
-    L("2.0.1：英文界面补全「一键自检」与诊断报告——检查项、一句话结论、规则说明、卡点、失败归因、首页状态卡和日志分类标签都会随语言切换；模块写入的运行日志仍保持中文，便于对照排查。\\n")
+private val CHANGELOG_TIPS: String
+    get() = AppChangelog.recent(3)
 
-private val ACK_TIPS =
+private val ACK_TIPS: String
+    get() =
     L("本模块的实现离不开这些开源项目，在此致谢：\n\n") +
         "HyperIsland\nMIT License · © 2026 1812z\n" +
         L("液态玻璃导航栏、Lens 折射着色器、模糊顶栏与页面骨架参考 / 移植自 3.2.1（MIT 时期版本）；") +
@@ -115,12 +114,14 @@ private val ACK_TIPS =
         L("Settings.Secure、ActivityManager、PackageManager 等系统接口。\n") +
         "source.android.com"
 
-private val PRIVACY_TIPS =
+private val PRIVACY_TIPS: String
+    get() =
     L("本模块完全离线运行：不联网、不收集、不上传任何数据。\n") +
         L("配置只保存在本机（SharedPreferences）；运行日志、心跳和状态快照只写入系统 Settings.Secure，") +
         L("用于你在应用内排查问题，可随时一键清空日志。")
 
-private val USAGE_TIPS =
+private val USAGE_TIPS: String
+    get() =
     L("1. 在 LSPosed 中启用本模块，作用域只勾选「系统框架」，然后重启手机。\n") +
         L("2. 在「应用」页选择目标应用、默认 VPN 客户端；需要反向联动时再选「打开时关闭 VPN」的列表。\n") +
         L("3. 打开目标应用 → 自动连接 VPN；从最近任务里划掉它 → 自动断开（默认即使进程还在）。\n") +

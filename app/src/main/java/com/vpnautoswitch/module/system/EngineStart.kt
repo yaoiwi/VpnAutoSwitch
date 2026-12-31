@@ -80,6 +80,8 @@ internal fun Engine.ensureVpn(
     if (screenOffActive) return
     // 低电量压制期间不自动连 VPN：电量回升或插上充电器后解除，看门狗下一拍自然恢复
     if (batteryLow) return
+    // 「仅充电时自动连接」：未插电期间同样不自动连，插上充电器后下一拍恢复
+    if (isChargeOnlyActive(cfg)) return
     // 任何新的授权开启意图都让此前排队的关闭验证链失效
     offGeneration++
     // 关闭链还在跑的时候来了开启意图：多半是「划掉目标应用 A，切到目标应用 B」。

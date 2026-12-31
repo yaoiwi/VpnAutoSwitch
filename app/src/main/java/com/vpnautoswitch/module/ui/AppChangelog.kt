@@ -1,0 +1,74 @@
+package com.vpnautoswitch.module.ui
+
+/**
+ * 应用内「关于 → 更新日志」的数据源。
+ *
+ * 以前文案同时写在 [MainScreenAbout] 的拼接串和 [L10n] 的翻译表里，改一条要改两处，
+ * 还出现过把换行符写成字面 `\n`、界面直接显示反斜杠 n 的问题。现在只维护这一份，
+ * 中英文并排，渲染时按当前语言取；条目之间用真正的换行拼接。
+ */
+internal object AppChangelog {
+
+    data class Entry(val version: String, val zh: String, val en: String)
+
+    val entries: List<Entry> = listOf(
+        Entry(
+            "2.1.0",
+            "2.1.0：外部控制增强——口令只存摘要，新增主动查询、暂停/恢复与切换规则组广播，状态广播补充客户端与规则字段；" +
+                "常驻通知与磁贴长按菜单可直接开关 VPN、切换规则组；新增「仅在充电时自动连接」，退出后断开等待时间可调；" +
+                "自检补充本应用后台状态，新增一键分享诊断包与单组规则导出；更新日志改为单一数据源并修复多余换行符。",
+            "2.1.0: External control upgrades — tokens are stored as digests only; new broadcasts to query, pause/resume and switch rule groups; state broadcasts add client and rule fields. " +
+                "The ongoing notification and the tile long-press menu can toggle the VPN and switch groups; added \"Connect only while charging\" and a configurable delay for disconnect-after-leaving; " +
+                "self-check now reports this app's background status, with one-tap sharing of a diagnostics bundle and single rule-group export; the in-app changelog moved to a single source and no longer shows literal newlines.",
+        ),
+        Entry(
+            "2.0.3",
+            "2.0.3：安全加固——配置 provider 与系统镜像不再泄漏外部控制口令，provider 仅允许本应用与 system_server 读取；" +
+                "Android 14 以下状态通知广播增加共享密钥签名校验，防止伪造通知。快捷磁贴标题与副标题也跟随应用内语言，切换语言即时刷新；" +
+                "通知权限被拒时回弹开关并提示；清理 Lint 告警、升级依赖并拆分大文件。",
+            "2.0.3: Security hardening — the config provider and the system mirror no longer expose the external control token, and the provider only serves this app and system_server; " +
+                "status notification broadcasts are signed with a shared key on Android 14 and below to prevent forged notifications. " +
+                "Quick Settings tile title and subtitle now follow the in-app language and refresh immediately on switch; denying notification permission reverts the toggle with a hint; " +
+                "Lint warnings cleaned, dependencies upgraded and large files split.",
+        ),
+        Entry(
+            "2.0.2",
+            "2.0.2：英文界面补全常驻状态通知与模块侧提示——通知标题与正文、通知渠道、暂停/恢复按钮，以及 VPN 开关和规则组切换的 Toast 都会跟随语言；" +
+                "主页状态轮询改为仅前台运行，首屏与配置写入改为异步，导出配置不再包含外部控制口令。",
+            "2.0.2: English UI now covers the ongoing status notification and module-side prompts — notification title/text, channel, Pause/Resume action, plus VPN on/off and rule-switch toasts all follow the language; " +
+                "the Home status poll now runs in the foreground only, first-screen loading and config writes are asynchronous, and exported configs no longer include the external control token.",
+        ),
+        Entry(
+            "2.0.1",
+            "2.0.1：英文界面补全「一键自检」与诊断报告——检查项、一句话结论、规则说明、卡点、失败归因、首页状态卡和日志分类标签都会随语言切换；" +
+                "模块写入的运行日志仍保持中文，便于对照排查。",
+            "2.0.1: English UI now covers Self-check and the diagnostics report — check items, verdicts, rule details, blockers, failure causes, the Home status card and log category tabs all follow the language; " +
+                "runtime logs written by the module stay in Chinese for troubleshooting.",
+        ),
+        Entry(
+            "2.0.0",
+            "2.0.0：退出后自动断开改成「全局总开关 + 生效应用名单」——设置页独立分类里打开总开关，再到「生效应用」列表勾选目标应用，只有勾选的应用退出后才断；" +
+                "未勾选（含从未设置过）的应用默认不生效，总开关关闭时一律不生效。旧版单应用覆盖里的开启项会自动迁入名单。" +
+                "注意这仍是实验性功能，依赖各 ROM 的进程分级实现，可能有误断、漏断等 bug，没有需要的用户最好不要开启。" +
+                "关于页环境光着色器改为独立实现，第三方许可全文见「关于 → 第三方许可全文」。",
+            "2.0.0: \"Disconnect after leaving\" now uses a global master switch plus an active-app list — turn on the switch in its own settings section, then tick target apps under Active apps; only ticked apps disconnect after leaving. " +
+                "Unticked apps (including never-configured ones) do nothing by default, and nothing works while the master switch is off. Enabled items from the old per-app override migrate into the list automatically. " +
+                "Note this is still experimental and depends on each ROM's process classification, so false or missed disconnects are possible; users without a real need should leave it off. " +
+                "The About-page ambient glow shader is now an independent implementation; see About → Third-party licenses for the full notices.",
+        ),
+        Entry(
+            "1.13.0",
+            "1.13.0：新增实验性「退出后自动断开」——目标应用退到后台、进程还活着时 10 秒后断开 VPN，分屏、小窗、画中画、前台服务仍算在场，切回来会取消；" +
+                "默认关闭，在「设置 → 退出后自动断开」开启并勾选生效应用。",
+            "1.13.0: added experimental \"Disconnect after leaving\" — when a target app goes to the background while its process stays alive, the VPN disconnects after 10 s; " +
+                "split screen, floating windows and picture-in-picture still count as in use, foreground services keep counting as present, and returning cancels it; " +
+                "off by default, enable under Settings → Disconnect after leaving and tick active apps.",
+        ),
+    )
+
+    /** 最近 [count] 条日志，按当前界面语言取；条目之间是真正的换行 */
+    fun recent(count: Int = 3): String {
+        val english = L10n.usesEnglish()
+        return entries.take(count).joinToString("\n") { if (english) it.en else it.zh }
+    }
+}

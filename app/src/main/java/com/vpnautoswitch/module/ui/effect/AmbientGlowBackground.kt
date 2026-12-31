@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
@@ -354,6 +355,12 @@ private data class AmbientGlowElement(
             stage = stage,
             alpha = alpha,
         )
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "AmbientGlow"
+        properties.set("animated", animated)
+        properties.set("surface", surface)
     }
 }
 

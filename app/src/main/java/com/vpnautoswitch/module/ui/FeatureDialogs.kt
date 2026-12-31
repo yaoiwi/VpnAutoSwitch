@@ -1,7 +1,11 @@
 package com.vpnautoswitch.module.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -19,12 +24,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.vpnautoswitch.module.Config
+import com.vpnautoswitch.module.ExternalTokens
 import com.vpnautoswitch.module.system.LaunchProbeRecord
 import com.vpnautoswitch.module.system.SchedulePolicy
 import java.util.Calendar
@@ -150,7 +161,7 @@ internal fun BatteryDialog(state: AppState, onDismiss: () -> Unit) {
     val colors = MiuixTheme.colorScheme
     val cfg = state.config
     var enabled by remember { mutableStateOf(cfg.batteryLowEnabled) }
-    var threshold by remember { mutableStateOf(cfg.batteryLowThreshold) }
+    var threshold by remember { mutableIntStateOf(cfg.batteryLowThreshold) }
 
     fun save() {
         state.save(
@@ -222,13 +233,22 @@ internal fun BatteryDialog(state: AppState, onDismiss: () -> Unit) {
 /**
  * Tasker / MacroDroid 外部控制口令。
  *
- * 留空即关闭。设置后第三方 App 发来的广播必须带 external_token extra 才会被转发。
+ * 留空表示不修改（首次设置时留空则保持关闭）。设置后第三方广播必须带 external_token
+ * extra 才会被转发；配置里只保存口令的 SHA-256 摘要，不回显原文。
  */
 @Composable
 internal fun ExternalControlDialog(state: AppState, onDismiss: () -> Unit) {
     val colors = MiuixTheme.colorScheme
-    var token by remember { mutableStateOf(state.config.externalToken) }
+    var token by remember { mutableStateOf("") }
+    var visible by remember { mutableStateOf(false) }
+    val hadToken = state.config.externalTokenHash.isNotEmpty()
     val context = LocalContext.current
+
+    fun copied() {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        cm.setPrimaryClip(ClipData.newPlainText("external_token", token.trim()))
+        Toast.makeText(context, L("口令已复制"), Toast.LENGTH_SHORT).show()
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -245,16 +265,71 @@ internal fun ExternalControlDialog(state: AppState, onDismiss: () -> Unit) {
             Spacer(Modifier.height(6.dp))
             Text(
                 L("设置一个口令后，Tasker / MacroDroid 发送广播即可开关 VPN。") +
-                    L("留空表示关闭，任何外部广播都不会被接受。"),
+                    L("口令为空时外部控制关闭，任何外部广播都不会被接受。") +
+                    L("口令只在本机保存摘要，不保存原文；设置后在下方输入新口令即可覆盖，留空保存则保持不变。"),
                 fontSize = 12.sp, color = colors.onSurfaceVariantSummary,
             )
             Spacer(Modifier.height(12.dp))
-            TextField(value = token, onValueChange = { token = it }, modifier = Modifier.fillMaxWidth())
+            TextField(
+                value = token,
+                onValueChange = { token = it },
+                modifier = Modifier.fillMaxWidth(),
+                visualTransformation = if (visible) {
+                    VisualTransformation.None
+                } else {
+                    PasswordVisualTransformation()
+                },
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (visible) L("隐藏口令") else L("显示口令"),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .semantics { role = Role.Button }
+                        .clickable { visible = !visible }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+                Text(
+                    text = L("复制口令"),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (token.isEmpty()) colors.onSurfaceVariantSummary else colors.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .semantics { role = Role.Button }
+                        .clickable(enabled = token.isNotEmpty()) { copied() }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+                if (hadToken) {
+                    Text(
+                        text = L("清除口令"),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.error,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .semantics { role = Role.Button }
+                            .clickable {
+                                state.save(state.config.copy(externalTokenHash = ""))
+                                Toast.makeText(context, L("已关闭外部控制"), Toast.LENGTH_SHORT).show()
+                                onDismiss()
+                            }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
             Spacer(Modifier.height(8.dp))
             Text(
-                L("广播：com.vpnautoswitch.module.action.EXTERNAL_ON / EXTERNAL_OFF\n") +
-                    L("extra：external_token = <上方口令>\n") +
-                    L("状态变化会发 com.vpnautoswitch.action.VPN_STATE_CHANGED（state_on / state_rule）。"),
+                L("广播：com.vpnautoswitch.module.action.EXTERNAL_ON / EXTERNAL_OFF / EXTERNAL_QUERY / EXTERNAL_PAUSE / EXTERNAL_RESUME / EXTERNAL_SWITCH_GROUP\n") +
+                    L("extra：external_token = <上方口令>；切换规则组时再加 group = <规则组 id 或名称>，留空或 auto 恢复自动切组\n") +
+                    L("状态变化会发 com.vpnautoswitch.action.VPN_STATE_CHANGED（state_on / state_rule / state_pkg / state_paused / state_reason）。"),
                 fontSize = 11.sp, color = colors.onSurfaceVariantSummary,
             )
             Spacer(Modifier.height(14.dp))
@@ -263,8 +338,19 @@ internal fun ExternalControlDialog(state: AppState, onDismiss: () -> Unit) {
                 AppButton(
                     text = L("保存"),
                     onClick = {
-                        state.save(state.config.copy(externalToken = token.trim()))
-                        Toast.makeText(context, L("已保存"), Toast.LENGTH_SHORT).show()
+                        val trimmed = token.trim()
+                        if (trimmed.isNotEmpty()) {
+                            state.save(
+                                state.config.copy(
+                                    externalTokenHash = ExternalTokens.hash(trimmed),
+                                ),
+                            )
+                            Toast.makeText(context, L("已保存"), Toast.LENGTH_SHORT).show()
+                        } else if (!hadToken) {
+                            Toast.makeText(context, L("口令为空，外部控制仍处于关闭状态"), Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, L("未修改口令"), Toast.LENGTH_SHORT).show()
+                        }
                         onDismiss()
                     },
                     modifier = Modifier.weight(1f),

@@ -31,6 +31,8 @@
 
     <application
         android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true"
+        tools:targetApi="tiramisu"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
@@ -62,6 +64,19 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="de.robv.android.xposed.category.MODULE_SETTINGS" />
+            </intent-filter>
+        </activity>
+
+        <!-- 磁贴长按菜单：系统长按磁贴时按 QS_TILE_PREFERENCES 拉起，立即开关 VPN / 切换规则组 -->
+        <activity
+            android:name=".TileMenuActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:theme="@style/Theme.VpnAutoSwitch.TileDialog">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
             </intent-filter>
         </activity>
 

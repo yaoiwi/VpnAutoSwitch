@@ -127,7 +127,7 @@ internal fun Engine.resumePendingSwitch(ctx: Context) {
     // 现场重新算一遍命中的是谁，而不是拼接「前台 / 存活目标 / SSID」三种条件：
     // 判定顺序（组内 Wi-Fi 优先、前台压过往后台的进程）就在这里，重写一遍迟早会走岔。
     // 命中组已经换人（或者回到没有组的界面）就说明用户不需要这次切换了。
-    val nowHit = cfg.hitGroup(ruleProbe())
+    val nowHit = ruleHit(cfg)
     if (!switchStillWanted(ruleId, nowHit)) {
         log(
             ctx,

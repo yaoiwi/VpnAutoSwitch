@@ -76,7 +76,7 @@ internal fun AppState.importConfig(uri: Uri): Boolean = try {
         save(
             cleaned.copy(
                 language = L10n.chosenLanguage(),
-                externalToken = config.externalToken,
+                externalTokenHash = config.externalTokenHash,
                 notifyKey = config.notifyKey,
             )
         )

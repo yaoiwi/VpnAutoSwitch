@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -90,7 +91,7 @@ internal fun ClientAdapterDialog(state: AppState, onDismiss: () -> Unit) {
     val inspection = remember(pkg) { AppsRepository.inspectVpn(context, pkg) }
     val test = state.clientTest?.takeIf { it.packageName == pkg }
     // 清除记忆后要立刻刷新显示：固定值存在 Settings.Secure 里，不重建 remember 就还是旧值
-    var refreshKey by remember { mutableStateOf(0) }
+    var refreshKey by remember { mutableIntStateOf(0) }
     val remembered = remember(pkg, test?.at, refreshKey) {
         if (pkg.isEmpty()) null else ExternalControl.modeOfFresh(context, pkg)
     }

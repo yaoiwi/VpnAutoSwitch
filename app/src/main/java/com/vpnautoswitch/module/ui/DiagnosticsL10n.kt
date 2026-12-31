@@ -107,6 +107,15 @@ internal object DiagnosticsL10n {
         Regex("^电量 (\\d+)% 偏低，保持断开$").matchEntire(raw)?.let {
             return "Battery at ${it.groupValues[1]}% is low; staying disconnected"
         }
+        if (raw == "未在充电，仅充电时自动连接") {
+            return "Not charging; connect only while charging"
+        }
+        if (raw == "已手动切换到默认组") {
+            return "Manually switched to the default group"
+        }
+        Regex("^已手动切换到组「(.+)」$").matchEntire(raw)?.let {
+            return "Manually switched to group \"${it.groupValues[1]}\""
+        }
         Regex("^打开 (.+) 时保持断开$").matchEntire(raw)?.let {
             return "Staying disconnected while ${it.groupValues[1]} is open"
         }
@@ -138,6 +147,7 @@ internal object DiagnosticsL10n {
                 "暂停" -> "paused"
                 "Wi-Fi关" -> "Wi-Fi off"
                 "低电量" -> "low battery"
+                "仅充电" -> "charge only"
                 "时段窗口" -> "schedule window"
                 "打开即关闭" -> "off when opened"
                 "Wi-Fi开" -> "Wi-Fi on"

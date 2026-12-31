@@ -226,11 +226,21 @@ internal object StatusNotification {
      * 状态变化时发一条公开广播。和常驻通知相互独立：用户关掉通知后，
      * 仍可以让自动化 App 收到 VPN 连上/断开事件。
      *
-     * 只在「连上/断开、命中规则、连接时刻」这些关键字段变化时发，跟随心跳节流。
-     * 广播不带 SSID、包名等敏感信息，只有 on / rule / since 三个字段。
+     * 基础字段（on / rule / paused / since）总是附带；[extended] 为 true
+     * （已设置外部控制口令）时再附带客户端包名 [pkg] 与规则说明 [reason]，
+     * 避免默认状态下把应用使用信息广播给本机任意监听者。
      */
-    fun broadcastState(ctx: Context, on: Boolean, rule: String, sinceMs: Long) {
-        val key = "$on|$rule|$sinceMs"
+    fun broadcastState(
+        ctx: Context,
+        on: Boolean,
+        rule: String,
+        sinceMs: Long,
+        paused: Boolean,
+        extended: Boolean,
+        pkg: String = "",
+        reason: String = "",
+    ) {
+        val key = "$on|$rule|$sinceMs|$paused|$extended|$pkg|$reason"
         if (key == lastStateKey) return
         lastStateKey = key
         try {
@@ -238,10 +248,20 @@ internal object StatusNotification {
                 .putExtra(ModuleContract.EXTRA_STATE_ON, on)
                 .putExtra(ModuleContract.EXTRA_STATE_RULE, rule)
                 .putExtra(ModuleContract.EXTRA_STATE_SINCE, sinceMs)
+                .putExtra(ModuleContract.EXTRA_STATE_PAUSED, paused)
+            if (extended) {
+                intent.putExtra(ModuleContract.EXTRA_STATE_PKG, pkg)
+                intent.putExtra(ModuleContract.EXTRA_STATE_REASON, reason)
+            }
             ctx.sendBroadcast(intent)
         } catch (t: Throwable) {
             // 状态广播失败绝不影响控制逻辑
         }
+    }
+
+    /** 外部主动查询状态时清掉去重键：即使状态没变也重发一条 */
+    fun resetStateKey() {
+        lastStateKey = null
     }
 
     /** 接收器类名（namespace 下的全限定名，见上） */

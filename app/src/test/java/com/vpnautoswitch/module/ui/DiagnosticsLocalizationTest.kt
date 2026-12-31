@@ -143,4 +143,25 @@ class DiagnosticsLocalizationTest {
         assertTrue(net.detail.contains("目标应用在前台：YouTube 等 3 个"))
         assertEquals("目标应用 → 应连接", DiagnosticsPolicy.ruleLabel("target"))
     }
+
+    @Test
+    fun `notification text and new verdict reasons translate to english`() {
+        L10n.selectForTest(L10n.LANG_EN)
+        assertEquals(
+            "VPN connected · Target app in foreground: YouTube (3 total)",
+            diagText("VPN 已连接 · 目标应用在前台：YouTube 等 3 个"),
+        )
+        assertEquals(
+            "VPN disconnected · Idle",
+            diagText("VPN 未连接 · 空闲"),
+        )
+        assertEquals(
+            "Manually switched to group \"Clash\"",
+            diagText("已手动切换到组「Clash」"),
+        )
+        assertEquals(
+            "Not charging; connect only while charging",
+            diagText("未在充电，仅充电时自动连接"),
+        )
+    }
 }

@@ -619,6 +619,29 @@ class AppState(internal val context: Context) {
         false
     }
 
+    /** 系统的「忽略电池优化」列表；部分 ROM 没有这个页面时退回本应用详情页 */
+    fun openBatteryOptimization(): Boolean = try {
+        context.startActivity(
+            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        true
+    } catch (t: Throwable) {
+        openAppDetails(context.packageName)
+    }
+
+    /** 某个应用的通知设置页；没有这个页面时退回应用详情页 */
+    fun openNotificationSettings(pkg: String): Boolean = try {
+        context.startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, pkg)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        true
+    } catch (t: Throwable) {
+        openAppDetails(pkg)
+    }
+
     fun labelOf(packageName: String): String =
         apps.firstOrNull { it.packageName == packageName }?.label
             ?: AppsRepository.labelOf(context, packageName)

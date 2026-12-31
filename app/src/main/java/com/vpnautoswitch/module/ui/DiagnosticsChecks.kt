@@ -24,6 +24,88 @@ private const val NOTIFY_STALE_MS = 30 * 60_000L
  * 模块写内容、App 渲染，任何一环断了通知都不会出现，而且失败时是静默的——
  * 三条判据（权限、有没有上报过、多久没更新）刚好能把三种断点分开。
  */
+/** 被手动强停后多久内值得提醒：强停会让本应用后台同步彻底停摆 */
+private const val FORCE_STOP_FRESH_MS = 60 * 60_000L
+
+/**
+ * 本应用在后台能不能活下来。
+ *
+ * 模块跑在 system_server 里，但配置镜像、状态通知和自检数据都依赖本应用进程。
+ * 电池优化白名单、受限后台、通知权限、最近是否被强停，这些开关散落在系统设置
+ * 各处，这里合成一页给出结论和直达入口。
+ */
+internal fun appAliveCheck(
+    diagnostics: Diagnostics,
+    config: Config,
+    now: Long,
+): CheckItem {
+    val batteryOk = diagnostics.ignoringBatteryOptimizations
+    val restricted = diagnostics.backgroundRestricted
+    val noNotify = config.statusNotification && !diagnostics.notifyPermission
+    val recentStop = diagnostics.lastExitReason == "user_stopped" &&
+        diagnostics.lastExitAt > 0L &&
+        now - diagnostics.lastExitAt <= FORCE_STOP_FRESH_MS
+    val warn = !batteryOk || restricted || noNotify || recentStop
+    return CheckItem(
+        L("本应用后台存活"),
+        if (warn) CheckStatus.WARN else CheckStatus.OK,
+        buildString {
+            append(
+                if (batteryOk) {
+                    L("电池优化：已忽略，不受系统省电限制")
+                } else {
+                    L("电池优化：未加入白名单，长时间在后台可能被系统限制")
+                }
+            )
+            append("\n")
+            append(
+                if (restricted) {
+                    L("受限后台：系统已限制本应用的后台活动")
+                } else {
+                    L("受限后台：否")
+                }
+            )
+            append("\n")
+            append(
+                if (diagnostics.notifyPermission) {
+                    L("通知权限：已授权")
+                } else if (config.statusNotification) {
+                    L("通知权限：未授权，状态通知不会显示")
+                } else {
+                    L("通知权限：未授权（状态通知未启用，不影响自动开关）")
+                }
+            )
+            if (diagnostics.lastExitAt > 0L && diagnostics.lastExitReason.isNotEmpty()) {
+                append("\n")
+                append(
+                    Lf(
+                        "最近退出：%s（%s）",
+                        appExitLabel(diagnostics.lastExitReason),
+                        ago(diagnostics.lastExitAt, now),
+                    )
+                )
+            }
+            append("\n")
+            append(L("如被手动强行停止或系统禁止自启动，后台同步会暂停；重新打开本应用即可恢复。可在应用信息里放开自启动并关闭省电限制"))
+        },
+        when {
+            !batteryOk -> CheckAction.OpenBatteryOptimization
+            restricted -> CheckAction.OpenAppDetails(BuildConfig.APPLICATION_ID)
+            noNotify -> CheckAction.OpenNotificationSettings(BuildConfig.APPLICATION_ID)
+            else -> null
+        },
+    )
+}
+
+internal fun appExitLabel(reason: String): String = when (reason) {
+    "user_stopped" -> L("被手动强行停止")
+    "low_memory" -> L("内存不足被回收")
+    "crash" -> L("异常崩溃")
+    "anr" -> L("无响应被结束")
+    "killed" -> L("被系统结束")
+    else -> reason
+}
+
 internal fun notificationCheck(
     config: Config,
     diagnostics: Diagnostics,

@@ -21,11 +21,12 @@ internal object SettingsSearch {
                 "指定", "离开", "断开", "恢复",
                 // 时段触发：用户记得的是「定时」「工作时间」，不是「schedule」
                 "时段", "定时", "时间", "工作日", "星期", "几点", "schedule", "bssid", "路由器",
-                // 低电量保护：用户记得的是「电量」「省电」「充电」，不是「battery」
-                "电量", "低电量", "省电", "充电", "电池", "battery",
+                // 低电量保护与「仅充电时自动连接」：用户记得的是「电量」「省电」「充电」，不是「battery」
+                "电量", "低电量", "省电", "充电", "仅充电", "电池", "battery", "charge", "charging",
                 "network", "connection", "conditions", "data", "cellular", "hotspot",
                 "per app", "per-app", "override", "schedule", "time", "weekday",
                 "low battery", "leave", "reconnect", "disconnect",
+                "only while charging", "plugged in",
             ),
         ),
         Section(
@@ -52,9 +53,12 @@ internal object SettingsSearch {
                 "退出", "切后台", "后台", "离开", "自动断开", "断开",
                 "实验", "实验性", "小窗", "分屏", "画中画",
                 "生效", "生效应用", "名单", "白名单", "应用列表",
+                // 断开等待时间：独立成群后可调，用户会按「延迟」「等待」搜
+                "等待", "延迟", "秒数", "等待时间",
                 "background", "experimental",
                 "leave", "auto disconnect", "floating window", "split screen", "picture-in-picture",
                 "active apps", "whitelist", "apps list",
+                "delay", "wait", "seconds", "grace",
             ),
         ),
         Section(
@@ -76,7 +80,9 @@ internal object SettingsSearch {
             listOf(
                 "tasker", "macrodroid", "自动化", "外部", "广播", "口令", "intent",
                 "探测", "启动方式", "客户端适配",
+                "查询", "暂停", "恢复", "切换规则组", "状态广播",
                 "automation", "external", "broadcast", "token", "intent", "probe", "launch", "adapter",
+                "query", "pause", "resume", "switch group", "state broadcast",
             ),
         ),
         Section(
@@ -92,8 +98,11 @@ internal object SettingsSearch {
                 "报告", "反馈", "记录",
                 "运行日志", "日志", "log", "刷新", "清空", "异常", "导出", "复制", "分享", "发送",
                 "ssid", "wifi", "wi-fi", "脱敏", "隐私", "名称", "完整",
+                // 诊断包与本应用后台存活
+                "诊断包", "后台存活", "电池优化", "省电", "bundle", "background", "battery",
                 "diagnostics", "self-check", "status", "check", "heartbeat", "report", "feedback",
                 "refresh", "clear", "error", "export", "copy", "share", "mask", "privacy", "full",
+                "survival", "optimization",
             ),
         ),
     )

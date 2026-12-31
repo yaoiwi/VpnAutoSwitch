@@ -7,6 +7,18 @@ object ModuleContract {
     /** 快捷磁贴 / App 请求切换「暂停自动联动」 */
     const val ACTION_TOGGLE_PAUSE = "com.vpnautoswitch.module.action.TOGGLE_PAUSE"
 
+    /** 通知栏 / 磁贴长按菜单的「立即连接」：执行一次手动连接 */
+    const val ACTION_MANUAL_ON = "com.vpnautoswitch.module.action.MANUAL_ON"
+
+    /** 通知栏 / 磁贴长按菜单的「立即断开」：断开并压住自动重连 */
+    const val ACTION_MANUAL_OFF = "com.vpnautoswitch.module.action.MANUAL_OFF"
+
+    /** 磁贴长按菜单 / App 内切换强制规则组；extra 带组 id / 名称，空表示恢复自动 */
+    const val ACTION_SWITCH_GROUP = "com.vpnautoswitch.module.action.SWITCH_GROUP"
+
+    /** 当前手动指定的规则组：auto / 空串（默认组）/ 组 id */
+    const val FORCED_GROUP_KEY = "vpn_autoswitch_forced_group"
+
     /** App 请求测试指定 VPN 客户端的启动方式 */
     const val ACTION_TEST_CLIENT = "com.vpnautoswitch.module.action.TEST_CLIENT"
 
@@ -21,6 +33,21 @@ object ModuleContract {
     /** 外部请求断开 VPN */
     const val ACTION_EXTERNAL_OFF = "com.vpnautoswitch.module.action.EXTERNAL_OFF"
 
+    /** 外部请求查询当前状态：模块立即重播一条状态广播 */
+    const val ACTION_EXTERNAL_QUERY = "com.vpnautoswitch.module.action.EXTERNAL_QUERY"
+
+    /** 外部请求暂停自动联动（等同磁贴点一下进入暂停） */
+    const val ACTION_EXTERNAL_PAUSE = "com.vpnautoswitch.module.action.EXTERNAL_PAUSE"
+
+    /** 外部请求恢复自动联动 */
+    const val ACTION_EXTERNAL_RESUME = "com.vpnautoswitch.module.action.EXTERNAL_RESUME"
+
+    /** 外部请求切换到某条规则组；extra 带组 id 或名称，空 / auto 恢复自动 */
+    const val ACTION_EXTERNAL_SWITCH_GROUP = "com.vpnautoswitch.module.action.EXTERNAL_SWITCH_GROUP"
+
+    /** 外部切换规则组的目标：组 id 或名称；空 / auto 表示恢复自动匹配 */
+    const val EXTRA_GROUP = "group"
+
     /** 模块状态变化时对外广播（供 Tasker / MacroDroid 的「收到广播」事件监听） */
     const val ACTION_STATE_CHANGED = "com.vpnautoswitch.action.VPN_STATE_CHANGED"
 
@@ -29,6 +56,15 @@ object ModuleContract {
     const val EXTRA_STATE_ON = "state_on"
     const val EXTRA_STATE_RULE = "state_rule"
     const val EXTRA_STATE_SINCE = "state_since"
+
+    /** 当前使用的 VPN 客户端包名，未选择时为空 */
+    const val EXTRA_STATE_PKG = "state_pkg"
+
+    /** 自动联动是否处于暂停 */
+    const val EXTRA_STATE_PAUSED = "state_paused"
+
+    /** 当前规则的简短原因（中文原文，供自动化判断/展示） */
+    const val EXTRA_STATE_REASON = "state_reason"
 
     // ---- 客户端启动方式探测。App 发起，模块 hook 到目标客户端被启动时记录入口 ----
     const val ACTION_START_PROBE = "com.vpnautoswitch.module.action.START_PROBE"

@@ -10,62 +10,65 @@ import com.vpnautoswitch.module.Config
 // 电量变化由广播驱动立即重评估，看门狗每拍顺带刷新兜底（广播可能漏投）。
 
 /**
- * 从系统读一次电量状态并刷新 [Engine.batteryLow]。
+ * 从系统读一次电量状态并刷新 [Engine.batteryLow] / [Engine.chargeOnlyBlocked]。
  *
  * 用 `registerReceiver(null, filter)` 取 sticky 的 ACTION_BATTERY_CHANGED——这是系统
- * 唯一保证「注册即返回当前值」的广播，不用真注册一个常驻接收器。读不到（level 非法）
- * 时保持原状态，不当成「电量恢复」误触发开启。
+ * 唯一保证「注册即返回当前值」的广播，不用真注册一个常驻接收器。
  *
- * @return 低电量状态这一拍是否发生变化（进入或离开）
+ * 两个开关共用这一次读数：低电量保护看「电量低且未充电」，仅充电连接看「未插电」。
+ * 读不到（level 非法且无法判断充电）时保持原状态，不当成「电量恢复」误触发开启，
+ * 也不启用仅充电压制（否则会误断开）。
+ *
+ * @return 任一压制状态这一拍是否发生变化（进入或离开）
  */
 internal fun Engine.refreshBattery(ctx: Context, cfg: Config): Boolean {
-    val previous = batteryLow
-    if (!cfg.batteryLowEnabled) {
-        batteryLow = false
-        batteryLevel = -1
-        batteryCharging = false
-        return previous // 从开到关也算「变了」，调用方据此清理压制
-    }
+    val previousLow = batteryLow
+    val previousChargeOnly = chargeOnlyBlocked
     val intent = try {
         ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
     } catch (t: Throwable) {
         null
     }
-    val level = BatteryPolicy.percent(
-        intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1,
-        intent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100,
-    )
-    val charging = BatteryPolicy.isCharging(
-        intent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0,
-        intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1,
-        BatteryManager.BATTERY_STATUS_CHARGING,
-        BatteryManager.BATTERY_STATUS_FULL,
-    )
-    batteryLevel = level
-    batteryCharging = charging
-    // 读不到电量时维持原状态：不能因为一次读失败就把压制解除、把 VPN 连回来
-    batteryLow = if (level < 0 && !charging) {
-        previous
+    if (intent != null) {
+        val level = BatteryPolicy.percent(
+            intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1),
+            intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100),
+        )
+        val charging = BatteryPolicy.isCharging(
+            intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0),
+            intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1),
+            BatteryManager.BATTERY_STATUS_CHARGING,
+            BatteryManager.BATTERY_STATUS_FULL,
+        )
+        batteryLevel = level
+        batteryCharging = charging
+        batteryKnown = level >= 0 || charging
+    }
+    batteryLow = if (!cfg.batteryLowEnabled) {
+        false
+    } else if (!batteryKnown) {
+        previousLow
     } else {
         BatteryPolicy.isLow(
             enabled = true,
-            level = level,
-            charging = charging,
+            level = batteryLevel,
+            charging = batteryCharging,
             threshold = cfg.batteryLowThreshold,
-            wasLow = previous,
+            wasLow = previousLow,
         )
     }
-    return batteryLow != previous
+    chargeOnlyBlocked = BatteryPolicy.isChargeOnlyBlocked(cfg.chargeOnly, batteryKnown, batteryCharging)
+    return batteryLow != previousLow || chargeOnlyBlocked != previousChargeOnly
 }
 
 /**
- * 电量广播到达时的即时处理：重算状态，进入低电量就走正常关闭链，离开只发日志，
- * 恢复交给看门狗下一拍（目标应用还活着就会自然重连，和锁屏解锁恢复同理）。
+ * 电量广播到达时的即时处理：重算状态，进入任一压制就走正常关闭链，
+ * 离开只发日志，恢复交给看门狗下一拍（目标应用还活着就会自然重连，和锁屏解锁恢复同理）。
  */
 internal fun Engine.onBatteryBroadcast(ctx: Context) {
     val cfg = ConfigRepo.getOrNull(ctx) ?: return
-    if (!cfg.batteryLowEnabled) return
-    reactToBatteryChange(ctx, refreshBattery(ctx, cfg))
+    if (!cfg.batteryLowEnabled && !cfg.chargeOnly) return
+    reactToBatteryChange(ctx, refreshBattery(ctx, cfg), cfg)
 }
 
 /**
@@ -73,13 +76,17 @@ internal fun Engine.onBatteryBroadcast(ctx: Context) {
  *
  * @param changed 状态是否变化（refreshBattery 的返回值）
  */
-internal fun Engine.reactToBatteryChange(ctx: Context, changed: Boolean) {
+internal fun Engine.reactToBatteryChange(ctx: Context, changed: Boolean, cfg: Config) {
     if (!changed) return
     log(
         ctx,
         LogCat.NET,
         "battery ${batteryLevel}% ${if (batteryCharging) "charging" else "unplugged"} -> " +
-            if (batteryLow) "low power, turn off" else "recovered",
+            when {
+                batteryLow -> "low power, turn off"
+                isChargeOnlyActive(cfg) -> "not charging, turn off (charge only)"
+                else -> "recovered"
+            },
     )
     if (batteryLow) {
         // 进入低电量：和「离开时段窗口」一样走正常关闭链，别顶用户手动关的意图。
@@ -87,6 +94,9 @@ internal fun Engine.reactToBatteryChange(ctx: Context, changed: Boolean) {
         // 所以这里只记 offToken++，真正关由 turnOff 统一处理。
         offToken++
         turnOff("low battery ${batteryLevel}%")
+    } else if (isChargeOnlyActive(cfg)) {
+        offToken++
+        turnOff("charge only")
     }
     publishRuntime(ctx)
 }
@@ -94,3 +104,7 @@ internal fun Engine.reactToBatteryChange(ctx: Context, changed: Boolean) {
 /** 判定链/诊断用：当前是否被低电量压制 */
 internal fun Engine.isBatteryLowActive(cfg: Config): Boolean =
     cfg.batteryLowEnabled && batteryLow
+
+/** 判定链/诊断用：当前是否被「仅充电时连接」压制（未插电） */
+internal fun Engine.isChargeOnlyActive(cfg: Config): Boolean =
+    cfg.chargeOnly && chargeOnlyBlocked

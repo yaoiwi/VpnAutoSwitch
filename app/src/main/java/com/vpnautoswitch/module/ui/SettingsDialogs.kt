@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -292,7 +294,10 @@ internal fun DismissModeDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .clickable { onPick(mode) }
+                        .selectable(
+                            selected = mode == current,
+                            role = Role.RadioButton,
+                        ) { onPick(mode) }
                         .padding(horizontal = 6.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -361,7 +366,10 @@ internal fun ScreenOffMinutesDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .clickable { onPick(minutes) }
+                        .selectable(
+                            selected = minutes == current,
+                            role = Role.RadioButton,
+                        ) { onPick(minutes) }
                         .padding(horizontal = 6.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -425,13 +433,78 @@ internal fun LanguageDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .clickable { onPick(value) }
+                        .selectable(
+                            selected = value == current,
+                            role = Role.RadioButton,
+                        ) { onPick(value) }
                         .padding(horizontal = 6.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(text = label, fontSize = 15.sp)
                     if (value == current) {
+                        Text(L("当前"), fontSize = 12.sp, color = colors.primary)
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                AppButton(text = L("取消"), onClick = onDismiss)
+            }
+        }
+    }
+}
+
+/**
+ * 「退出后自动断开」的等待时间选择。
+ *
+ * 退到后台后要连续离开屏幕这么久才断开，期间回到前台会清零重计。
+ * 选项按常用档位给出，不做自由输入——这个值太短会在分屏/小窗场景误断。
+ */
+@Composable
+internal fun CloseDelayDialog(
+    current: Int,
+    onPick: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val options = listOf(3, 5, 10, 15, 30, 60)
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.9f)
+                .clip(RoundedCornerShape(24.dp))
+                .background(colors.surface)
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+        ) {
+            Text(L("断开等待时间"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = L("目标应用退到后台后等待多久才断开；期间切回应用会取消本次计时。分屏、小窗、画中画仍算在用。"),
+                fontSize = 12.sp,
+                color = colors.onSurfaceVariantSummary,
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            options.forEach { sec ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .selectable(
+                            selected = sec == current,
+                            role = Role.RadioButton,
+                        ) { onPick(sec) }
+                        .padding(horizontal = 6.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(text = Lf("%s 秒", sec), fontSize = 15.sp)
+                    if (sec == current) {
                         Text(L("当前"), fontSize = 12.sp, color = colors.primary)
                     }
                 }

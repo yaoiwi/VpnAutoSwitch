@@ -164,6 +164,7 @@ internal fun LazyListScope.settingsInterfaceAndAdvancedSections(p: SettingsSecti
                 },
             )
             val picked = p.state.config.closeOnBackgroundApps.count { it in p.state.config.allTargets() }
+            var showCloseDelay by remember { mutableStateOf(false) }
             SettingsActionWithArrow(
                 title = L("生效应用"),
                 summary = when {
@@ -179,6 +180,25 @@ internal fun LazyListScope.settingsInterfaceAndAdvancedSections(p: SettingsSecti
                 icon = MiuixIcons.GridView,
                 onClick = { p.state.openPicker(AppState.MODE_BG_APPS) },
             )
+            SettingsActionWithArrow(
+                title = L("断开等待时间"),
+                summary = Lf(
+                    "退到后台后等待 %s 秒再断开；期间回到前台会取消",
+                    p.state.config.closeOnBgDelaySec,
+                ),
+                icon = MiuixIcons.Lock,
+                onClick = { showCloseDelay = true },
+            )
+            if (showCloseDelay) {
+                CloseDelayDialog(
+                    current = p.state.config.closeOnBgDelaySec,
+                    onPick = {
+                        p.state.save(p.state.config.copy(closeOnBgDelaySec = it))
+                        showCloseDelay = false
+                    },
+                    onDismiss = { showCloseDelay = false },
+                )
+            }
         }
     }
 

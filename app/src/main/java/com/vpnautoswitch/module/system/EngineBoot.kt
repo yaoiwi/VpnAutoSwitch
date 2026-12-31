@@ -66,6 +66,17 @@ internal fun Engine.onBoot(attempt: Int) {
     }
 
     offAppForeground = null
+    // 手动指定的规则组只在本次进程生命周期内有效，重启后界面也要回到自动
+    forcedRuleId = null
+    try {
+        Settings.Secure.putString(
+            ctx.contentResolver,
+            ModuleContract.FORCED_GROUP_KEY,
+            "auto",
+        )
+    } catch (t: Throwable) {
+        // 写不进不影响控制逻辑
+    }
     cleanupStaleState(ctx)
     registerNetworkCallback(ctx)
     if (!registerRebootReceiver(ctx)) {
@@ -319,23 +330,35 @@ internal fun Engine.registerRebootReceiver(ctx: Context): Boolean {
                     intent.getStringExtra(ModuleContract.EXTRA_CLIENT_PACKAGE).orEmpty(),
                 )
                 // Tasker / MacroDroid 外部控制（由 App 校验口令后转发过来）
-                ModuleContract.ACTION_EXTERNAL_ON -> {
-                    val cfg = ConfigRepo.get(ctx)
-                    if (cfg.enabled && cfg.hasAnyClient()) {
-                        userOff = false
-                        offAppForeground = null
-                        log(ctx, LogCat.BOOT, "external command: turn on")
-                        ensureVpn(ctx, cfg.forClient(activePkg, activeRuleId))
-                        startWatchdog()
-                        publishRuntime(ctx)
+                ModuleContract.ACTION_EXTERNAL_ON -> manualConnect(ctx, "external command")
+                ModuleContract.ACTION_EXTERNAL_OFF -> manualDisconnect(ctx, "external command")
+                ModuleContract.ACTION_MANUAL_ON -> manualConnect(ctx, "manual command")
+                ModuleContract.ACTION_MANUAL_OFF -> manualDisconnect(ctx, "manual command")
+                ModuleContract.ACTION_SWITCH_GROUP -> {
+                    log(ctx, LogCat.BOOT, "switch group command")
+                    applyForcedGroup(ctx, intent.getStringExtra(ModuleContract.EXTRA_GROUP))
+                }
+                ModuleContract.ACTION_EXTERNAL_QUERY -> {
+                    log(ctx, LogCat.BOOT, "external command: query state")
+                    // 主动查询：强制重发一次状态广播，哪怕当前状态与上次相同
+                    StatusNotification.resetStateKey()
+                    publishRuntime(ctx)
+                }
+                ModuleContract.ACTION_EXTERNAL_PAUSE -> {
+                    if (!automationPaused) {
+                        log(ctx, LogCat.BOOT, "external command: pause")
+                        togglePause(ctx)
                     }
                 }
-                ModuleContract.ACTION_EXTERNAL_OFF -> {
-                    log(ctx, LogCat.BOOT, "external command: turn off")
-                    userOff = true
-                    stopWatchdog()
-                    turnOff("external command")
-                    publishRuntime(ctx)
+                ModuleContract.ACTION_EXTERNAL_RESUME -> {
+                    if (automationPaused) {
+                        log(ctx, LogCat.BOOT, "external command: resume")
+                        togglePause(ctx)
+                    }
+                }
+                ModuleContract.ACTION_EXTERNAL_SWITCH_GROUP -> {
+                    log(ctx, LogCat.BOOT, "external command: switch group")
+                    applyForcedGroup(ctx, intent.getStringExtra(ModuleContract.EXTRA_GROUP))
                 }
                 ModuleContract.ACTION_START_PROBE -> {
                     val pkg = intent.getStringExtra(ModuleContract.EXTRA_PROBE_PACKAGE).orEmpty()
@@ -376,10 +399,17 @@ internal fun Engine.registerRebootReceiver(ctx: Context): Boolean {
             addAction(ACTION_DUMP_LOG)
             addAction(ACTION_CLEAR_LOG_FULL)
             addAction(ModuleContract.ACTION_TOGGLE_PAUSE)
+            addAction(ModuleContract.ACTION_MANUAL_ON)
+            addAction(ModuleContract.ACTION_MANUAL_OFF)
+            addAction(ModuleContract.ACTION_SWITCH_GROUP)
             addAction(ModuleContract.ACTION_TEST_CLIENT)
             addAction(ModuleContract.ACTION_FORGET_CLIENT)
             addAction(ModuleContract.ACTION_EXTERNAL_ON)
             addAction(ModuleContract.ACTION_EXTERNAL_OFF)
+            addAction(ModuleContract.ACTION_EXTERNAL_QUERY)
+            addAction(ModuleContract.ACTION_EXTERNAL_PAUSE)
+            addAction(ModuleContract.ACTION_EXTERNAL_RESUME)
+            addAction(ModuleContract.ACTION_EXTERNAL_SWITCH_GROUP)
             addAction(ModuleContract.ACTION_START_PROBE)
             addAction(ModuleContract.ACTION_STOP_PROBE)
             addAction(Intent.ACTION_SCREEN_OFF)

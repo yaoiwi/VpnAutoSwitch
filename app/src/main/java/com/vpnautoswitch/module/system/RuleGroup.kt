@@ -38,6 +38,9 @@ internal data class GroupHit(
 internal const val REASON_WIFI = "wifiOn"
 internal const val REASON_TARGET = "target"
 
+/** 由通知 / 磁贴菜单 / 外部广播手动指定的组（[Engine.forcedRuleId] 生效中） */
+internal const val REASON_FORCED = "forced"
+
 /**
  * 挑出这一拍该用哪个组。
  *

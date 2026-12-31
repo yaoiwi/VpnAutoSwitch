@@ -7,9 +7,9 @@
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/LSPosed-system__server-7B68EE?style=flat-square" alt="LSPosed" />
   <img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
-  <img src="https://img.shields.io/badge/Compose-1.12-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Compose" />
+  <img src="https://img.shields.io/badge/Compose-1.13-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Compose" />
   <img src="https://img.shields.io/badge/Miuix-0.9.4-FF6B00?style=flat-square" alt="Miuix" />
-  <img src="https://img.shields.io/badge/Release-2.0.3-brightgreen?style=flat-square" alt="Release" />
+  <img src="https://img.shields.io/badge/Release-2.1.0-brightgreen?style=flat-square" alt="Release" />
   <img src="https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square" alt="License" />
 </p>
 
@@ -38,7 +38,7 @@
 
 ## 📖 使用文档
 
-1. 打开 [Release](https://github.com/yaoiwi/VpnAutoSwitch/releases/latest)，下载 `VpnAutoSwitch-2.0.3.apk`（覆盖安装即可，配置会保留）。也可以在 **LSPosed 管理器 → 仓库** 里搜「VPN 自动开关」，装完之后能直接收到更新。
+1. 打开 [Release](https://github.com/yaoiwi/VpnAutoSwitch/releases/latest)，下载 `VpnAutoSwitch-2.1.0.apk`（覆盖安装即可，配置会保留）。也可以在 **LSPosed 管理器 → 仓库** 里搜「VPN 自动开关」，装完之后能直接收到更新。
 2. 打开 **LSPosed 管理器 → 模块**，启用本模块，**作用域只勾选「系统框架」**，然后重启手机。
 3. 打开 App：
    - 「目标应用」选择需要自动连接 VPN 的应用；
@@ -52,11 +52,14 @@
 
 - **按时段开关**：设置 → 网络条件 → 按时段自动开关。填起止时间（如 `09:00`–`18:00`，早于起点表示跨午夜）、勾选生效星期（不选=每天）。窗口内无需打开目标应用也会连上；打开「离开时段就断开」后变成「只在这个时段用」。
 - **同名 Wi-Fi 按路由器区分**：指定 Wi-Fi 名单里填 `名称|BSSID`（如 `HomeWiFi|AA:BB:CC:DD:EE:FF`），BSSID 是路由器 MAC，只有这台路由器命中。只填名称保持原来的行为。
-- **Tasker / MacroDroid**：设置 → 自动化接口 → 设一个口令。第三方广播 `com.vpnautoswitch.module.action.EXTERNAL_ON` / `EXTERNAL_OFF`，带 extra `external_token=<口令>` 即可开关 VPN；模块状态变化会发 `com.vpnautoswitch.action.VPN_STATE_CHANGED`（extra：`state_on` / `state_rule`）。口令为空时整个接口关闭。
+- **Tasker / MacroDroid**：设置 → 自动化接口 → 设一个口令（配置里只保存 SHA-256 摘要，界面可显示 / 隐藏 / 复制 / 清除）。第三方广播 `com.vpnautoswitch.module.action.EXTERNAL_ON` / `EXTERNAL_OFF` / `EXTERNAL_QUERY` / `EXTERNAL_PAUSE` / `EXTERNAL_RESUME` / `EXTERNAL_SWITCH_GROUP`（切组时带 extra `group=<组 id / 组名 / default / auto>`），都带 `external_token=<口令>`；模块状态变化会发 `com.vpnautoswitch.action.VPN_STATE_CHANGED`（extra：`state_on` / `state_rule` / `state_since` / `state_paused`，设置口令后还会带 `state_pkg` / `state_reason`）。口令为空时整个接口关闭。
 - **探测客户端启动方式**：设置 → 自动化接口 → 探测客户端启动方式。点「开始探测」后切到客户端手动连一次，回来点「读取结果」，模块会记住这次用的启动入口，下次自动连接优先用它。适配新客户端时很有用。
 - **低电量自动断开**：设置 → 网络条件 → 低电量自动断开。开启后，电量不高于阈值（默认 20%，可调 5%~50%）且没在充电时会自动断开 VPN；回升到阈值 +5% 或插上充电器后自动恢复。带滞回，不会在临界点反复开关。
-- **退出后自动断开（实验性）**：设置 → 退出后自动断开。默认关闭。开启总开关后，还要在「生效应用」列表里勾选目标应用——只有勾选的应用才会生效，未勾选（包括从未设置过）的应用不会自动断开。被勾选的应用退到后台、进程还活着时，10 秒后自动断开 VPN；期间切回前台会取消计时。分屏、小窗、画中画仍算在场，带前台服务的应用也会继续算在场；不同 ROM 对小窗的进程分级不一致时可能误断，先在真机上试过再长期开。**这仍是实验性功能，可能有 bug；没有实际需要的用户最好不要开启。**
+- **退出后自动断开（实验性）**：设置 → 退出后自动断开。默认关闭。开启总开关后，还要在「生效应用」列表里勾选目标应用——只有勾选的应用才会生效，未勾选（包括从未设置过）的应用不会自动断开。被勾选的应用退到后台、进程还活着时，等待设定秒数后自动断开 VPN（默认 10 秒，可在「断开等待时间」里选 3–120 秒）；期间切回前台会取消计时。分屏、小窗、画中画仍算在场，带前台服务的应用也会继续算在场；不同 ROM 对小窗的进程分级不一致时可能误断，先在真机上试过再长期开。**这仍是实验性功能，可能有 bug；没有实际需要的用户最好不要开启。**
 
+- **仅在充电时自动连接**：设置 → 网络条件。开启后未插电时保持断开、不自动连接，插上充电器后恢复规则匹配；低电量保护与它共用同一次电池状态读取。
+- **通知栏与磁贴**：常驻状态通知带「立即断开 / 立即连接」按钮；长按快捷磁贴打开菜单，可直接开关 VPN 或切换规则组（组 id / 名称 / 默认组 / 自动）。这两处的手动断开同样会压住自动重连，重新打开目标应用后恢复。
+- **诊断包与单组导出**：自检页「完整诊断包」把报告、全量日志与脱敏配置（不含口令摘要与通知密钥）并成一份分享给维护者；规则组详情页可单独导出 / 分享该组的应用清单、Wi-Fi 条件与客户端包名。
 - **界面语言**：默认跟随系统，可在「设置 → 界面与动画 → 语言」里切换「跟随系统 / 简体中文 / English」。一键自检、诊断报告、首页状态卡、常驻状态通知（含暂停/恢复按钮）、快捷设置磁贴与模块侧 Toast 都会随语言切换；模块写入的运行日志保持中文，方便对照排查。
 
 > 手动在磁贴或客户端里断开后，模块不会立刻重连，只有真正重新打开目标应用才会恢复（时段窗口内则由窗口边界决定）。

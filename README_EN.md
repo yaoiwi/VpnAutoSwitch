@@ -7,9 +7,9 @@
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/LSPosed-system__server-7B68EE?style=flat-square" alt="LSPosed" />
   <img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
-  <img src="https://img.shields.io/badge/Compose-1.12-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Compose" />
+  <img src="https://img.shields.io/badge/Compose-1.13-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Compose" />
   <img src="https://img.shields.io/badge/Miuix-0.9.4-FF6B00?style=flat-square" alt="Miuix" />
-  <img src="https://img.shields.io/badge/Release-2.0.3-brightgreen?style=flat-square" alt="Release" />
+  <img src="https://img.shields.io/badge/Release-2.1.0-brightgreen?style=flat-square" alt="Release" />
   <img src="https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square" alt="License" />
 </p>
 
@@ -38,7 +38,7 @@
 
 ## 📖 Usage
 
-1. Open [Releases](https://github.com/yaoiwi/VpnAutoSwitch/releases/latest) and download `VpnAutoSwitch-2.0.3.apk` (upgrading in place keeps your settings). You can also search for it in **LSPosed Manager → Repository**, which keeps it updated automatically.
+1. Open [Releases](https://github.com/yaoiwi/VpnAutoSwitch/releases/latest) and download `VpnAutoSwitch-2.1.0.apk` (upgrading in place keeps your settings). You can also search for it in **LSPosed Manager → Repository**, which keeps it updated automatically.
 2. Open **LSPosed Manager → Modules**, enable this module, **select only the "System Framework" scope**, then reboot.
 3. Open the app:
    - Pick the apps that should turn the VPN on under **Target apps**;
@@ -48,6 +48,9 @@
 4. Verify: the VPN icon appears when a target app opens and disappears after swiping it away.
 5. Optional: open the quick settings edit page and add the **VPN Auto Switch** tile. Tap to pause or resume automation; if the module is not running, tapping opens the app.
 
+- **Connect only while charging**: Settings → Network conditions. When enabled, the VPN stays off while unplugged and resumes rule matching once a charger is connected; the low-battery guard shares the same battery reading.
+- **Notification and tile**: the ongoing notification has **Disconnect now / Connect now** actions; long-press the Quick Settings tile for a menu that toggles the VPN or switches rule groups (id / name / default / auto). Manual disconnects from either entry hold off auto-reconnect until a target app is opened again.
+- **Diagnostics bundle and single-group export**: **Full diagnostics bundle** on the self-check page combines the report, full logs and a redacted config (no token digest or notification key) into one shareable text; a rule group can be exported or shared on its own with its app list, Wi-Fi rules and client package.
 - **UI language**: follows the system by default; switch between System / 简体中文 / English in **Settings → Interface & animation → Language**. Self-check, the diagnostics report, the Home status card, the ongoing status notification (including Pause/Resume), the Quick Settings tile and module-side toasts follow the language; runtime logs written by the module stay in Chinese so they can be matched against log keywords.
 
 > If you disconnect manually from the tile or the VPN client, the module will not reconnect immediately.
@@ -80,7 +83,7 @@ Output: `app/build/outputs/apk/release/app-release.apk`
 | Manually connected tunnels need a force stop | Clearing always-on does not tear down a tunnel you started by hand. If it is still up after 1.2 s, the client process is stopped (can be disabled in Advanced) |
 | Swiping a task disconnects by default | Removing a target app from recents disconnects even if a foreground service keeps its process alive. Disable **Disconnect on task removal** in Advanced to require the main process to die. If the task callback is unavailable, process death still triggers disconnect |
 | Choose when a swipe disconnects | With several targets selected, pick one of three: only the one in use, any target (default), or only after the last target exits. A target still in the foreground never closes the session |
-| Experimental: disconnect after leaving | Settings → Disconnect after leaving (off by default). After turning on the master switch, tick target apps under Active apps — only ticked apps trigger; unticked apps (including never-configured ones) do nothing. When a ticked app goes to the background while its process stays alive, the VPN disconnects after 10 seconds; returning to the screen cancels the timer. Split screen, floating windows and picture-in-picture still count as on-screen, and apps with a foreground service also keep counting as present. OEMs classify floating windows differently, so false disconnects are possible. This remains experimental and may contain bugs — if you do not actually need it, it is best to leave it off |
+| Experimental: disconnect after leaving | Settings → Disconnect after leaving (off by default). After turning on the master switch, tick target apps under Active apps — only ticked apps trigger; unticked apps (including never-configured ones) do nothing. When a ticked app goes to the background while its process stays alive, the VPN disconnects after the configured delay (default 10 s, 3–120 s); returning to the screen cancels the timer. Split screen, floating windows and picture-in-picture still count as on-screen, and apps with a foreground service also keep counting as present. OEMs classify floating windows differently, so false disconnects are possible. This remains experimental and may contain bugs — if you do not actually need it, it is best to leave it off |
 | Shares the system always-on VPN setting | While active, that setting points to your client and is restored on exit. Main user only; heavily customized ROMs may need log-based adjustments |
 | Transparent proxies are out of scope | Deciding whether the VPN is up relies on the system VPN record and `TRANSPORT_VPN`. TPROXY / TUN2SOCKS / BPF2SOCKS use iptables policy routing and produce neither, so the module cannot confirm whether they are running — a wrong guess means relaunching in a loop or missing a shutdown. Such clients usually expose broadcast control (AsteriskNG's `PROXY_START` / `PROXY_STOP`); trigger those from MacroDroid or Tasker instead |
 

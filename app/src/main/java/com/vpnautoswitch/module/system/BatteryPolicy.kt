@@ -63,4 +63,13 @@ internal object BatteryPolicy {
      */
     fun isCharging(plugged: Int, status: Int, chargingStatus: Int, fullStatus: Int): Boolean =
         plugged != 0 || status == chargingStatus || status == fullStatus
+
+    /**
+     * 「仅在充电时自动连接」是否应压制开启规则。
+     *
+     * 读不到电量（[known] 为 false）时保守返回 false：宁可先按原规则走，也不要在
+     * 刚开机还没收到电量广播时把用户挡在门外。
+     */
+    fun isChargeOnlyBlocked(enabled: Boolean, known: Boolean, charging: Boolean): Boolean =
+        enabled && known && !charging
 }

@@ -47,12 +47,12 @@ internal fun Engine.watchdogTick() {
         lastEnvRefreshAt = nowElapsed
         refreshSchedule(ctx, raw)
         val batteryChanged = refreshBattery(ctx, raw)
-        if (batteryChanged && batteryLow) {
-            reactToBatteryChange(ctx, true)
+        if (batteryChanged && (batteryLow || isChargeOnlyActive(raw))) {
+            reactToBatteryChange(ctx, true, raw)
             handler.postDelayed(watchdog, RECONCILE_INTERVAL_MS)
             return
         }
-        if (batteryChanged) reactToBatteryChange(ctx, true)
+        if (batteryChanged) reactToBatteryChange(ctx, true, raw)
     }
 
     // 这一拍只读一次常驻状态：原来 1~3 个分支各读一遍 Settings.Secure。
@@ -102,7 +102,7 @@ internal fun Engine.watchdogTick() {
     )
     wasOnWifiOffRule = nowOnWifiOff
     if (leavingWifiOff) {
-        val group = raw.hitGroup(ruleProbe())
+        val group = ruleHit(raw)
         val effective = if (group == null) raw else raw.forClient(group.rule.vpnPackage, group.rule.id)
         log(ctx, LogCat.NET, "left wifi-off network -> turn on")
         ensureVpn(ctx, effective, rule = group?.rule)
@@ -134,7 +134,7 @@ internal fun Engine.watchdogTick() {
 
     // 这一拍由哪一组驱动。后面全部用这一组的等效配置：targets / wifiOn / 客户端
     // 都换成组里的，其余开关还是全局的
-    val hit = raw.hitGroup(ruleProbe())
+    val hit = ruleHit(raw)
     val cfg = if (hit == null) raw else raw.forClient(hit.rule.vpnPackage, hit.rule.id)
     // 只算命中组自己的目标。别的组留在后台的应用不该替这一组决定「该不该开」
     val targets = if (hit == null) aliveTargets else hit.matched.toSet()
@@ -308,7 +308,7 @@ internal fun Engine.watchdogTick() {
             present = if (bgEnabled) anyTargetPresent(ctx, processes(), targets) else true,
             now = SystemClock.elapsedRealtime(),
             armedAt = wasArmed,
-            graceMs = BACKGROUND_CLOSE_GRACE_MS,
+            graceMs = raw.closeOnBgDelaySec * 1000L,
         )
         backgroundSince = bg.first
         if (bg.second) {
@@ -322,7 +322,7 @@ internal fun Engine.watchdogTick() {
             log(
                 ctx,
                 LogCat.DIAG,
-                "target left screen (process alive) -> close in ${BACKGROUND_CLOSE_GRACE_MS / 1000}s",
+                "target left screen (process alive) -> close in ${raw.closeOnBgDelaySec}s",
             )
         }
         // 只有「隧道确实没通、也没接管」才值得记一行：接管标记还没补上的那一两拍里，

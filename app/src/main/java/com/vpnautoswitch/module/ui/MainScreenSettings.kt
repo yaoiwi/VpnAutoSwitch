@@ -268,6 +268,17 @@ internal fun LazyListScope.settingsItems(
                 },
                 onClick = onEditBattery,
             )
+            SettingsSwitch(
+                title = L("仅在充电时自动连接"),
+                summary = if (!state.config.chargeOnly) {
+                    L("未启用 · 未插电时不会自动连接 VPN")
+                } else {
+                    L("已启用 · 未插电时保持断开，插上充电器后恢复")
+                },
+                icon = MiuixIcons.Reset,
+                checked = state.config.chargeOnly,
+                onCheckedChange = { state.save(state.config.copy(chargeOnly = it)) },
+            )
             SettingsActionWithArrow(
                 title = L("规则组"),
                 icon = MiuixIcons.Layers,

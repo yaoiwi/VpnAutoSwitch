@@ -176,6 +176,12 @@ data class Config(
      */
     val closeOnBackgroundApps: Set<String> = emptySet(),
     /**
+     * 「退出后自动断开」的等待秒数（3..120，默认 10）。
+     *
+     * 目标应用退到后台后要连续离开屏幕这么久才断开；期间回到前台会清零重计。
+     */
+    val closeOnBgDelaySec: Int = 10,
+    /**
      * 界面语言：system（跟随系统） / zh / en。
      *
      * 模块运行在 system_server，读不到 App 的 ui_prefs；模块侧弹的 Toast 需要这份拷贝。
@@ -192,13 +198,20 @@ data class Config(
      */
     val notifyKey: String = "",
     /**
-     * Tasker / MacroDroid 外部控制口令。
+     * Tasker / MacroDroid 外部控制口令的 SHA-256 哈希。
      *
      * 空字符串表示不启用外部控制（默认）：ExternalCommandReceiver 会直接忽略所有广播。
-     * 设置一个非空口令后，第三方广播必须带同样的 extra 才会被转发给模块。
-     * 放在 config 里随其它设置一起保存；导出备份时会剔除，避免口令跟着 JSON 外流。
+     * 设置口令后只保存摘要（见 [ExternalTokens]），校验输入时现算摘要再常量时间比较。
+     * 导出备份、provider、Settings.Secure 镜像都不会带上这个字段。
      */
-    val externalToken: String = "",
+    val externalTokenHash: String = "",
+    /**
+     * 仅在充电时自动连接 VPN。
+     *
+     * 未插电时压过一切开启规则（和低电量同类），插上充电器后恢复正常规则。
+     * 默认关；和低电量保护可以同时开，两者互不冲突。
+     */
+    val chargeOnly: Boolean = false,
 ) {
 
     /** 某个应用生效的网络条件：有覆盖用覆盖，否则看全局 */
@@ -345,17 +358,19 @@ data class Config(
         if (closeOnBackgroundApps.isNotEmpty()) {
             o.put("closeOnBgApps", JSONArray(closeOnBackgroundApps.sorted()))
         }
+        o.put("closeOnBgDelay", closeOnBgDelaySec)
+        o.put("chargeOnly", chargeOnly)
         o.put("lang", language)
         if (notifyKey.isNotEmpty()) o.put("nkey", notifyKey)
-        if (externalToken.isNotEmpty()) o.put("extToken", externalToken)
+        if (externalTokenHash.isNotEmpty()) o.put("extTokenHash", externalTokenHash)
         return o.toString()
     }
 
-    /** 供受限 ConfigProvider 返回：外部控制口令不外流，签名密钥只给 system_server */
-    fun redactedForProvider(): Config = copy(externalToken = "")
+    /** 供受限 ConfigProvider 返回：外部控制口令摘要不外流，签名密钥只给 system_server */
+    fun redactedForProvider(): Config = copy(externalTokenHash = "")
 
-    /** 供 Settings.Secure 镜像：那里全局可读，口令与通知签名密钥都不能落盘 */
-    fun redactedForMirror(): Config = copy(externalToken = "", notifyKey = "")
+    /** 供 Settings.Secure 镜像：那里全局可读，口令摘要与通知签名密钥都不能落盘 */
+    fun redactedForMirror(): Config = copy(externalTokenHash = "", notifyKey = "")
 
     companion object {
         const val PREFS_NAME = "vpn_autoswitch_config"
@@ -383,8 +398,11 @@ data class Config(
          *   缺省 system，旧模块读到只会忽略这个键。
          * 12：多了状态通知广播签名密钥（nkey），供 Android 14 以下校验广播来源。
          *   缺省空，旧模块读到只会忽略这个键。
+         * 13：外部控制口令改为只存摘要（extTokenHash），旧字段 extToken 明文读取时
+         *   自动转成摘要；另加 closeOnBgDelay（退出断开等待秒数）与 chargeOnly
+         *   （仅充电时自动连接），缺省分别是 10 秒与关。
          */
-        const val SCHEMA = 12
+        const val SCHEMA = 13
 
         /** 界面语言：跟随系统 */
         const val LANGUAGE_SYSTEM = "system"
@@ -442,169 +460,7 @@ data class Config(
             else -> if (legacyAny) DISMISS_ANY else DISMISS_CURRENT
         }
 
-        private val NET_MODES = setOf(NET_WIFI, NET_MOBILE, NET_ANY)
-
-        fun parse(raw: String?): Config? {
-            if (raw.isNullOrEmpty()) return null
-            return try {
-                val o = JSONObject(raw)
-                val set = readSet(o.optJSONArray("targets"))
-                val offSet = readSet(o.optJSONArray("offTargets"))
-                Config(
-                    enabled = o.optBoolean("enabled", true),
-                    targets = set,
-                    offTargets = offSet,
-                    vpnPackage = o.optString("vpn", ""),
-                    lockdown = o.optBoolean("lockdown", false),
-                    restoreOriginal = o.optBoolean("restore", true),
-                    allowWifi = o.optBoolean("allowWifi", true),
-                    allowMobile = o.optBoolean("allowMobile", true),
-                    toastEnabled = o.optBoolean("toast", true),
-                    forceStopVpn = o.optBoolean("forceStop", true),
-                    disconnectOnTaskRemoved = o.optBoolean("taskRemoved", true),
-                    dismissMode = dismissModeOf(
-                        raw = o.optString("dismissMode", ""),
-                        // 老配置没这个键，按原来的布尔还原，别把用户的设置读丢
-                        legacyAny = o.optBoolean("anyDismiss", true),
-                    ),
-                    allowVpnUi = o.optBoolean("allowVpnUi", false),
-                    offGuard = o.optBoolean("offGuard", true),
-                    hideVpnNotification = o.optBoolean("hideVpnNotif", true),
-                    glassBottomBar = o.optBoolean("glassBar", true),
-                    swipePaging = o.optBoolean("swipe", true),
-                    pageAnimation = o.optBoolean("pageAnim", true),
-                    floatingBottomBar = o.optBoolean("floatingBar", true),
-                    md3FloatingBottomBar = o.optBoolean("md3FloatingBar", false),
-                    hapticFeedback = o.optBoolean("haptic", true),
-                    wifiOn = readSet(o.optJSONArray("wifiOn")),
-                    wifiOff = readSet(o.optJSONArray("wifiOff")),
-                    wifiOnOnly = o.optBoolean("wifiOnOnly", false),
-                    wifiOffResume = o.optBoolean("wifiOffResume", false),
-                    networkOverride = readOverrides(o.optJSONObject("netOverride")),
-                    statusNotification = o.optBoolean("statusNotif", false),
-                    sortAppsByName = o.optBoolean("sortApps", false),
-                    keepClientAlive = o.optBoolean("keepAlive", true),
-                    forceStopImmediately = o.optBoolean("forceStopNow", false),
-                    disconnectOnScreenOff = o.optBoolean("screenOff", false),
-                    screenOffMinutes = o.optInt("screenOffMin", 10).coerceIn(1, 120),
-                    fullSsid = o.optBoolean("fullSsid", false),
-                    rules = readRules(o.optJSONArray("rules")),
-                    scheduleEnabled = o.optBoolean("schedOn", false),
-                    scheduleStart = o.optInt("schedStart", 9 * 60).coerceIn(0, 1439),
-                    scheduleEnd = o.optInt("schedEnd", 18 * 60).coerceIn(0, 1439),
-                    scheduleDays = readDays(o.optJSONArray("schedDays")),
-                    scheduleOffOutside = o.optBoolean("schedOffOutside", false),
-                    batteryLowEnabled = o.optBoolean("battLow", false),
-                    batteryLowThreshold = o.optInt("battPct", 20).coerceIn(5, 50),
-                    closeOnBackground = o.optBoolean("closeOnBg", false),
-                    closeOnBackgroundApps = readBackgroundApps(o),
-                    externalToken = o.optString("extToken", ""),
-                    language = normalizeLanguage(o.optString("lang", LANGUAGE_SYSTEM)),
-                    notifyKey = o.optString("nkey", ""),
-                    darkMode = when (o.optString("darkMode", "system")) {
-                        "dark" -> "dark"
-                        "light" -> "light"
-                        else -> "system"
-                    },
-                    themeStyle = if (o.optString("themeStyle", THEME_HYPER) == THEME_MD3) {
-                        THEME_MD3
-                    } else {
-                        THEME_HYPER
-                    },
-                    md3Wallpaper = o.optBoolean("md3Wallpaper", true)
-                )
-            } catch (t: Throwable) {
-                null
-            }
-        }
-
-        private fun readSet(arr: JSONArray?): Set<String> {
-            if (arr == null) return emptySet()
-            val set = LinkedHashSet<String>(arr.length())
-            for (i in 0 until arr.length()) {
-                val p = arr.optString(i, "")
-                if (p.isNotEmpty()) set.add(p)
-            }
-            return set
-        }
-
-        /**
-         * 规则组：id 或客户端为空的一律丢掉。
-         *
-         * 这两个字段缺一个，这一组就没法被切过来（认不出、也拉不起来），
-         * 留在列表里只会让「第几个组」这种序号和界面上的对不上。
-         */
-        private fun readRules(arr: JSONArray?): List<VpnRule> {
-            if (arr == null) return emptyList()
-            val out = ArrayList<VpnRule>(arr.length())
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                val id = o.optString("id", "")
-                val pkg = o.optString("vpn", "")
-                if (id.isEmpty() || pkg.isEmpty()) continue
-                out.add(
-                    VpnRule(
-                        id = id,
-                        label = o.optString("label", ""),
-                        enabled = o.optBoolean("on", true),
-                        vpnPackage = pkg,
-                        targets = readSet(o.optJSONArray("targets")),
-                        wifiOn = readSet(o.optJSONArray("wifiOn")),
-                    ),
-                )
-            }
-            return out
-        }
-
-        /** 星期集合：只收 Calendar 的 1..7，非法值丢掉；空集合表示每天 */
-        private fun readDays(arr: JSONArray?): Set<Int> {
-            if (arr == null) return emptySet()
-            val set = LinkedHashSet<Int>()
-            for (i in 0 until arr.length()) {
-                val d = arr.optInt(i, -1)
-                if (d in 1..7) set.add(d)
-            }
-            return set
-        }
-
-        /** 非法值直接丢掉：宁可退回「跟随全局」，也不要让一个拼错的模式让应用永远不触发 */
-        private fun readOverrides(obj: JSONObject?): Map<String, String> {
-            if (obj == null) return emptyMap()
-            val out = LinkedHashMap<String, String>()
-            val keys = obj.keys()
-            while (keys.hasNext()) {
-                val pkg = keys.next()
-                val mode = obj.optString(pkg, "")
-                if (pkg.isNotEmpty() && mode in NET_MODES) out[pkg] = mode
-            }
-            return out
-        }
-
-        /** 白名单：新字段是数组；旧测试包可能还留着覆盖对象，只迁 true 的项 */
-        private fun readBackgroundApps(o: JSONObject): Set<String> {
-            val arr = o.optJSONArray("closeOnBgApps")
-            if (arr != null) return readSet(arr)
-            val legacy = readBoolOverrides(o.optJSONObject("closeOnBgOverride"))
-            return legacy.filterValues { it }.keys
-        }
-
-        private fun readBoolOverrides(obj: JSONObject?): Map<String, Boolean> {
-            if (obj == null) return emptyMap()
-            val out = LinkedHashMap<String, Boolean>()
-            val keys = obj.keys()
-            while (keys.hasNext()) {
-                val pkg = keys.next()
-                if (pkg.isEmpty()) continue
-                when (val raw = obj.opt(pkg)) {
-                    is Boolean -> out[pkg] = raw
-                    is String -> when (raw.lowercase()) {
-                        "on", "true", "1" -> out[pkg] = true
-                        "off", "false", "0" -> out[pkg] = false
-                    }
-                }
-            }
-            return out
-        }
+        fun parse(raw: String?): Config? = ConfigCodec.parse(raw)
 
         fun load(ctx: Context): Config {
             val raw = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -618,46 +474,5 @@ data class Config(
             ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit { putString(KEY_JSON, config.toJson()) }
         }
-    }
-}
-
-/**
- * 一个规则组：一组应用 / 一个 Wi-Fi，对应一个 VPN 客户端。
- *
- * 只放「跟组有关」的四个字段。toast、强停、划掉任务、锁屏断开这些全都还是全局的——
- * 它们描述的是「模块怎么干活」，不是「用哪个客户端」，按组存只会让用户配 N 遍。
- *
- * 命中条件是「或」：应用在前台，或者当前 Wi-Fi 在这个组的 [wifiOn] 里。
- * 后者不需要配任何应用，场景就是「连上家里的 Wi-Fi 就全局走旁路由」。
- */
-data class VpnRule(
-    /** 稳定 id，改名换客户端都不变；切换编排和诊断靠它认人 */
-    val id: String,
-    /** 用户起的名字，例如「科学上网」「内网穿透」；空的时候界面上退化成客户端名 */
-    val label: String = "",
-    /** 关掉只是不参与匹配，配置留着，不用重新配 */
-    val enabled: Boolean = true,
-    val vpnPackage: String = "",
-    val targets: Set<String> = emptySet(),
-    val wifiOn: Set<String> = emptySet(),
-) {
-
-    /** 界面上怎么称呼这一组：没起名就用客户端包名，总比「未命名」有信息量 */
-    fun displayName(): String = label.takeIf { it.isNotBlank() } ?: vpnPackage
-
-    fun toJson(): JSONObject {
-        val o = JSONObject()
-        o.put("id", id)
-        o.put("label", label)
-        o.put("on", enabled)
-        o.put("vpn", vpnPackage)
-        o.put("targets", JSONArray(targets.toList()))
-        o.put("wifiOn", JSONArray(wifiOn.toList()))
-        return o
-    }
-
-    companion object {
-        /** 新建一组时用的 id：时间戳足够，用户不会在一毫秒内建两个组 */
-        fun newId(at: Long = System.currentTimeMillis()): String = "g$at"
     }
 }

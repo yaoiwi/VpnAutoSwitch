@@ -471,6 +471,22 @@ internal object Engine {
     internal var batteryLevel = -1
     /** 最近一次读到的充电状态。仅诊断用 */
     internal var batteryCharging = false
+    /** 最近一次是否成功读到电池广播（读不到时保守不启用「仅充电时连接」） */
+    internal var batteryKnown = false
+
+    /**
+     * 当前是否被「仅充电时自动连接」压制（未插电）。
+     *
+     * 和 [batteryLow] 同类：由 [refreshBattery] 每拍覆盖；插上充电器立即解除。
+     */
+    internal var chargeOnlyBlocked = false
+
+    /**
+     * 手动指定的规则组 id：null = 自动匹配；空串 = 默认组；其他 = 对应规则组。
+     *
+     * 由通知 / 磁贴菜单 / 外部广播的「切换规则组」设置，模块进程重启后回到自动。
+     */
+    internal var forcedRuleId: String? = null
 
     /** 正在探测启动方式的客户端包名；空表示没在探测 */
     internal var probePackage: String = ""
