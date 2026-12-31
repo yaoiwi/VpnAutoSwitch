@@ -33,12 +33,15 @@ import de.robv.android.xposed.XposedBridge
  *   「off cancelled: com.android.launcher 回到前台」，看起来像被桌面打断了。
  * @param rule 这一轮命中的规则组。为空表示默认组（顶层配置）。只用来记
  *   [Engine.activeRuleId] 和 `userOff` 的归属，控制逻辑全部读 [cfg]。
+ * @param allowWhilePaused 暂停只停自动联动；通知 / 磁贴菜单 / 快捷方式上的「立即连接」
+ *   是用户明确的手动操作，不能因为暂停就悄悄什么都不做
  */
 internal fun Engine.ensureVpn(
     ctx: Context,
     cfg: Config,
     origin: String? = null,
     rule: VpnRule? = null,
+    allowWhilePaused: Boolean = false,
 ) {
     // 「保持关闭」期间客户端自己把隧道又拉了起来（START_STICKY 服务 / 自动连接）。
     // 这个检查以前放在 connected 分支之后，而 connected 会把 userOff 当成
@@ -75,7 +78,7 @@ internal fun Engine.ensureVpn(
     // 有开启意图就说明现在要用了：先撤掉强停后那段「不许客户端自启」的窗口，
     // 否则下面重新启动 VpnService 会被自己的闸门挡掉
     ClientStartGuard.release()
-    if (automationPaused) return
+    if (automationPaused && !allowWhilePaused) return
     // 锁屏断开期间不自动重连，等用户解锁后由 onScreenUnlocked 恢复
     if (screenOffActive) return
     // 低电量压制期间不自动连 VPN：电量回升或插上充电器后解除，看门狗下一拍自然恢复

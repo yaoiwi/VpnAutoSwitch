@@ -18,7 +18,21 @@ internal fun Engine.manualConnect(ctx: Context, label: String) {
     userOff = false
     userOffRule = null
     offAppForeground = null
-    ensureVpn(ctx, cfg.forClient(activePkg, activeRuleId))
+    // 挑这次要拉谁：优先还在跑的那个客户端（带着它所属的组），其次当前命中的组，
+    // 再次默认组，最后任一启用的规则组。只配了规则组、没配默认组时顶层
+    // cfg.vpnPackage 是空的，照旧条路 forClient("", ...) 会拿空包名去启动
+    val hit = ruleHit(cfg)
+    val client = when {
+        activePkg.isNotEmpty() -> cfg.forClient(activePkg, activeRuleId) to
+            cfg.rules.firstOrNull { it.id == activeRuleId && it.enabled }
+        hit != null -> cfg.forClient(hit.rule.vpnPackage, hit.rule.id) to hit.rule
+        cfg.vpnPackage.isNotEmpty() -> cfg.forClient(cfg.vpnPackage, "") to null
+        else -> cfg.rules.firstOrNull { it.enabled && it.vpnPackage.isNotEmpty() }
+            ?.let { cfg.forClient(it.vpnPackage, it.id) to it }
+            ?: (cfg to null)
+    }
+    // 暂停只停自动联动：这里用户点的就是「立刻连上」，不能因为暂停而静默跳过
+    ensureVpn(ctx, client.first, rule = client.second, allowWhilePaused = true)
     startWatchdog()
     publishRuntime(ctx)
 }

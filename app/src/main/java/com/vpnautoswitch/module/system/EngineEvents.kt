@@ -86,18 +86,18 @@ internal fun Engine.handleForeground(pkg: String) {
     probeNetwork(ctx)
     refreshWifiSuppression(ctx, cfg)
 
-    // 当前 Wi-Fi 在「关闭 VPN」列表里：不自动开启
-    if (wifiSuppressed) {
-        log(ctx, LogCat.DIAG, "$pkg -> foreground, but wifi rule keeps vpn off")
-        return
-    }
-
+    // 目标应用已经回到前台，「打开即关闭」的压制到此解除。这一步必须在
+    // wifiSuppressed 之前做：否则在关闭 Wi-Fi 上打开目标应用时，旧标记会一直挂着，
+    // 之后离开这条 Wi-Fi 看门狗仍以为有个关闭应用在前台，怎么都不肯连
     if (offAppForeground != null) {
         offAppForeground = null
         log(ctx, LogCat.DIAG, "back to $pkg, auto enable resumed")
     }
 
-    // 目标又回到前台，取消上一次「进程结束」排队的关闭
+    // 目标又回到前台，取消上一次「进程结束」排队的关闭，并记入存活集合。
+    // 同样要在 wifiSuppressed 之前：当前 Wi-Fi 在关闭名单里只是「先不连」，
+    // 应用本身仍是活着的目标；否则离开这条 Wi-Fi 后网络回调/看门狗看到的存活集合是空的，
+    // 得等用户重新打开一次应用才会连
     offToken++
     aliveTargets.add(pkg)
     // 回到屏幕就撤销实验性「退出后自动断开」的计时
@@ -116,6 +116,12 @@ internal fun Engine.handleForeground(pkg: String) {
     // 必须和 lastForegroundTarget 一起更新：切到桌面再回来时 lastForeground 会变成桌面，
     // 若用它的时间戳，会把「用了很久后真的退出」误判成刚打开
     lastForegroundSeenAt = SystemClock.elapsedRealtime()
+
+    // 当前 Wi-Fi 在「关闭 VPN」列表里：不自动开启（存活目标已经记下了，等切出网络再连）
+    if (wifiSuppressed) {
+        log(ctx, LogCat.DIAG, "$pkg -> foreground, but wifi rule keeps vpn off")
+        return
+    }
 
     if (userOff) {
         val blocked = userOffRule
@@ -461,6 +467,9 @@ internal fun Engine.scheduleOff(ctx: Context?, reason: String, debounceMs: Long 
 internal fun Engine.scheduleDelayedServiceStart(ctx: Context, cfg: Config) {
     if (cfg.vpnPackage.isEmpty()) return
     val scheduledPackage = cfg.vpnPackage
+    // 记下这一组是谁：多组时顶层 cfg.vpnPackage 只是默认组的客户端，
+    // 排完队再读顶层配置会把「另一组固定的客户端」误判成「用户换了客户端」而取消启动
+    val scheduledRuleId = activeRuleId
     // 「这次是服务方式发起的」要等到**真的发出去**那一刻才记。排队之后经常被
     // 取消（下面 allowed=false 那条），提前写下的 "service" 会留在引擎里，
     // 把之后任何一次连上都记成 service：日志 21:31:58 / 21:32:53 两次
@@ -476,8 +485,25 @@ internal fun Engine.scheduleDelayedServiceStart(ctx: Context, cfg: Config) {
     }
     val token = ++startToken
     handler.postDelayed({
-        val current = ConfigRepo.get(ctx)
-        val wifiOnActive = current.enabled && isWifiOnActive(current)
+        val raw = ConfigRepo.get(ctx)
+        // 排队期间配置可能改过：客户端还配在原来的组里才算数（默认组看顶层，规则组按 id 找启用组）
+        val stillConfigured = if (scheduledRuleId.isEmpty()) {
+            raw.vpnPackage == scheduledPackage
+        } else {
+            raw.rules.any {
+                it.enabled && it.id == scheduledRuleId && it.vpnPackage == scheduledPackage
+            }
+        }
+        val current = if (stillConfigured) {
+            raw.forClient(scheduledPackage, scheduledRuleId)
+        } else {
+            raw
+        }
+        // 这 250ms 里也可能刚进入暂停/锁屏断开/时段窗口外/低电量/未插电，
+        // 任何一条都要求不能再把客户端服务拉起来
+        val envOpen = !automationPaused && !screenOffActive &&
+            !scheduleBlocksAutoStart(current) && !batteryLow && !isChargeOnlyActive(current)
+        val wifiOnActive = current.enabled && envOpen && isWifiOnActive(current)
         // 排队的这 250ms 里隧道可能已经通了（客户端自己恢复连接、或上一次启动终于生效）。
         // 这时再发一次启动，v2rayNG 会把刚建好的核心推倒重建，表现就是「连上五秒又掉」。
         val tunnelUp = hasVpnTransport(ctx)
@@ -485,13 +511,13 @@ internal fun Engine.scheduleDelayedServiceStart(ctx: Context, cfg: Config) {
             token = token,
             currentToken = startToken,
             scheduledVpnPackage = scheduledPackage,
-            enabled = current.enabled,
+            enabled = current.enabled && envOpen,
             currentVpnPackage = current.vpnPackage,
             offAppForeground = offAppForeground != null,
             userOff = userOff,
             wifiSuppressed = wifiSuppressed,
             networkAllowed = isNetworkAllowed(current),
-            hasAliveTarget = aliveTargets.isNotEmpty(),
+            hasAliveTarget = aliveTargets.any { it in current.targets },
             wifiOnActive = wifiOnActive,
             hasTunnel = tunnelUp,
             // 「目标刚启动」这一段里 aliveTargets 还是空的：只要它已经是当前前台，

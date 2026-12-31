@@ -168,10 +168,19 @@ internal fun Engine.turnOff(reason: String, forceStopDespiteUserOff: Boolean = f
     publishRuntime(ctx)
 }
 
-/** 目标应用回到前台（压制解除）时不要动它；只是因为「打开即关闭」而断开时，继续关干净 */
+/**
+ * 关闭链是否仍允许操作 VPN。
+ *
+ * 这里只看常驻设置有没有被对方重新接管（关掉后系统/客户端又写回去，此时动它没有意义）。
+ * 不再因为「有目标应用活着」就整条作废：Wi-Fi 关闭规则、时段窗口外、低电量、
+ * 仅充电、锁屏超时、手动断开这些关闭本来就是在目标应用还活着时触发的，按旧条件
+ * verifyOff 第一步就静默返回——设置虽然清了，后续校验/强停/守卫全没跑，隧道关不掉时
+ * 也无从补救，closeChainRunning 还会一直挂着。
+ * 「用户回到目标应用就别关了」由 [Engine.ensureVpn] 推进 offGeneration 作废代次来保证，
+ * 「打开即关闭」的应用触发关闭时则照常继续。
+ */
 internal fun Engine.canTouchVpn(ctx: Context): Boolean =
-    !VpnSwitcher.isActive(ctx.contentResolver) &&
-        !(aliveTargets.isNotEmpty() && offAppForeground == null)
+    !VpnSwitcher.isActive(ctx.contentResolver)
 
 /** 关闭链仍然有效：代次没变、VPN 包没换、当前仍允许操作 VPN。 */
 internal fun Engine.closeChainValid(ctx: Context, expectedPackage: String, generation: Int): Boolean {

@@ -13,6 +13,19 @@ internal object AppChangelog {
 
     val entries: List<Entry> = listOf(
         Entry(
+            "2.2.5",
+            "2.2.5：修复 Wi-Fi 关闭规则、时段窗口外、低电量、仅充电、锁屏超时与手动断开等关闭链在目标应用仍存活时被静默中止，" +
+                "导致隧道关不掉时也不校验、不强停、不留守卫；在关闭 Wi-Fi 下打开目标应用不再丢掉存活记录与旧标记，离开该网络后会按规则重新连接；" +
+                "暂停联动期间点「立即连接」现在会真正执行，只配规则组时也能选对客户端；" +
+                "规则组客户端的服务方式启动不再被误判成「配置已换客户端」而取消，且排队期间进入暂停、锁屏、时段外或电量压制会取消启动；" +
+                "恢复向系统侧下发外部控制口令摘要，设置口令后状态广播的扩展字段与 state_sig 正常生效；打开规则组客户端界面也会解除强停自启抑制。",
+            "2.2.5: Fixed close chains for Wi-Fi-off rules, outside schedule windows, low battery, charge-only, screen-off timeout and manual disconnect being aborted silently while a target app was alive, which skipped verification, force-stop fallback and the close guard when the tunnel stayed up; " +
+                "opening a target app on a Wi-Fi-off network no longer loses its alive bookkeeping or stale opened-off marker, so leaving that network reconnects by the rules; " +
+                "the \"Connect now\" action works while automation is paused, and groups-only configs pick the right client; " +
+                "service-mode starts for rule-group clients are no longer cancelled as a changed client, and a queued start is dropped if pause, screen-off, outside schedule or battery protection begins; " +
+                "the external-control token digest now reaches the system side again so extended state-broadcast fields and state_sig work when a token is set, and opening a rule-group client UI also releases the force-stop start guard.",
+        ),
+        Entry(
             "2.2.4",
             "2.2.4：修复锁屏延时断开在设备休眠时不执行，改用唤醒闹钟并核验屏幕/耗时，锁屏期间时段边界不再绕过断开状态；" +
                 "电量或「仅充电」恢复后重新拉起看门狗并恢复连接；时段窗口、强制组、规则组时段内退出目标应用不再被误断；" +

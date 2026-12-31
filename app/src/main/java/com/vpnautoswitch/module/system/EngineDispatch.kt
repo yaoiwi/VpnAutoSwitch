@@ -20,8 +20,10 @@ internal fun Engine.onAppLaunching(packageName: String) {
     if (packageName.isEmpty()) return
     handler.post {
         // 用户自己点开了 VPN 客户端：他要用它，立刻撤掉强停后的自启抑制，
-        // 否则他点「连接」会起不来，看起来像模块把客户端弄坏了
-        if (packageName == ConfigRepo.get(context()).vpnPackage) ClientStartGuard.release()
+        // 否则他点「连接」会起不来，看起来像模块把客户端弄坏了。
+        // 多组时客户端可能只配在某个规则组里，不能只认顶层默认组的包名
+        val cfg = ConfigRepo.get(context())
+        if (isConfiguredClient(cfg, packageName)) ClientStartGuard.release()
         prewarm(packageName)
     }
 }

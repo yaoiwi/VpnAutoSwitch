@@ -366,8 +366,15 @@ data class Config(
         return o.toString()
     }
 
-    /** 供受限 ConfigProvider 返回：外部控制口令摘要不外流，签名密钥只给 system_server */
-    fun redactedForProvider(): Config = copy(externalTokenHash = "")
+    /**
+     * 供受限 ConfigProvider 返回。
+     *
+     * provider 按调用方 uid 只放行本应用与 system_server，而明文口令从不写进 JSON
+     * （[toJson] 只写不可逆摘要 [externalTokenHash]）。摘要必须留给 system_server：
+     * 模块靠它判断外部控制是否开启（决定状态广播是否带扩展字段）并给 state_sig 签名；
+     * 之前把它也剔掉，结果扩展字段与签名在正常运行时永远发不出来。
+     */
+    fun redactedForProvider(): Config = this
 
     /** 供 Settings.Secure 镜像：那里全局可读，口令摘要与通知签名密钥都不能落盘 */
     fun redactedForMirror(): Config = copy(externalTokenHash = "", notifyKey = "")

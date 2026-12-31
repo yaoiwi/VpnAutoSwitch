@@ -15,7 +15,8 @@ import androidx.core.net.toUri
  * 因此由 App 进程暴露一个只读 provider，system_server 侧定时查询并缓存。
  *
  * provider 是 exported 的，所以按调用方 uid 门禁：只允许本应用与 system_server 读取，
- * 其它应用拿到空游标；返回内容也剔除外部控制口令（通知签名密钥只交给 system_server）。
+ * 其它应用拿到空游标。明文口令不写进配置 JSON（只存摘要），system_server 需要摘要
+ * 判断外部控制是否开启并给扩展状态广播签名。
  */
 class ConfigProvider : ContentProvider() {
 

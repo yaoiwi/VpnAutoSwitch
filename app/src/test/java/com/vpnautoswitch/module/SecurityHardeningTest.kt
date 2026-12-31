@@ -12,15 +12,17 @@ import org.junit.Test
 class SecurityHardeningTest {
 
     @Test
-    fun `provider redaction removes external token hash but keeps notify key`() {
+    fun `provider payload keeps token digest for system server but never plaintext secret`() {
+        val hash = ExternalTokens.hash("top-secret-token")
         val cfg = Config(
-            externalTokenHash = ExternalTokens.hash("top-secret-token"),
+            externalTokenHash = hash,
             notifyKey = "deadbeef",
             targets = setOf("com.example.app"),
         )
         val json = JSONObject(cfg.redactedForProvider().toJson())
         assertFalse(json.has("extToken"))
-        assertFalse(json.has("extTokenHash"))
+        // 摘要不是口令本身，系统侧要靠它判断外部控制已开启并给 state_sig 签名
+        assertEquals(hash, json.getString("extTokenHash"))
         assertEquals("deadbeef", json.getString("nkey"))
         assertEquals(1, json.getJSONArray("targets").length())
     }
