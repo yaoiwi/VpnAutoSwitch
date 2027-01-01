@@ -23,12 +23,12 @@ class AppChangelogTest {
     }
 
     @Test
-    fun `entries are non-empty and start with their version`() {
+    fun `entries are non-empty and contain their version`() {
         AppChangelog.entries.forEach { entry ->
             assertTrue("${entry.version} zh empty", entry.zh.isNotBlank())
             assertTrue("${entry.version} en empty", entry.en.isNotBlank())
-            assertTrue(entry.zh.startsWith(entry.version))
-            assertTrue(entry.en.startsWith(entry.version))
+            assertTrue(entry.zh.contains(entry.version))
+            assertTrue(entry.en.contains(entry.version))
         }
     }
 
@@ -38,7 +38,8 @@ class AppChangelogTest {
         val zh = AppChangelog.recent(3)
         val zhLines = zh.lines()
         assertTrue(zhLines.size == 3)
-        assertTrue(zhLines[0].startsWith("2.2.7"))
+        assertTrue(zhLines[0].startsWith("2027新年快乐！"))
+        assertTrue(zhLines[0].contains("2.2.7："))
         assertTrue(zhLines[1].startsWith("2.2.6"))
         assertTrue(zhLines[2].startsWith("2.2.5"))
 
@@ -46,7 +47,8 @@ class AppChangelogTest {
         val en = AppChangelog.recent(3)
         val enLines = en.lines()
         assertTrue(enLines.size == 3)
-        assertTrue(enLines[0].startsWith("2.2.7:"))
+        assertTrue(enLines[0].startsWith("Happy New Year 2027!"))
+        assertTrue(enLines[0].contains("2.2.7:"))
         assertTrue(enLines[1].startsWith("2.2.6:"))
         assertTrue(enLines[2].startsWith("2.2.5:"))
         assertFalse(en.contains("\\n"))

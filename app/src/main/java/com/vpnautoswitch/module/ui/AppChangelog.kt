@@ -14,11 +14,13 @@ internal object AppChangelog {
     val entries: List<Entry> = listOf(
         Entry(
             "2.2.7",
-            "2.2.7：修复关闭链代次失效后 busy 标志可能一直挂在旧链上，导致后续预热被挡、每次开启都被误判成「打断了关闭」；" +
+            "2027新年快乐！" +
+                "2.2.7：修复关闭链代次失效后 busy 标志可能一直挂在旧链上，导致后续预热被挡、每次开启都被误判成「打断了关闭」；" +
                 "手动切换规则组时现在会一并作废此前排队的延迟服务启动、延迟关闭与预热复查，避免旧客户端被重新拉起与新组互踢；" +
                 "规则模拟器 / 判定链对手动指定规则组的网络闸门改为与引擎一致（只看全局类型开关，不再被组内单应用的网络覆盖判死）；" +
                 "增删规则组或修改规则组客户端后，客户端能力探测缓存会立即刷新，诊断页不再显示上一个客户端的结论。",
-            "2.2.7: Fixed a stale close chain leaving its busy flag set, which blocked later prewarm and made every subsequent start look like an interrupted close; " +
+            "Happy New Year 2027! " +
+                "2.2.7: Fixed a stale close chain leaving its busy flag set, which blocked later prewarm and made every subsequent start look like an interrupted close; " +
                 "manually switching rule groups now also cancels queued delayed service starts, delayed closes and prewarm rechecks so the previous client cannot be started again and fight the new group; " +
                 "the rule simulator / decision chain now uses the same network gate as the engine for a forced group (global network type switch only, no longer blocked by a per-app network override inside the group); " +
                 "adding/removing a rule group or changing its client now invalidates the client capability inspection cache immediately, so diagnostics no longer shows the previous client.",
