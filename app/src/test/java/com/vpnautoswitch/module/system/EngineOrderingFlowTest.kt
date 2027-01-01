@@ -188,4 +188,36 @@ class EngineOrderingFlowTest {
         trouble = trouble.noteAttempt("g1", 2_000L + SWITCH_RETRY_WINDOW_MS + 2)
         assertFalse(trouble.blocked("g1", 2_000L + SWITCH_RETRY_WINDOW_MS + 2))
     }
+
+    // ---------- 6. 「打开即关闭」应用退出：要重新对账，暂停/锁屏/停用除外 ----------
+    @Test
+    fun `off app exit resumes automation unless suppressed by pause or screen off`() {
+        // 正常退出：清掉压制后重新拉起看门狗，否则 Wi-Fi / 时段触发会永远停在断开
+        assertTrue(
+            shouldResumeAfterOffSuppressor(
+                enabled = true, hasAnyClient = true, paused = false, screenOff = false,
+            )
+        )
+        // 暂停 / 锁屏断开 / 模块停用 / 没配客户端：交给各自恢复入口，不在退出时抢跑
+        assertFalse(
+            shouldResumeAfterOffSuppressor(
+                enabled = false, hasAnyClient = true, paused = false, screenOff = false,
+            )
+        )
+        assertFalse(
+            shouldResumeAfterOffSuppressor(
+                enabled = true, hasAnyClient = false, paused = false, screenOff = false,
+            )
+        )
+        assertFalse(
+            shouldResumeAfterOffSuppressor(
+                enabled = true, hasAnyClient = true, paused = true, screenOff = false,
+            )
+        )
+        assertFalse(
+            shouldResumeAfterOffSuppressor(
+                enabled = true, hasAnyClient = true, paused = false, screenOff = true,
+            )
+        )
+    }
 }

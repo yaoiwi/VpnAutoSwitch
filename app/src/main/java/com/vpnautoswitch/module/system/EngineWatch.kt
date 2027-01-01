@@ -47,7 +47,7 @@ internal fun Engine.watchdogTick() {
         lastEnvRefreshAt = nowElapsed
         refreshSchedule(ctx, raw)
         val batteryChanged = refreshBattery(ctx, raw)
-        if (batteryChanged && (batteryLow || isChargeOnlyActive(raw))) {
+        if (batteryChanged && (isBatteryLowActive(raw) || isChargeOnlyActive(raw))) {
             // turnOff 会停掉看门狗，但电量压制期间要留一条慢速对账线：
             // 广播丢了/ROM 不发货时还能靠它读到恢复，不然会一直卡在断开状态
             reactToBatteryChange(ctx, true, raw)

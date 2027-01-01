@@ -84,6 +84,8 @@ internal fun Engine.setPauseState(ctx: Context, paused: Boolean, until: Long, la
         closeChainStartedAt = 0L
         pendingGuard = null
         pendingPrewarm = null
+        // 暂停后隧道状态不再由这轮预热决定，旧复查作废
+        prewarmToken++
         offGuardToken++
         guardUntil = 0L
         offAppForeground = null

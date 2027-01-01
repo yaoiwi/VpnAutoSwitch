@@ -22,6 +22,22 @@ internal fun isFreshOpen(lastForeground: String?, packageName: String, vpnPackag
 internal fun shouldResumeAfterUserOff(freshOpen: Boolean): Boolean = freshOpen
 
 /**
+ * 「打开即关闭」的应用退出（进程结束 / 任务被划掉）后，要不要立刻重新对账。
+ *
+ * 进入这类应用时会停掉看门狗并关闭 VPN；如果退出后不重新拉起看门狗，
+ * 有 Wi-Fi 开启规则 / 时段窗口这类「没有目标也该开」的触发条件时，
+ * VPN 会一直停在断开状态，直到下一次网络变化或用户打开目标应用。
+ *
+ * 暂停中、锁屏断开中、模块停用或没有客户端时不恢复，交给各自的恢复入口处理。
+ */
+internal fun shouldResumeAfterOffSuppressor(
+    enabled: Boolean,
+    hasAnyClient: Boolean,
+    paused: Boolean,
+    screenOff: Boolean,
+): Boolean = enabled && hasAnyClient && !paused && !screenOff
+
+/**
  * 是不是「刚关掉」的这一小段时间。
  *
  * 断开后客户端常常自己重连，或系统按常驻设置把它拉回来；那一下不是用户打开的，

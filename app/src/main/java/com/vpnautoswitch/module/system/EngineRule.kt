@@ -164,7 +164,7 @@ internal fun Engine.judge(cfg: Config, ctx: Context?): RuleVerdict {
         ssidDisplay = ssidForLog(ctx, currentSsid),
         paused = automationPaused,
         wifiSuppressed = wifiSuppressed,
-        batteryLow = batteryLow,
+        batteryLow = isBatteryLowActive(cfg),
         batteryLevel = batteryLevel,
         chargeOnlyBlocked = chargeOnlyBlocked,
         scheduleEnabled = cfg.scheduleEnabled,

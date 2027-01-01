@@ -282,7 +282,7 @@ internal fun Engine.handleNetworkChanged() {
     }
     // 网络变化时顺便刷新时段窗口与边界定时：休眠错过边界后用户解锁/切网是常见恢复点
     refreshSchedule(ctx, cfg)
-    if (!cfg.enabled) return
+    if (!cfg.enabled || !cfg.hasAnyClient()) return
     if (automationPaused && !expirePauseIfDue(ctx)) return
     // 锁屏断开后保持断开，直到解锁；网络变化不能绕过它把 VPN 拉回来
     if (screenOffActive) return

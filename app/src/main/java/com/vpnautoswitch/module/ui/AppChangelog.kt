@@ -13,6 +13,23 @@ internal object AppChangelog {
 
     val entries: List<Entry> = listOf(
         Entry(
+            "2.2.6",
+            "2.2.6：修复「打开即关闭」的应用退出后看门狗不再拉起，Wi-Fi 开启规则、时段窗口这类不依赖目标应用的触发会一直停在断开；" +
+                "划掉这类应用的任务现在也会延迟复查后再解除压制，复查时按当下配置判定；暂停期间进程死亡也会清掉压制标记；" +
+                "手动指定规则组时，打开其他组的应用不再让强制组和自动匹配来回互踢；预热复查加代次，" +
+                "复查窗口内的手动连接或新开关意图不再被误判成「预热唤醒了客户端」而多关一次；多组配置下任意组的客户端都能正常预热；" +
+                "不同包的任务复查互不作废，复查期间配置变化按当下配置判定；暂停、锁屏、电量、仅充电等压制现在会在改写接管状态前生效；" +
+                "低电量功能关闭后残留的压制状态会被清除；切换被中止或取消后看门狗继续对账；磁贴组件名不再写死旧包名；" +
+                "开机早期读不到配置时事件队列不再被清空，配置就绪后统一补处理。",
+            "2.2.6: Fixed the watchdog never resuming after an opened-off app exits, leaving Wi-Fi-on rules and schedule windows stuck at disconnected; " +
+                "swiping away such an app's task now also clears the suppression after a delayed recheck judged against the current config, and the marker is cleared even when the process dies during a pause; " +
+                "with a forced rule group, opening another group's app no longer makes the forced group and auto matching fight each other; " +
+                "the prewarm verification got a generation token so a manual connect or a new start/stop intent during the window is no longer mistaken for the prewarm waking the client up and killed again, and every group's client can be prewarmed in multi-group configs; " +
+                "per-package task rechecks no longer cancel each other and honor config changes made during the wait; pause, screen-off, battery and charge-only gates now apply before takeover state is rewritten; " +
+                "stale low-battery suppression is cleared once the feature is turned off; the watchdog keeps reconciling after an aborted or cancelled switch; the tile component name no longer hardcodes an old package; " +
+                "queued events survive early boot when the config is not readable yet and are replayed once it warms up.",
+        ),
+        Entry(
             "2.2.5",
             "2.2.5：修复 Wi-Fi 关闭规则、时段窗口外、低电量、仅充电、锁屏超时与手动断开等关闭链在目标应用仍存活时被静默中止，" +
                 "导致隧道关不掉时也不校验、不强停、不留守卫；在关闭 Wi-Fi 下打开目标应用不再丢掉存活记录与旧标记，离开该网络后会按规则重新连接；" +

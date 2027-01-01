@@ -38,24 +38,24 @@ class AppChangelogTest {
         val zh = AppChangelog.recent(3)
         val zhLines = zh.lines()
         assertTrue(zhLines.size == 3)
-        assertTrue(zhLines[0].startsWith("2.2.5"))
-        assertTrue(zhLines[1].startsWith("2.2.4"))
-        assertTrue(zhLines[2].startsWith("2.2.3"))
+        assertTrue(zhLines[0].startsWith("2.2.6"))
+        assertTrue(zhLines[1].startsWith("2.2.5"))
+        assertTrue(zhLines[2].startsWith("2.2.4"))
 
         L10n.selectForTest(L10n.LANG_EN)
         val en = AppChangelog.recent(3)
         val enLines = en.lines()
         assertTrue(enLines.size == 3)
-        assertTrue(enLines[0].startsWith("2.2.5:"))
-        assertTrue(enLines[1].startsWith("2.2.4:"))
-        assertTrue(enLines[2].startsWith("2.2.3:"))
+        assertTrue(enLines[0].startsWith("2.2.6:"))
+        assertTrue(enLines[1].startsWith("2.2.5:"))
+        assertTrue(enLines[2].startsWith("2.2.4:"))
         assertFalse(en.contains("\\n"))
         // 中英文条目不同源，切换语言后不应还是中文
         assertFalse(en == zh)
     }
 
     @Test
-    fun `latest entry is 2_2_5`() {
-        assertTrue(AppChangelog.entries.first().version == "2.2.5")
+    fun `latest entry is 2_2_6`() {
+        assertTrue(AppChangelog.entries.first().version == "2.2.6")
     }
 }

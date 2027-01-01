@@ -138,6 +138,8 @@ internal fun Engine.warmupConfig(ctx: Context, attempt: Int) {
         handler.post {
             // 时段窗口状态先算好并安排边界定时器，再看门狗会在下一拍按窗口决定开/关
             refreshSchedule(ctx, cfg)
+            // 配置晚到的场合（开机/FBE 解锁），之前排队的事件在这里补处理
+            replayPendingEvents()
             handleNetworkChanged()
             startWatchdog()
             publishRuntime(ctx)

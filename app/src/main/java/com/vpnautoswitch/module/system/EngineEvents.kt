@@ -37,8 +37,10 @@ internal fun Engine.handleForeground(pkg: String) {
         return
     }
     // 这个应用属于哪个组：决定用哪份 targets 判它是不是目标应用，以及拉起哪个客户端。
-    // 不属于任何组就是默认组，行为和以前一样
-    val owner = raw.rules.firstOrNull { it.enabled && pkg in it.targets }
+    // 不属于任何组就是默认组，行为和以前一样。手动指定的规则组优先（forced 覆盖自动匹配），
+    // 否则打开别的组的应用会把强制组切走，看门狗又切回来，来回互踢。
+    val forced = if (forcedRuleId == null) null else forcedRuleOrNull(raw)
+    val owner = forced ?: raw.ruleOwningTarget(pkg)
     val cfg = if (owner == null) raw else raw.forClient(owner.vpnPackage, owner.id)
     // 事件入口也重算一次时段窗口与边界定时：休眠期间错过的边界、或配置刚改过，
     // 不能等看门狗下一拍（甚至看门狗根本没跑）才补
@@ -47,7 +49,17 @@ internal fun Engine.handleForeground(pkg: String) {
     // 从 VPN 客户端本身退回来也不算：用户多半是刚在里面点了断开，别立刻给他连回去。
     val freshOpen = isFreshOpen(lastForeground, pkg, cfg.vpnPackage)
     lastForeground = pkg
-    val foregroundKind = foregroundKind(pkg, cfg.targets, raw.offTargets)
+    // 强制组生效时，任意启用组的目标应用都算目标（要清掉 offAppForeground、加入存活），
+    // 但后续拉起的客户端按强制组走
+    val foregroundKind = if (forced != null) {
+        when {
+            pkg in raw.offTargets -> ForegroundKind.OFF_TARGET
+            isTargetPackage(raw, pkg) -> ForegroundKind.TARGET
+            else -> ForegroundKind.IGNORE
+        }
+    } else {
+        foregroundKind(pkg, cfg.targets, raw.offTargets)
+    }
 
     if (!raw.enabled || !raw.hasAnyClient()) {
         offAppForeground = null
@@ -195,13 +207,15 @@ internal fun Engine.logForeground(ctx: Context, pkg: String, freshOpen: Boolean)
 }
 
 internal fun Engine.handleProcessDied(pkg: String, detail: String? = null) {
-    // 「打开即关闭」的应用即使死在暂停期间也要清掉标记，否则恢复后它一直压在
-    // offAppForeground 上，看门狗会以为它还在前台而永远不恢复自动连接
-    if (pkg == offAppForeground) {
-        offAppForeground = null
-        log(context(), "$pkg (off trigger) exited")
+    // 暂停期间不处理事件，但「打开即关闭」的标记即使死在暂停期间也要清掉，否则恢复后
+    // 它一直压在 offAppForeground 上，看门狗会以为它还在前台而永远不恢复自动连接
+    if (automationPaused) {
+        if (pkg == offAppForeground) {
+            offAppForeground = null
+            log(context(), "$pkg (off trigger) exited")
+        }
+        return
     }
-    if (automationPaused) return
     // 刚回到前台的进程不可能已经退出。AMS 清理上一轮残留 ProcessRecord 时也会回调
     // 这个入口，包名完全正确，只是死的是上一次的进程；Chrome 这类多进程应用每次
     // 从被杀状态拉起都会走一遍，日志里就是 launching 和 process died 挤在同一秒。
@@ -229,15 +243,24 @@ internal fun Engine.handleProcessDied(pkg: String, detail: String? = null) {
         // 不把它当成退出：进程还在，存活集合也不能动
         return
     }
+    val offExited = pkg == offAppForeground
+    if (offExited) {
+        offAppForeground = null
+        log(ctx0, "$pkg (off trigger) exited")
+    }
     val wasForeground = lastForegroundTarget == pkg
     // 别的目标还停在前台时不能收会话，否则正在用的那个会被一起断掉
     val anotherInFront = anotherTargetInForeground(lastForeground, pkg, aliveTargets)
+    // 进程已经结束，前台记录不能继续指着它（哪怕它不在 aliveTargets 里）
+    if (lastForeground == pkg) lastForeground = null
+    if (wasForeground) lastForegroundTarget = null
     val removed = aliveTargets.remove(pkg)
+    // 关闭类应用退出后重新对账：进入它时看门狗被停掉了，有 Wi-Fi / 时段这类
+    // 「没有目标也该开」的触发条件时，不重新拉起看门狗就会一直停在断开状态
+    if (offExited) resumeAfterOffSuppressor(ctx0)
     if (!removed) return
     val ctx = context()
     log(ctx, LogCat.DIAG, "$pkg -> process died${detail?.let { " ($it)" } ?: ""}")
-    if (lastForeground == pkg) lastForeground = null
-    if (wasForeground) lastForegroundTarget = null
     // 按用户选的口径判断要不要收会话（只断当前 / 任意一个 / 全部退出）。
     // 如果它只是被系统回收后重启，下面的 1.5 秒防抖里会重新回到前台并取消这次关闭。
     val dismissMode = ctx?.let { ConfigRepo.get(it).dismissMode } ?: Config.DISMISS_CURRENT
@@ -271,6 +294,13 @@ internal fun Engine.handleProcessDied(pkg: String, detail: String? = null) {
 internal fun Engine.handleTaskRemoved(pkg: String) {
     val ctx = context() ?: return
     val cfg = ConfigRepo.get(ctx)
+    // 「打开即关闭」的应用被划掉：它可能还有前台服务、进程不马上死，不能只等进程死亡
+    // 才解除压制。先延后 2 秒复查，确认它不在前台了再清标记并重新对账。
+    if (pkg == offAppForeground) {
+        log(ctx, LogCat.DIAG, "$pkg (off trigger) task removed -> recheck")
+        scheduleOffAppRecheck(ctx, pkg)
+        return
+    }
     // 默认组和规则组的目标共用一份口径（复查路径也一样）
     val isTarget = isTargetPackage(cfg, pkg)
     val verdict = taskRemovalVerdict(
@@ -296,7 +326,7 @@ internal fun Engine.handleTaskRemoved(pkg: String) {
     // 那时它已经不在前台，就按正常退出处理，整体只是晚了 2 秒。
     if (isStaleTaskRemoval(pkg, lastForeground)) {
         log(ctx, LogCat.DIAG, "$pkg -> task removed ignored（仍是前台应用，判定为残留任务记录）")
-        scheduleTaskRecheck(ctx, cfg, pkg)
+        scheduleTaskRecheck(ctx, pkg)
         return
     }
     // 刚把客户端界面拉到前台：目标应用是被我们挤下去的，不是用户离开。
@@ -335,7 +365,7 @@ internal fun Engine.handleTaskRemoved(pkg: String) {
         )
     ) {
         log(ctx, LogCat.DIAG, "$pkg -> task removed ignored（目标应用仍在启动宽限内）")
-        scheduleTaskRecheck(ctx, cfg, pkg)
+        scheduleTaskRecheck(ctx, pkg)
         return
     }
     log(ctx, LogCat.DIAG, "$pkg -> task removed")
@@ -364,11 +394,18 @@ internal fun Engine.logTaskRemovalSkip(
     log(ctx, LogCat.DIAG, "$pkg -> task removed ignored（${taskRemovalSkipReason(verdict)}）")
 }
 
-/** 残留任务记录的复查：两秒后该包仍不在前台，才按划掉处理 */
-internal fun Engine.scheduleTaskRecheck(ctx: Context, cfg: Config, pkg: String) {
+/** 给某个包分配新的复查 token，旧 token 的复查自动作废；不同包互不影响 */
+private fun Engine.nextTaskRecheckToken(pkg: String): Int {
     val token = ++taskRecheckToken
+    taskRecheckTokens[pkg] = token
+    return token
+}
+
+/** 残留任务记录的复查：两秒后该包仍不在前台，才按划掉处理 */
+internal fun Engine.scheduleTaskRecheck(ctx: Context, pkg: String) {
+    val token = nextTaskRecheckToken(pkg)
     fun recheck() {
-        if (token != taskRecheckToken) return
+        if (taskRecheckTokens[pkg] != token) return
         // 两秒过去它还在前台：确实是同一应用的另一条任务记录被清掉，什么都不做
         if (lastForeground == pkg) return
         // 复查时仍在冷启动宽限内、进程也还在：等宽限结束后再确认一次，
@@ -387,13 +424,20 @@ internal fun Engine.scheduleTaskRecheck(ctx: Context, cfg: Config, pkg: String) 
             handler.postDelayed({ recheck() }, wait)
             return
         }
+        // 这两秒里配置可能被改过（模块停用、关掉「划掉即断开」、把这个包移出目标）：
+        // 必须按复查这一刻的配置判断，不能拿两秒前的旧快照继续关 VPN
+        val fresh = ConfigRepo.getOrNull(ctx)
+        if (fresh == null) {
+            noteConfigMissing(ctx, "task recheck")
+            return
+        }
         val verdict = taskRemovalVerdict(
-            enabled = cfg.enabled,
-            featureEnabled = cfg.disconnectOnTaskRemoved,
+            enabled = fresh.enabled,
+            featureEnabled = fresh.disconnectOnTaskRemoved,
             paused = automationPaused,
             offAppForeground = offAppForeground != null,
             wifiSuppressed = wifiSuppressed,
-            target = isTargetPackage(cfg, pkg),
+            target = isTargetPackage(fresh, pkg),
             aliveTarget = aliveTargets.contains(pkg),
         )
         if (verdict != TaskRemovalVerdict.HANDLE) {
@@ -401,9 +445,45 @@ internal fun Engine.scheduleTaskRecheck(ctx: Context, cfg: Config, pkg: String) 
             return
         }
         log(ctx, LogCat.DIAG, "$pkg -> task removed（复查确认已离开前台）")
-        applyTaskRemoval(ctx, ConfigRepo.get(ctx), pkg)
+        applyTaskRemoval(ctx, fresh, pkg)
     }
     handler.postDelayed({ recheck() }, TASK_RECHECK_MS)
+}
+
+/** 「打开即关闭」应用被划掉后的延迟复查：确认它已不在前台再清压制 */
+internal fun Engine.scheduleOffAppRecheck(ctx: Context, pkg: String) {
+    val token = nextTaskRecheckToken(pkg)
+    handler.postDelayed({
+        if (taskRecheckTokens[pkg] != token) return@postDelayed
+        if (offAppForeground != pkg) return@postDelayed
+        // 还在前台：清掉的只是同一应用的另一条任务记录，压制继续压着
+        if (lastForeground == pkg) return@postDelayed
+        offAppForeground = null
+        log(ctx, LogCat.DIAG, "$pkg (off trigger) task removed（复查确认已离开前台）")
+        resumeAfterOffSuppressor(ctx)
+    }, TASK_RECHECK_MS)
+}
+
+/**
+ * 关闭类应用退出后重新对账。
+ *
+ * 进入它的那一刻看门狗被停掉了；如果不重新拉起，Wi-Fi 开启规则 / 时段窗口这类
+ * 不依赖目标应用的触发条件就再也没人评估。这里走一次完整的网络 + 重排，和
+ * 解锁 / 暂停恢复同一套入口。
+ */
+internal fun Engine.resumeAfterOffSuppressor(ctx: Context?) {
+    val c = ctx ?: return
+    val raw = ConfigRepo.getOrNull(c) ?: return
+    if (!shouldResumeAfterOffSuppressor(
+            enabled = raw.enabled,
+            hasAnyClient = raw.hasAnyClient(),
+            paused = automationPaused,
+            screenOff = screenOffActive,
+        )
+    ) return
+    handleNetworkChanged()
+    startWatchdog()
+    publishRuntime(c)
 }
 
 internal fun Engine.applyTaskRemoval(ctx: Context, cfg: Config, pkg: String) {
@@ -502,7 +582,8 @@ internal fun Engine.scheduleDelayedServiceStart(ctx: Context, cfg: Config) {
         // 这 250ms 里也可能刚进入暂停/锁屏断开/时段窗口外/低电量/未插电，
         // 任何一条都要求不能再把客户端服务拉起来
         val envOpen = !automationPaused && !screenOffActive &&
-            !scheduleBlocksAutoStart(current) && !batteryLow && !isChargeOnlyActive(current)
+            !scheduleBlocksAutoStart(current) && !isBatteryLowActive(current) &&
+                !isChargeOnlyActive(current)
         val wifiOnActive = current.enabled && envOpen && isWifiOnActive(current)
         // 排队的这 250ms 里隧道可能已经通了（客户端自己恢复连接、或上一次启动终于生效）。
         // 这时再发一次启动，v2rayNG 会把刚建好的核心推倒重建，表现就是「连上五秒又掉」。

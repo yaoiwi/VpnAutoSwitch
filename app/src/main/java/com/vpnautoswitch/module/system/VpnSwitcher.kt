@@ -48,7 +48,10 @@ internal object VpnSwitcher {
         try {
             TileService.requestListeningState(
                 ctx,
-                ComponentName("com.vpnautoswitch", "com.vpnautoswitch.module.VpnTileService"),
+                ComponentName(
+                    com.vpnautoswitch.module.BuildConfig.APPLICATION_ID,
+                    com.vpnautoswitch.module.VpnTileService::class.java.name,
+                ),
             )
         } catch (t: Throwable) {
             XposedBridge.log("$TAG refresh tile failed: $t")

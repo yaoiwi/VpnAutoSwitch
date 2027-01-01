@@ -139,6 +139,18 @@ internal fun switchStillWanted(pendingRuleId: String, hit: GroupHit?): Boolean =
 internal fun Config.ruleOfPackage(packageName: String): VpnRule? =
     rules.firstOrNull { it.vpnPackage == packageName && it.enabled }
 
+/**
+ * 这个目标应用归哪个规则组：和 [hitGroup] 一样只认启用且配了客户端的组。
+ *
+ * 配了目标却还没选客户端（导入的旧配置、编辑中途）的组不参与命中；入口处如果
+ * 不过滤，会把这种组的 `vpnPackage=""` 当成命中组，导致后的 `ensureVpn` 拿着
+ * 空包名空转、真正的默认组规则反而被跳过。
+ */
+internal fun Config.ruleOwningTarget(packageName: String): VpnRule? =
+    rules.firstOrNull {
+        it.enabled && it.vpnPackage.isNotEmpty() && packageName in it.targets
+    }
+
 // ---------------------------------------------------------------- 切换失败退避
 
 /** 同一目标在多长时间内重来，算「上一次没切完」 */

@@ -55,6 +55,32 @@ class RuleGroupTest {
         assertTrue(isTargetPackage(c, "com.android.chrome"))
         assertFalse(isTargetPackage(c, "com.synology.dsfile"))
         assertFalse(isTargetPackage(c, "com.other.app"))
+        // 还没选客户端（vpnPackage 为空）的组不会被 hitGroup 选中，它的应用也不算目标
+        val halfConfigured = cfg(VpnRule(id = "g5", vpnPackage = "", targets = setOf("com.example.orphan")))
+        assertFalse(isTargetPackage(halfConfigured, "com.example.orphan"))
+    }
+
+    @Test
+    fun `owner lookup skips groups without a client`() {
+        // 导入了还没选客户端的组：不能让它的空客户端顶掉默认组/后面真正的组
+        val orphan = VpnRule(id = "g0", vpnPackage = "", targets = setOf("com.android.chrome"))
+        val c = cfg(orphan, science)
+        assertEquals("g1", c.ruleOwningTarget("com.android.chrome")?.id)
+        assertNull(c.ruleOwningTarget("com.other.app"))
+    }
+
+    @Test
+    fun `prewarm client stays configured for every group client`() {
+        val c = cfg(science, nas)
+        assertTrue(prewarmClientStillConfigured(c, "com.v2ray.ang"))
+        assertTrue(prewarmClientStillConfigured(c, "com.github.metacubex.clash.meta"))
+        assertTrue(prewarmClientStillConfigured(c, "com.tailscale.ipn"))
+        assertFalse(prewarmClientStillConfigured(c, "com.other.vpn"))
+        assertFalse(prewarmClientStillConfigured(c, ""))
+        // 只配了规则组、没有默认组客户端也要能预热规则组的客户端
+        val onlyGroup = Config(rules = listOf(nas))
+        assertTrue(prewarmClientStillConfigured(onlyGroup, "com.tailscale.ipn"))
+        assertFalse(prewarmClientStillConfigured(onlyGroup, "com.v2ray.ang"))
     }
 
     @Test

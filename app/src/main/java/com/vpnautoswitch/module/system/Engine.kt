@@ -126,6 +126,14 @@ internal object Engine {
      */
     internal var pendingPrewarm: PrewarmRequest? = null
 
+    /**
+     * 预热复查的代次。新的开启 / 关闭意图都会推进它，让此前排队的
+     * `verifyPrewarm` 作废：否则用户在 7 秒复查窗口里手动连上、或 Wi-Fi /
+     * 时段规则把 VPN 拉起来，会被误判成「预热把客户端唤醒了」，客户端被记进
+     * 预热黑名单并再关一次。
+     */
+    internal var prewarmToken = 0
+
     /** 锁屏已到点、正在保持断开：期间不自动重连，直到用户解锁 */
     internal var screenOffActive = false
     internal var screenOffToken = 0
@@ -351,6 +359,9 @@ internal object Engine {
 
     /** 「任务被移除」判定成残留后排队的那次复查；换一个就作废上一个 */
     internal var taskRecheckToken = 0
+
+    /** 每个包最近一次任务复查的 token；不同包的复查互不作废 */
+    internal val taskRecheckTokens = HashMap<String, Int>()
 
     /**
      * 划掉任务被忽略时，每种原因上一次记日志的时刻。

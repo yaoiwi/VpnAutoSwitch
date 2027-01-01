@@ -50,6 +50,10 @@ internal fun Engine.testClient(ctx: Context, pkg: String, mode: String) {
     // 手动测试和引擎上一轮的自动尝试是两件事：不先清掉，隧道起来之后
     // 会被记到那次尝试的方式上（日志 21:33:35 就是这么写出 service 的）
     markPendingExternalMode(null)
+    // 关闭后的预热复查盯的是「隧道是不是预热唤醒的」；测试主动把隧道拉起时
+    // 必须作废它，否则 7 秒内起好的连接会被误判并再关一次
+    pendingPrewarm = null
+    prewarmToken++
 
     // startMode 会回报**实际走通**的那条路：测试「外部控制」时如果客户端没有
     // START_CLASH、退回 VpnService 连上了，固定的就该是 service，否则下一轮

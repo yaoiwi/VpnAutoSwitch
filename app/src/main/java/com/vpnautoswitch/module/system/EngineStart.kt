@@ -71,6 +71,16 @@ internal fun Engine.ensureVpn(
             }
         }
     }
+    // 暂停 / 锁屏断开 / 低电量 / 仅充电都会压住这次开启；在改写任何「这一轮在拉谁」
+    // 的状态、放开自启闸门之前先退出，别让一次被压住的调用把正在跑的客户端记错、
+    // 或提前把刚强停的客户端放出来。
+    if (automationPaused && !allowWhilePaused) return
+    // 锁屏断开期间不自动重连，等用户解锁后由 onScreenUnlocked 恢复
+    if (screenOffActive) return
+    // 低电量压制期间不自动连 VPN：电量回升或插上充电器后解除，看门狗下一拍自然恢复
+    if (isBatteryLowActive(cfg)) return
+    // 「仅充电时自动连接」：未插电期间同样不自动连，插上充电器后下一拍恢复
+    if (isChargeOnlyActive(cfg)) return
     // 记下这一轮在拉谁。关闭和切换都以它为准：切换中途配置里「命中的组」和
     // 「正在跑的客户端」正好相反，靠配置反推会关错人
     activePkg = cfg.vpnPackage
@@ -78,15 +88,9 @@ internal fun Engine.ensureVpn(
     // 有开启意图就说明现在要用了：先撤掉强停后那段「不许客户端自启」的窗口，
     // 否则下面重新启动 VpnService 会被自己的闸门挡掉
     ClientStartGuard.release()
-    if (automationPaused && !allowWhilePaused) return
-    // 锁屏断开期间不自动重连，等用户解锁后由 onScreenUnlocked 恢复
-    if (screenOffActive) return
-    // 低电量压制期间不自动连 VPN：电量回升或插上充电器后解除，看门狗下一拍自然恢复
-    if (batteryLow) return
-    // 「仅充电时自动连接」：未插电期间同样不自动连，插上充电器后下一拍恢复
-    if (isChargeOnlyActive(cfg)) return
-    // 任何新的授权开启意图都让此前排队的关闭验证链失效
+    // 任何新的授权开启意图都让此前排队的关闭验证链与预热复查失效
     offGeneration++
+    prewarmToken++
     // 关闭链还在跑的时候来了开启意图：多半是「划掉目标应用 A，切到目标应用 B」。
     // 这一轮整体作废——排队的复查、守卫、预热，还有「已关闭」的提示都要撤掉：
     // 隧道可能从头到尾没断过，先说「已关闭」再什么都不说，比不提示更让人糊涂。

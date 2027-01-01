@@ -84,6 +84,8 @@ internal fun Engine.turnOff(reason: String, forceStopDespiteUserOff: Boolean = f
     offGuardToken++
     pendingGuard = null
     pendingPrewarm = null
+    // 旧一轮的预热复查作废：它盯的是上一轮关闭后的隧道状态
+    prewarmToken++
     // 主链从现在开始跑。守卫要等它彻底收尾后再接力——两条链同时跑会互相作废对方的复查。
     closeChainRunning = true
     closeChainGen = generation
@@ -438,7 +440,7 @@ internal fun Engine.maybePrewarm(ctx: Context) {
     // 结果是开了「保留客户端进程」也从来不预热。
     // 真正该判的是「现在还是不是那个该保持关闭的状态」。
     val cfgNow = ConfigRepo.get(ctx)
-    if (!cfgNow.enabled || cfgNow.vpnPackage != req.vpnPackage) {
+    if (!cfgNow.enabled || !prewarmClientStillConfigured(cfgNow, req.vpnPackage)) {
         pendingPrewarm = null
         log(ctx, LogCat.STOP, "prewarm cancelled: 客户端或开关已变")
         return
@@ -505,7 +507,9 @@ internal fun Engine.maybePrewarm(ctx: Context) {
     val unstopped = Packages.unstop(req.vpnPackage)
     log(ctx, LogCat.STOP, "prewarm: 开始预热 ${req.vpnPackage}（清除 stopped=$unstopped）")
     if (!ExternalControl.prewarm(ctx, req.vpnPackage, handler)) return
-    handler.postDelayed({ verifyPrewarm(ctx, req) }, PREWARM_CHECK_MS)
+    // 这次 bind 记下代次：之后若来了新的开启 / 关闭意图，复查会自动作废
+    val token = ++prewarmToken
+    handler.postDelayed({ verifyPrewarm(ctx, req, token) }, PREWARM_CHECK_MS)
 }
 
 /**
@@ -515,9 +519,11 @@ internal fun Engine.maybePrewarm(ctx: Context) {
  * bind 一下等于替它把 VPN 又打开了。它做不到「进程热着、隧道断开」这个状态，
  * 那就再关一次，并记住以后不给它预热，免得每次关闭都多一轮开→关。
  */
-internal fun Engine.verifyPrewarm(ctx: Context, req: PrewarmRequest) {
+internal fun Engine.verifyPrewarm(ctx: Context, req: PrewarmRequest, token: Int) {
+    // 预热之后又来了新的开启 / 关闭 / 暂停意图：这条隧道不是预热唤起来的，别误判
+    if (token != prewarmToken) return
     val cfg = ConfigRepo.get(ctx)
-    if (!cfg.enabled || cfg.vpnPackage != req.vpnPackage) return
+    if (!cfg.enabled || !prewarmClientStillConfigured(cfg, req.vpnPackage)) return
     // 用户已经重新打开目标应用：这时隧道起来是正常的连接请求，不是「预热把它弄醒了」
     if (aliveTargets.isNotEmpty() || offAppForeground != null) return
     if (!hasVpnTransport(ctx, fresh = true)) return

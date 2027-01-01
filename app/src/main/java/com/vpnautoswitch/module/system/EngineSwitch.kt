@@ -110,6 +110,9 @@ internal fun Engine.requestSwitch(ctx: Context, rule: VpnRule, now: Long): Switc
 internal fun Engine.resumePendingSwitch(ctx: Context) {
     val ruleId = pendingSwitchRuleId ?: return
     pendingSwitchRuleId = null
+    // turnOff 在发起切换时停掉了看门狗；无论这次切换是继续、被现场取消、
+    // 还是因为闸门/配置变化被丢掉，都要有人继续对账，否则当前应用会一直没网
+    startWatchdog()
     val now = SystemClock.elapsedRealtime()
     if (now - pendingSwitchAt > PENDING_SWITCH_TTL_MS) {
         log(ctx, LogCat.START, "switch dropped: 排队的请求已经过期")
@@ -126,7 +129,7 @@ internal fun Engine.resumePendingSwitch(ctx: Context) {
     if (!cfg.enabled || automationPaused || screenOffActive || wifiSuppressed) return
     // 等关闭确认的这一两秒里时段窗口/电量/「打开即关闭」前台都可能变了，必须重新过闸门
     refreshSchedule(ctx, cfg)
-    if (offAppForeground != null || batteryLow || isChargeOnlyActive(cfg) ||
+    if (offAppForeground != null || isBatteryLowActive(cfg) || isChargeOnlyActive(cfg) ||
         scheduleBlocksAutoStart(cfg)
     ) return
     // 现场重新算一遍命中的是谁，而不是拼接「前台 / 存活目标 / SSID」三种条件：

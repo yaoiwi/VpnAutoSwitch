@@ -25,7 +25,7 @@ internal fun Engine.onScreenOff(ctx: Context) {
     val cfg = ConfigRepo.get(ctx)
     if (!cfg.enabled || !cfg.disconnectOnScreenOff || !cfg.hasAnyClient()) return
     if (automationPaused || screenOffActive) return
-    if (!hasVpnTransport(ctx)) return
+    if (!hasVpnTransport(ctx, fresh = true)) return
 
     val minutes = cfg.screenOffMinutes.coerceIn(1, SCREEN_OFF_MAX_MINUTES)
     screenOffAt = SystemClock.elapsedRealtime()

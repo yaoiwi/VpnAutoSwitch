@@ -154,7 +154,7 @@ internal fun Engine.onScheduleBoundary() {
         adjustScheduleTimer(ctx, cfg)
         return
     }
-    if (!cfg.enabled) {
+    if (!cfg.enabled || !cfg.hasAnyClient()) {
         adjustScheduleTimer(ctx, cfg)
         return
     }

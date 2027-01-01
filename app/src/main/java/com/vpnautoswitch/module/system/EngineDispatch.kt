@@ -35,9 +35,12 @@ internal fun Engine.prewarm(pkg: String) {
         noteConfigMissing(ctx, pkg)
         return
     }
-    // 这个应用属于哪个组：命中组就用组的客户端和目标表，否则按默认组
-    val owner = raw.rules.firstOrNull { it.enabled && pkg in it.targets }
-    if (owner == null && !raw.targets.contains(pkg)) return
+    // 这个应用属于哪个组：命中组就用组的客户端和目标表，否则按默认组。
+    // 手动指定了规则组时以它为准，别把别的组的应用提前拉起来
+    val own = raw.ruleOwningTarget(pkg)
+    if (own == null && !raw.targets.contains(pkg)) return
+    val forced = if (forcedRuleId == null) null else forcedRuleOrNull(raw)
+    val owner = forced ?: own
     val cfg = if (owner == null) raw else raw.forClient(owner.vpnPackage, owner.id)
     if (!cfg.enabled || !cfg.hasAnyClient()) return
     if (pkg == cfg.vpnPackage || pkg == BuildConfig.APPLICATION_ID) return
@@ -52,7 +55,7 @@ internal fun Engine.prewarm(pkg: String) {
     val offBlocked = userOff && (userOffRule == null || userOffRule == owner?.id.orEmpty())
     if (automationPaused || offBlocked || wifiSuppressed || offAppForeground != null) return
     if (screenOffActive) return
-    if (batteryLow || isChargeOnlyActive(raw) || scheduleBlocksAutoStart(raw)) return
+    if (isBatteryLowActive(raw) || isChargeOnlyActive(raw) || scheduleBlocksAutoStart(raw)) return
     if (!isNetworkAllowed(cfg, pkg)) return
     // 已经连着就不用插手，resumed 之后走正常流程
     if (hasVpnTransport(ctx)) return
@@ -117,6 +120,10 @@ internal fun Engine.enqueue(event: PendingEvent) {
 }
 
 internal fun Engine.replayPendingEvents() {
+    val ctx = context() ?: return
+    // 配置还读不到时先别清空队列：开机早期/FBE 未解锁时 App 进程起不来，
+    // 这时重放只会每条都撞上「配置不可用」被丢掉；等配置预热成功后再一起补处理。
+    if (ConfigRepo.getOrNull(ctx) == null) return
     while (pendingEvents.isNotEmpty()) {
         when (val event = pendingEvents.removeFirst()) {
             is PendingEvent.Foreground -> handleForeground(event.packageName)

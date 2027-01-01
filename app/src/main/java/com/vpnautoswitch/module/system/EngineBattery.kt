@@ -67,7 +67,8 @@ internal fun Engine.refreshBattery(ctx: Context, cfg: Config): Boolean {
  */
 internal fun Engine.onBatteryBroadcast(ctx: Context) {
     val cfg = ConfigRepo.getOrNull(ctx) ?: return
-    if (!cfg.batteryLowEnabled && !cfg.chargeOnly) return
+    // 即使两个电量功能都关着也照常刷新：否则之前留下的 batteryLow / chargeOnlyBlocked
+    // 不会再被清掉，电池读数也停在旧值。refreshBattery 在功能关闭时会把对应压制作废。
     reactToBatteryChange(ctx, refreshBattery(ctx, cfg), cfg)
 }
 
@@ -78,17 +79,18 @@ internal fun Engine.onBatteryBroadcast(ctx: Context) {
  */
 internal fun Engine.reactToBatteryChange(ctx: Context, changed: Boolean, cfg: Config) {
     if (!changed) return
+    val low = isBatteryLowActive(cfg)
     log(
         ctx,
         LogCat.NET,
         "battery ${batteryLevel}% ${if (batteryCharging) "charging" else "unplugged"} -> " +
             when {
-                batteryLow -> "low power, turn off"
+                low -> "low power, turn off"
                 isChargeOnlyActive(cfg) -> "not charging, turn off (charge only)"
                 else -> "recovered"
             },
     )
-    if (batteryLow) {
+    if (low) {
         // 进入低电量：和「离开时段窗口」一样走正常关闭链，别顶用户手动关的意图。
         // 看门狗兜底这一拍可能已经在关链里，重复 turnOff 会多一条日志但不会出错，
         // 所以这里只记 offToken++，真正关由 turnOff 统一处理。

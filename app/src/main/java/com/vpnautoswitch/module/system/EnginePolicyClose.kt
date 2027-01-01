@@ -152,12 +152,23 @@ internal enum class TaskRemovalVerdict {
  * 会被判成 NOT_TARGET，划掉后 VPN 不断。
  */
 internal fun isTargetPackage(cfg: Config, pkg: String): Boolean =
-    cfg.targets.contains(pkg) || cfg.rules.any { it.enabled && pkg in it.targets }
+    cfg.targets.contains(pkg) ||
+        cfg.rules.any { it.enabled && it.vpnPackage.isNotEmpty() && pkg in it.targets }
 
 /** 默认组或任意启用规则组正在使用的 VPN 客户端（适配向导可按组逐个测试） */
 internal fun isConfiguredClient(cfg: Config, pkg: String): Boolean =
     pkg.isNotEmpty() && (pkg == cfg.vpnPackage ||
         cfg.rules.any { it.enabled && it.vpnPackage == pkg })
+
+/**
+ * 预热请求里的客户端是否还在当前配置里。
+ *
+ * 多组配置下顶层 `cfg.vpnPackage` 只是默认组的客户端，关掉规则组自己的客户端后
+ * 拿它和 [PrewarmRequest.vpnPackage] 比较会把所有规则组客户端的预热一律判成
+ * 「客户端已变」而取消。这里按完整客户端集合判断：包从配置里彻底移除才取消。
+ */
+internal fun prewarmClientStillConfigured(cfg: Config, pkg: String): Boolean =
+    pkg.isNotEmpty() && pkg in cfg.knownClients()
 
 internal fun taskRemovalVerdict(
     enabled: Boolean,
