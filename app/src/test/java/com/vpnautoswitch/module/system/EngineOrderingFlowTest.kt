@@ -220,4 +220,14 @@ class EngineOrderingFlowTest {
             )
         )
     }
+
+    // ---------- 7. 关闭链失效后只清本代 busy，不能误清新链 ----------
+    @Test
+    fun `stale close chain only owns its own generation`() {
+        // 预热复查设了 busy 后，代次被新 intent 推进：旧链必须能放掉自己占的 busy
+        assertTrue(ownsCloseChainBusy(generation = 7, closeChainGen = 7))
+        // 更旧或更新的代次都不能碰当前 busy 标志
+        assertFalse(ownsCloseChainBusy(generation = 6, closeChainGen = 7))
+        assertFalse(ownsCloseChainBusy(generation = 8, closeChainGen = 7))
+    }
 }

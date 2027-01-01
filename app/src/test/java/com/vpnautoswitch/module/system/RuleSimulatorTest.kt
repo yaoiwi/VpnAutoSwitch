@@ -157,4 +157,41 @@ class RuleSimulatorTest {
         assertEquals("scheduleOff", out.rule)
         assertEquals(SimGate.SCHEDULE_OUTSIDE, out.steps.last().gate)
     }
+
+    @Test
+    fun `forced group uses global network gate like the engine idle trigger`() {
+        // 手动指定的组在引擎里算「无目标也该开」的环境触发，网络闸门只看全局类型开关；
+        // 判定链必须同口径，不能让组里应用的「仅移动数据」覆盖把强制组判成 networkDisabled
+        val cfg = base.copy(
+            networkOverride = mapOf("com.example.docs" to Config.NET_MOBILE),
+        )
+        val facts = DecisionFacts(
+            transport = 1,
+            ssidDisplay = null,
+            paused = false,
+            wifiSuppressed = false,
+            batteryLow = false,
+            batteryLevel = 80,
+            chargeOnlyBlocked = false,
+            scheduleEnabled = false,
+            scheduleOffOutside = false,
+            inWindow = false,
+            offAppForeground = null,
+            probe = RuleProbe(
+                ssid = null,
+                isWifi = true,
+                aliveTargets = setOf("com.example.docs"),
+                foreground = "com.example.docs",
+            ),
+            forcedRule = group,
+        )
+        val out = RuleDecisionEngine.decide(cfg, facts)
+        assertEquals("target", out.rule)
+        assertEquals(SimGate.TARGET, out.steps.last().gate)
+
+        // 全局禁用 Wi-Fi 时仍然要挡住
+        val globalOff = RuleDecisionEngine.decide(cfg.copy(allowWifi = false), facts)
+        assertEquals("networkDisabled", globalOff.rule)
+        assertEquals(SimGate.NETWORK_DISABLED, globalOff.steps.last().gate)
+    }
 }

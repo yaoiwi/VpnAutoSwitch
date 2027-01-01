@@ -102,7 +102,10 @@ internal object RuleDecisionEngine {
         val defaultWifiOn = hit == null && facts.probe.ssid != null && facts.probe.isWifi &&
             WifiRule.matchesAny(cfg.wifiOn, facts.probe.ssid, facts.probe.bssid)
         val scheduleOn = hit == null && facts.scheduleEnabled && facts.inWindow
-        val idleTrigger = wifiOnHit || defaultWifiOn || scheduleOn
+        // 手动指定的组也是「没有应用命中也该开」的环境触发，和 [Engine.hasIdleTrigger] 同口径：
+        // 这时网络闸门只看全局类型开关，不能让组里某个应用的「仅移动数据」覆盖把强制组判死
+        val forcedTrigger = facts.forcedRule != null || facts.forcedDefault
+        val idleTrigger = wifiOnHit || defaultWifiOn || scheduleOn || forcedTrigger
 
         // 下面都只关心「命中组自己的目标」：别的组留在后台的应用不该替这一组做决定。
         // 模拟器里只填了前台应用：默认组没有 hitGroup 命中时把前台本身算进存活集合，
@@ -130,7 +133,7 @@ internal object RuleDecisionEngine {
         steps += SimStep(SimGate.MANUAL_OFF)
 
         // 「指定 Wi-Fi 开 VPN」压过目标应用：组的 Wi-Fi 规则和默认组的都算
-        if (wifiOnHit && hit != null) {
+        if (hit != null && hit.reason == REASON_WIFI) {
             return end(
                 "wifiOn",
                 "Wi-Fi \"${facts.ssidDisplay}\" 命中${groupTag(hit.rule)}的开启规则",

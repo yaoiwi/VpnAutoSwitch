@@ -184,16 +184,34 @@ internal fun Engine.turnOff(reason: String, forceStopDespiteUserOff: Boolean = f
 internal fun Engine.canTouchVpn(ctx: Context): Boolean =
     !VpnSwitcher.isActive(ctx.contentResolver)
 
+/**
+ * 关闭链代次失效时释放本代占用的 busy 标志。
+ *
+ * [Engine.verifyPrewarm] 这类调用方会先置 `closeChainRunning = true` 再排关闭复查；
+ * 如果复查一进来就发现代次作废（中途来了新开启或新关闭）并直接 return，busy 标志
+ * 就永远留在旧链上，之后 `maybePrewarm` 全被它挡住，`ensureVpn` 还会把每次开启
+ * 都当成「打断了关闭」。只认当前代次，绝不碰已经接手的新链。
+ */
+internal fun Engine.releaseStaleCloseChainBusy(generation: Int) {
+    if (!ownsCloseChainBusy(generation, closeChainGen)) return
+    closeChainRunning = false
+    closeChainStartedAt = 0L
+}
+
 /** 关闭链仍然有效：代次没变、VPN 包没换、当前仍允许操作 VPN。 */
 internal fun Engine.closeChainValid(ctx: Context, expectedPackage: String, generation: Int): Boolean {
     val current = ConfigRepo.get(ctx)
-    return isCloseChainValid(
+    val valid = isCloseChainValid(
         generation = generation,
         currentGeneration = offGeneration,
         expectedVpnPackage = expectedPackage,
         currentVpnPackage = current.vpnPackage,
         canTouchVpn = canTouchVpn(ctx),
     )
+    // 统一在所有回调入口收掉本代 busy 标志：任何一步发现代次作废都可以直接 return，
+    // 不必各自记得清理，否则旧链会一直占着 closeChainRunning 挡住后续预热与开启归因
+    if (!valid) releaseStaleCloseChainBusy(generation)
+    return valid
 }
 
 /**

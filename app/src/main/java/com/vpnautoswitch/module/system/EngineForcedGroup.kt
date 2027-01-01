@@ -65,6 +65,11 @@ internal fun Engine.applyForcedGroup(ctx: Context, raw: String?) {
         }
     }
     forcedRuleId = next
+    // 手动切组是一次新的开启 / 关闭意图：作废此前排队的延迟服务启动、延迟关闭与预热复查，
+    // 否则 250ms 后旧组的启动回调仍可能把默认组客户端拉起来，和刚指定的组互踢
+    startToken++
+    offToken++
+    prewarmToken++
     // 通知 / 磁贴菜单需要显示当前手动指定的组；重启后进程内状态会回到自动，
     // 所以写入一份给界面读，boot 时再清回 auto
     try {

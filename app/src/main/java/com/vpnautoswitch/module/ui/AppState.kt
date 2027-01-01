@@ -131,8 +131,9 @@ class AppState(internal val context: Context) {
     fun save(next: Config) {
         // 白名单里只留仍是目标的应用：移出目标、换组后孤儿项自动消失
         val pruned = next.pruneBackgroundApps()
-        // 换了客户端，能力探测的那份缓存立刻作废，诊断页不用等一分钟后才更新
-        if (pruned.vpnPackage != config.vpnPackage) AppsRepository.invalidateInspection()
+        // 换了客户端（含规则组新增 / 删除 / 改客户端），能力探测的那份缓存立刻作废，
+        // 诊断页不用等一分钟后才更新；只看顶层 vpnPackage 会漏掉只改规则组的场景
+        if (pruned.knownClients() != config.knownClients()) AppsRepository.invalidateInspection()
         config = pruned
         Config.save(context, pruned)
         ShortcutPublisher.sync(context, pruned)

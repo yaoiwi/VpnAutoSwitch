@@ -295,6 +295,14 @@ internal fun shouldRunDelayedOff(
     wifiOnActive: Boolean,
 ): Boolean = token == currentToken && !hasAliveTarget && !wifiOnActive
 
+/**
+ * 失效的关闭链是否仍占着 busy 标志。
+ *
+ * 只有当前代次才允许自己清理；更旧或更新的代次都不能动，否则会把新链的 busy 标志清掉。
+ */
+internal fun ownsCloseChainBusy(generation: Int, closeChainGen: Int): Boolean =
+    generation == closeChainGen
+
 internal fun isCloseChainValid(
     generation: Int,
     currentGeneration: Int,
